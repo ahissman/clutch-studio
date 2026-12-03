@@ -879,3 +879,50 @@ h4.musica-saidas { margin-top: 14px; }
 * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 input, textarea { caret-color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ═══════════════ Overhaul Etapa 2: barra lateral (7 áreas) ═══════════════ */
+#tela-canal { flex-direction: row; align-items: stretch; }
+.ico { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8;
+       stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.rail {
+  position: sticky; top: 0; height: 100vh; width: 232px; flex: none; z-index: 25;
+  display: flex; flex-direction: column; padding: 18px 12px 14px; overflow-y: auto;
+  background: var(--card); border-right: 1px solid var(--border);
+}
+.rail-marca { display: flex; align-items: center; gap: 10px; padding: 2px 8px 14px; }
+.rail-marca svg { width: 30px; height: 30px; flex: none; }
+.rail-marca b { font-family: var(--font-display); font-size: 21px; letter-spacing: .02em; line-height: 1; display: block; }
+.rail-marca small { display: block; color: var(--muted); font-size: 11px; font-weight: 500; margin-top: 2px; }
+.rail-voltar {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; margin-bottom: 4px;
+  border: 1px solid var(--border); border-radius: var(--r-md); background: none; color: var(--muted); font-size: 12.5px;
+}
+.rail-voltar:hover { color: var(--text); border-color: #3a414b; }
+.rail-voltar .ico { width: 15px; height: 15px; }
+.rail-grupo { color: #6b717a; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; padding: 14px 10px 6px; }
+.rail-nav button {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left;
+  border: 0; border-radius: var(--r-md); background: none; color: var(--muted); font-size: 14px; font-weight: 500;
+}
+.rail-nav button:hover { background: var(--elev); color: var(--text); }
+.rail-nav button.ativa { background: rgba(200, 240, 49, .12); color: var(--accent); }
+.rail-nav .pill-badge { margin-left: auto; background: var(--flare); color: #1a0a05; }
+.rail-espaco { flex: 1; min-height: 16px; }
+.principal { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 100vh; }
+.topo-titulo h2 { font-size: 24px; font-weight: 700; letter-spacing: .01em; }
+.topo-titulo b { color: var(--text); font-weight: 600; }
+.inicio-novo { display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  background: linear-gradient(120deg, rgba(200, 240, 49, .10), rgba(200, 240, 49, 0) 60%), var(--card); }
+.inicio-novo-txt { flex: 1; min-width: 240px; }
+.inicio-novo-txt h3 { margin-bottom: 6px; }
+.inicio-novo .primario { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; font-size: 15px; }
+.rodape-form { position: sticky; bottom: 0; z-index: 15; background: rgba(14, 16, 19, .92);
+  backdrop-filter: blur(10px); border-top: 1px solid var(--border); padding: 12px 0; }
+@media (max-width: 860px) {
+  #tela-canal { flex-direction: column; }
+  .rail { position: static; height: auto; width: 100%; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 10px 12px; gap: 6px; }
+  .rail-marca small, .rail-grupo, .rail-espaco { display: none; }
+  .rail-nav { display: flex; gap: 4px; overflow-x: auto; width: 100%; }
+  .rail-nav button { width: auto; white-space: nowrap; }
+  .rail-voltar { width: auto; margin: 0; }
+}

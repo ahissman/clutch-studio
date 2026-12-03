@@ -129,22 +129,48 @@ async function entrarCanal(id, aba) {
 
 $("#btn-voltar").addEventListener("click", mostrarHome);
 
+/* Overhaul Etapa 2: barra lateral com 7 áreas. Os nomes antigos das abas continuam valendo (apelidos). */
+const ABA_APELIDO = { cortar: "inicio", config: "canal" };
+const ABA_NOME = { inicio: "Início", novo: "Novo vídeo", candidatos: "Revisar", historico: "Prontos",
+                   programacao: "Agenda", canal: "Meu canal", programa: "Programa" };
+const ABAS_FORM = new Set(["novo", "canal", "programa"]);   // as que mostram o "Salvar configurações"
+let abaAtual = "inicio";
 function irParaAba(nome) {
-  document.querySelectorAll(".pills [data-aba]").forEach((b) =>
-    b.classList.toggle("ativa", b.dataset.aba === nome));
+  nome = ABA_APELIDO[nome] || nome;
+  if (!$("#aba-" + nome)) nome = "inicio";
+  abaAtual = nome;
+  document.querySelectorAll(".rail-nav [data-aba]").forEach((b) => {
+    b.classList.toggle("ativa", b.dataset.aba === nome);
+    if (b.dataset.aba === nome) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
   document.querySelectorAll(".aba").forEach((s) => s.classList.remove("visivel"));
   $("#aba-" + nome).classList.add("visivel");
+  $("#area-nome").textContent = ABA_NOME[nome] || "";
+  const rod = document.querySelector(".rodape-form");
+  if (rod) rod.hidden = !ABAS_FORM.has(nome);
+  const rolo = document.querySelector(".principal");
+  if (rolo) rolo.scrollTop = 0;
+  window.scrollTo(0, 0);
   if (nome === "historico") carregarHistorico();
   if (nome === "programacao") carregarFila();
   if (nome === "candidatos") carregarProjetos();
   // setTimeout, não requestAnimationFrame: rAF não dispara em aba/janela em segundo plano
-  if (nome === "cortar") { setTimeout(desenharLinhas, 40); setTimeout(desenharLinhas, 400); }
+  if (nome === "inicio") { setTimeout(desenharLinhas, 40); setTimeout(desenharLinhas, 400); }
+  document.dispatchEvent(new CustomEvent("aba", { detail: nome }));
 }
-document.querySelectorAll(".pills [data-aba]").forEach((b) =>
+document.querySelectorAll(".rail-nav [data-aba]").forEach((b) =>
   b.addEventListener("click", () => irParaAba(b.dataset.aba)));
+// qualquer botão com data-ir="<área>" leva para lá (ex.: "Começar um vídeo novo" no Início)
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ir]");
+  if (b) { e.preventDefault(); irParaAba(b.dataset.ir); }
+});
 
 function irParaSecao(id, campo) {
-  irParaAba("config");
+  const alvo = $("#" + id);
+  const aba = alvo && alvo.closest(".aba");
+  irParaAba(aba ? aba.id.replace(/^aba-/, "") : "canal");
+  document.dispatchEvent(new CustomEvent("secao", { detail: id }));
   setTimeout(() => {
     const sec = $("#" + id);
     if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -563,10 +589,13 @@ $("#btn-cortar-agora").addEventListener("click", async () => {
     renderProgramado();
     toast(`Programado: começa ${restanteTexto(r.programado.quando)}.`);
   } else {
-    toast("Começando a cortar…");
+    toast("Começando a cortar… acompanhe aqui no Início.");
   }
+  irParaAba("inicio");
 });
-$("#entrada-url").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#btn-cortar-agora").click(); });
+$("#entrada-url").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); $("#btn-cortar-agora").click(); }   // está dentro do <form>
+});
 $("#btn-enfileirar").addEventListener("click", async () => {
   const ent = entradaAtual();
   if (!ent) return toast(fonteAtual === "arquivo" ? "Escolha um arquivo de vídeo primeiro." : "Cole o link do vídeo do YouTube primeiro.");
@@ -574,7 +603,7 @@ $("#btn-enfileirar").addEventListener("click", async () => {
   if (r.erro) return toast(r.erro);
   $("#entrada-url").value = "";
   $("#entrada-arquivo").value = "";
-  toast(`Guardado na fila (posição ${r.posicao || "?"}). Veja em Programação.`);
+  toast(`Guardado na fila (posição ${r.posicao || "?"}). Veja na Agenda.`);
   carregarEstado().catch(() => {});
 });
 
@@ -804,7 +833,7 @@ function aplicarExecucao(exec) {
     if ($("#aba-historico").classList.contains("visivel")) setTimeout(carregarHistorico, 800);
     if ($("#aba-candidatos").classList.contains("visivel")) setTimeout(() => carregarProjetos(candPastaAtual), 800);
     if (exec.status === "aguardando" && canalAberto !== null)
-      toast(`${(exec.resumo || {}).candidatos || ""} candidatos prontos — revise na aba Candidatos.`);
+      toast(`${(exec.resumo || {}).candidatos || ""} candidatos prontos — revise em Revisar.`);
   }
   statusAnterior = exec.status;
 }
@@ -1176,7 +1205,7 @@ function atualizarCondicionais() {
   const modo = v("publicacao.modo");
   const n = parseInt(v("publicacao.porDia") || "5", 10) || 5;
   const dicas = {
-    nenhuma: "Os Shorts ficam na pasta com título, descrição e tags prontos (publicacao.txt e botão Copiar). No Histórico dá para publicar depois, um a um.",
+    nenhuma: "Os Shorts ficam na pasta com título, descrição e tags prontos (publicacao.txt e botão Copiar). Em Prontos dá para publicar depois, um a um.",
     agora: `Cada vídeo cortado sobe na hora (privado, agendado para amanhã). Cabem ${n} por dia = ${(n * 1600).toLocaleString("pt-BR")} das 10.000 unidades da API; o que passar disso vai para a fila e sai nos dias seguintes.`,
     fila: `Todos os Shorts vão para a fila; a rotina diária publica até ${n} por dia, em ordem, e só corta um vídeo novo quando a fila esvazia (ideal para podcast: 1 episódio vira vários dias de posts).`,
   };
@@ -1333,7 +1362,7 @@ async function carregarFila() {
   const p = r.programado;
   programadoAtual = p || null;
   $("#prog-programado-num").textContent = p ? restanteCurto(p.quando) : "nada";
-  $("#prog-programado-sub").innerHTML = p ? `${escapa(p.rotulo || "")} · <button type="button" class="link" onclick="$('#btn-programado-cancelar').click()">cancelar</button>` : "use \"Quando\" na aba Cortar para agendar um início";
+  $("#prog-programado-sub").innerHTML = p ? `${escapa(p.rotulo || "")} · <button type="button" class="link" onclick="$('#btn-programado-cancelar').click()">cancelar</button>` : "use \"Quando\" no passo Publicação do Novo vídeo para agendar um início";
   $("#prog-programado").className = "prog-card" + (p ? " warn" : "");
   $("#prog-rotina-num").textContent = rot.ativa ? `todo dia às ${rot.hora}` : "desligada";
   $("#prog-rotina").className = "prog-card" + (rot.ativa ? " on" : "");
@@ -1346,7 +1375,7 @@ async function carregarFila() {
   const lv = $("#fila-videos"), rv = $("#fila-videos-resumo");
   rv.hidden = !videos.length;
   rv.textContent = `${videos.length} vídeo${videos.length === 1 ? "" : "s"}`;
-  lv.innerHTML = videos.length ? "" : `<div class="fila-vazia">Nada esperando. Na aba Cortar, use "Guardar para depois".</div>`;
+  lv.innerHTML = videos.length ? "" : `<div class="fila-vazia">Nada esperando. No Novo vídeo, use "Guardar para depois".</div>`;
   videos.forEach((v, i) => {
     const el = document.createElement("div");
     el.className = "fila-item";
@@ -1374,7 +1403,7 @@ async function carregarFila() {
     const dias = Math.ceil(aguardando.length / porDia);
     av.hidden = false;
     av.textContent = `${aguardando.length} Short(s) na fila levam ~${dias} dia(s) para sair (até ${porDia} por dia).` +
-      (!cota.conectado ? " Conecte o YouTube em Configurações → Publicação para eles saírem." : "") +
+      (!cota.conectado ? " Conecte o YouTube em Novo vídeo → Publicação para eles saírem." : "") +
       (modo === "nenhuma" ? " A publicação do canal está em 'só gerar': a rotina não publica sozinha — use o botão abaixo." : "");
   } else av.hidden = true;
   lp.innerHTML = posts.length ? "" : `<div class="fila-vazia">Nenhum Short esperando publicação.</div>`;
@@ -1406,7 +1435,7 @@ window.cortarDaFila = async (id) => {
 window.rodarRotinaAgora = async () => {
   const r = await post("/api/rodar", { origem: "rotina" });
   if (r.erro) return toast(r.erro);
-  toast("Rotina iniciada — acompanhe na aba Cortar.");
+  toast("Rotina iniciada — acompanhe no Início.");
   irParaAba("cortar");
 };
 $("#btn-cortar-proximo").addEventListener("click", async () => {
@@ -1419,7 +1448,7 @@ $("#btn-cortar-proximo").addEventListener("click", async () => {
 $("#btn-publicar-lote").addEventListener("click", async () => {
   const r = await post("/api/fila/publicar", {});
   if (r.erro) return toast(r.erro);
-  toast("Publicando o lote de hoje — acompanhe na aba Cortar.");
+  toast("Publicando o lote de hoje — acompanhe no Início.");
   irParaAba("cortar");
 });
 window.removerDaFila = async (botao, id) => {
@@ -1517,7 +1546,7 @@ window.publicarCorte = async (botao, pasta, index, modo) => {
   if (modo === "agora" && !cliqueConfirmado(botao)) return;
   const r = await post("/api/execucao/publicar-corte", { pasta, index, modo });
   if (r.erro) return toast(r.erro);
-  toast(modo === "agora" ? `Publicando o Short #${index} — acompanhe na aba Cortar.` : `Short #${index} guardado na fila de publicação.`);
+  toast(modo === "agora" ? `Publicando o Short #${index} — acompanhe no Início.` : `Short #${index} guardado na fila de publicação.`);
   carregarHistorico();
   if (r.iniciado) irParaAba("cortar");
 };
@@ -1740,7 +1769,7 @@ function renderCandidatos() {
   const aprovados = (candDados.candidatos || []).filter((c) => c.status === "aprovado").length;
   $("#btn-cand-renderizar").textContent = `🎬 Renderizar aprovados (${aprovados})`;
   $("#btn-cand-renderizar").disabled = !aprovados || !!candDados.rodandoAqui;
-  $("#cand-render-dica").textContent = candDados.rodandoAqui ? "renderizando agora — acompanhe na aba Cortar"
+  $("#cand-render-dica").textContent = candDados.rodandoAqui ? "renderizando agora — acompanhe no Início"
     : aprovados ? `~${aprovados}–${aprovados * 3} min de render (1–3 min por Short)` : "aprove pelo menos um candidato";
   if (!lista.length) { grade.innerHTML = `<div class="fila-vazia">Nenhum candidato neste filtro.</div>`; return; }
   lista.forEach((c, i) => {
@@ -1759,7 +1788,7 @@ function renderCandidatos() {
          <button type="button" class="secundario aprovar${st === "aprovado" ? " on" : ""}" data-acao="decidir" data-id="${c.id}" data-status="${proxAprov}">${st === "aprovado" ? "✓ aprovado" : "✓ aprovar"}</button>
          <button type="button" class="secundario rejeitar${st === "rejeitado" ? " on" : ""}" data-acao="decidir" data-id="${c.id}" data-status="${proxRej}">${st === "rejeitado" ? "✕ rejeitado" : "✕ rejeitar"}</button>
          <button type="button" class="secundario largo" data-acao="ajustar" data-id="${c.id}">✎ Ajustar início/fim e textos</button>`
-      : `<button type="button" class="secundario largo" data-acao="historico">ver no Histórico →</button>`;
+      : `<button type="button" class="secundario largo" data-acao="historico">ver em Prontos →</button>`;
     el.innerHTML = `
       <div class="cand-thumb${c.previa ? "" : " sem-previa"}" data-acao="assistir" data-id="${c.id}" title="assistir (${c.previa ? "prévia pronta" : "gera a prévia na hora"})" tabindex="0">
         <img src="${thumb}" alt="" loading="lazy" onerror="this.remove()"><span class="vazio">🎬</span>
@@ -1828,7 +1857,7 @@ $("#btn-cand-reranquear").addEventListener("click", async (e) => {
 $("#btn-cand-renderizar").addEventListener("click", async () => {
   const r = await post("/api/projeto/renderizar", { pasta: candPastaAtual, publicacao: $("#cand-pub").value });
   if (r.erro) return toast(r.erro);
-  toast(`Renderizando ${r.cortes} Short(s) — acompanhe na aba Cortar.`);
+  toast(`Renderizando ${r.cortes} Short(s) — acompanhe no Início.`);
   irParaAba("cortar");
 });
 
@@ -2285,7 +2314,7 @@ $("#btn-cand-limpar").addEventListener("click", async (e) => {
   if (!cliqueConfirmado(e.currentTarget)) return;
   const r = await post("/api/projeto/limpar", { pasta: candPastaAtual });
   if (r.erro) return toast(r.erro);
-  toast(`Projeto limpo (${r.arquivos} arquivo(s) de prévia/candidatos apagados). Os Shorts prontos ficaram no Histórico.`);
+  toast(`Projeto limpo (${r.arquivos} arquivo(s) de prévia/candidatos apagados). Os Shorts prontos ficaram em Prontos.`);
   candPastaAtual = null;
   await carregarProjetos();
   await carregarEstado().catch(() => {});
@@ -2849,7 +2878,7 @@ function renderCompilado() {
   const lista = $("#cmp-lista");
   const itens = (cmpDados && cmpDados.itens) || [];
   if (!itens.length) {
-    lista.innerHTML = `<p class="dica" style="padding:10px">Nenhum momento ainda. Corte alguns clipes (aba Cortar) — os momentos
+    lista.innerHTML = `<p class="dica" style="padding:10px">Nenhum momento ainda. Corte alguns clipes (Novo vídeo) — os momentos
       “engraçado” que a IA achar aparecem aqui já marcados.</p>`;
     cmpResumo();
     return;
@@ -2889,7 +2918,7 @@ $("#btn-compilado").addEventListener("click", async () => {
   cmpDados = await getJson("/api/compilado/momentos").catch(() => null);
   if (!cmpDados || cmpDados.erro) { $("#cmp-lista").innerHTML = `<p class="dica">⚠ ${escapa((cmpDados && cmpDados.erro) || "sem resposta do app")}</p>`; return; }
   const sel = $("#cmp-musica");
-  sel.innerHTML = `<option value="canal">🎵 a das Configurações${cmpDados.musicaAtiva ? "" : " (desligada lá → sem música)"}</option>
+  sel.innerHTML = `<option value="canal">🎵 a do Novo vídeo → Música${cmpDados.musicaAtiva ? "" : " (desligada lá → sem música)"}</option>
     <option value="nenhuma">🔇 sem música (só o som do jogo)</option>` +
     (cmpDados.musicas || []).map((m) => `<option value="${escapa(m)}">🎶 ${escapa(m)}</option>`).join("");
   sel.value = cmpDados.musicaAtiva ? "canal" : ((cmpDados.musicas || []).length ? cmpDados.musicas[0] : "nenhuma");
@@ -2915,7 +2944,7 @@ $("#btn-cmp-montar").addEventListener("click", async () => {
   btn.disabled = false;
   if (r.erro) { $("#cmp-resumo").textContent = "⚠ " + r.erro; return; }
   fecharCompilado();
-  toast("Montando o compilado 🎬 — acompanhe aqui na aba Cortar. Quando terminar, ele aparece no Histórico.");
+  toast("Montando o compilado 🎬 — acompanhe no Início. Quando terminar, ele aparece em Prontos.");
   irParaAba("cortar");
 });
 

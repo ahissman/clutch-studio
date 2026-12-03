@@ -3,6 +3,15 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 🟢 Overhaul 2: barra lateral com 7 áreas
+- As 5 abas de cima viraram uma **barra lateral**: Início · Novo vídeo · Revisar · Prontos · Agenda · Meu canal · Programa.
+- **Início**: primeiros passos, botão "Começar um vídeo novo", o fluxo ao vivo e o log.
+- **Novo vídeo**: o vídeo (link/arquivo/compilado) e tudo que decide o corte (trechos, cortes, legenda, áudio, música,
+  publicação, rotina). **Meu canal**: perfil do canal e do jogo + "Aprendido com você" (pesos e sugestão pelo histórico).
+  **Programa**: transcrição, IA e avançado.
+- Revisar = antiga Candidatos, Prontos = antigo Histórico, Agenda = antiga Programação (mesmas funções e atalhos).
+- Nenhuma função saiu: todos os campos e botões são os mesmos (mesmos IDs), só mudaram de lugar.
+
 ## 🟢 Overhaul 1: nome Clutch Studio e cores novas (v2.0.0)
 - Nome do app: **Clutch Studio** em todas as telas, nos launchers (`Clutch Studio.bat`, `Instalar Clutch Studio.bat`),
   no título da janela e no cabeçalho do servidor. Saíram as menções ao app de origem e a nomes de pessoas.
