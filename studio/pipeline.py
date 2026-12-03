@@ -394,10 +394,16 @@ def render_vertical(cfg, pasta, vid, ini, fim, layout, formato, caixa, cam_manua
     if not (layout == "foco" and formato == "9:16"):
         # caminho novo: layout_cena.py (cena ao longo do tempo) + write_layout.py (composição)
         rotulo = layouts.ROTULOS.get(layout, layout)
-        estado.etapa("enquadrar", "rodando", f"{rot}: analisando a cena ({rotulo})…")
-        args = [video_path, ini, fim, lay_json, layout, 4, ",".join(str(v) for v in caixa) if caixa else ""]
-        _rodar_motor(cfg, pasta, "layout_cena.py", args,
-                     vid, lambda d: (estado.etapa("enquadrar", detalhe=f"{rot}: {d}"), cb(d)))
+        if layout == "inteiro":
+            # gameplay inteira: não precisa achar rosto nem webcam — o quadro todo, sem zoom
+            with open(lay_json, "w", encoding="utf-8") as f:
+                json.dump({"formato": "layout-v1", "layout": "inteiro", "regioes": {}, "trajetorias": {},
+                           "janela": None, "tracks": []}, f)
+        else:
+            estado.etapa("enquadrar", "rodando", f"{rot}: analisando a cena ({rotulo})…")
+            args = [video_path, ini, fim, lay_json, layout, 4, ",".join(str(v) for v in caixa) if caixa else ""]
+            _rodar_motor(cfg, pasta, "layout_cena.py", args,
+                         vid, lambda d: (estado.etapa("enquadrar", detalhe=f"{rot}: {d}"), cb(d)))
         try:
             with open(lay_json, encoding="utf-8") as f:
                 lay = json.load(f)
@@ -693,19 +699,27 @@ def _thumbs_candidatos(pasta, vid, dados):
     return n
 
 
+ALTURA_PREVIA = 720     # era 480: a câmera (~12 % da tela) ficava com ~100 px e borrava na prévia 📱
+
+
+def marca_previa(c):
+    """Marca da prévia atual: muda quando o trecho muda ou quando a qualidade da prévia muda."""
+    return f"{c['start']}-{c['end']}@{ALTURA_PREVIA}"
+
+
 def previa_candidato(pasta, vid, c, forcar=False):
-    """previa_cand_<id>.mp4: o trecho em 480p (16:9 inteiro, para JULGAR o conteúdo),
+    """previa_cand_<id>.mp4: o trecho em 720p (16:9 inteiro, para JULGAR o conteúdo),
     h264 ultrafast — ~3 s por candidato. Refeita quando início/fim mudam."""
     video_path = os.path.join(pasta, f"video_{vid}.mp4")
     if not os.path.exists(video_path):
         raise RuntimeError("o vídeo original já foi limpo desta execução — a prévia só existe enquanto o projeto está aberto")
     nome = f"previa_cand_{c['id']}.mp4"
     saida = os.path.join(pasta, nome)
-    marca = f"{c['start']}-{c['end']}"
+    marca = marca_previa(c)
     if not forcar and os.path.exists(saida) and c.get("_previa") == marca:
         return nome
     proc.rodar(["ffmpeg", "-y", "-v", "error", "-ss", str(c["start"]), "-to", str(c["end"]), "-i", video_path,
-                "-vf", "scale=-2:480", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30",
+                "-vf", f"scale=-2:{ALTURA_PREVIA}", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
                 "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", saida], timeout=600)
     c["_previa"] = marca
     return nome

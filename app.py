@@ -357,7 +357,7 @@ def _projeto_ui(cfg, pasta_nome):
     ui = projeto.para_ui(dados)
     for c, bruto in zip(ui["candidatos"], dados.get("candidatos") or []):
         nome = f"previa_cand_{c['id']}.mp4"
-        atual = bruto.get("_previa") == f"{c['start']}-{c['end']}"
+        atual = bruto.get("_previa") == pipeline.marca_previa(c)
         c["previa"] = nome if (atual and os.path.exists(os.path.join(alvo, nome))) else None
     ui["pasta"] = os.path.basename(alvo)
     ui["videoId"] = vid

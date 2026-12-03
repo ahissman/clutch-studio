@@ -10,6 +10,7 @@ Layouts (do layout.json gerado pelo layout_cena.py):
   jogo   — webcam em cima (32 % da altura) + gameplay embaixo, fundo desfocado
   tela   — tela compartilhada em cima (até 62 % da altura) + apresentador embaixo
   16:9   — quadro inteiro, sem recorte (contain sobre fundo desfocado)
+  inteiro — GameClipOS: a gameplay INTEIRA no 9:16 (sem zoom), fundo desfocado em cima e embaixo
 Mesma qualidade do write_crop.py do produto: Lanczos + x264 preset slow CRF 18 via
 pipe, áudio do trecho (atrim). Progresso em progress_<id>.txt; resultado = arquivo + exit 0.
 """
@@ -295,7 +296,8 @@ def foco_cheio(frame, f, tid=None):
 
 
 def compor(frame, f):
-    if formato == "16:9":
+    # 16:9 ou "gameplay inteira": o quadro TODO, sem zoom, sobre o fundo desfocado
+    if formato == "16:9" or layout == "inteiro":
         canvas = fundo(frame)
         h, w = frame.shape[:2]
         esc = min(W / w, H / h)

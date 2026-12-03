@@ -3,6 +3,15 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 🎮 Layout "só a gameplay · inteira, sem zoom" + prévia do Ajustar mais nítida
+- **Novo layout `inteiro`** (Ajustar → Layout da cena): o quadro 16:9 TODO na largura do celular, sem zoom e sem
+  procurar rosto/webcam; em cima e embaixo, a própria cena desfocada e escurecida (igual ao formato 16:9).
+  Pula o `layout_cena.py` (não há nada para detectar) → renderiza mais rápido. O botão "Ajustar a câmera" some.
+- A prévia do celular 📱 desenha exatamente isso (fundo desfocado + jogo inteiro).
+- **Qualidade**: a prévia do Ajustar era um arquivo **480p crf 30** (leve, para abrir rápido) — por isso parecia
+  borrada. Agora é **720p crf 24**, e o desenho do celular respeita telas com zoom/4K. Prévias antigas são
+  refeitas sozinhas. **O vídeo final nunca usou a prévia**: sempre sai do original em 1080×1920.
+
 ## Correção: visão local voltando vazia ("motivo: length")
 - Causa (medida no vídeo de 59 min): o `qwen3-vl:8b` instalado é a versão *thinking* e **raciocina mesmo com
   `think: false`** (o Ollama 0.40.19 ignora o pedido para esse modelo): 600–3.500 tokens de raciocínio. O pedido

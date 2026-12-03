@@ -735,7 +735,7 @@ function shortCard(c, pastaNome, idx, compacto) {
     <div class="short-thumb ${st}">${thumb}<span class="num">#${c.index}</span>${estado}${dur}</div>
     <div class="short-corpo">
       <div class="short-titulo" title="${escapa(c.titulo || "")}">${escapa(c.titulo || "…")}</div>
-      <div class="short-meta">${escapa(c.detalhe || (c.publishAt ? "publica " + formataData(c.publishAt) : ""))}${c.layout ? `${c.detalhe || c.publishAt ? " · " : ""}🧩 ${escapa(({ foco: "foco", duplo: "2 pessoas", jogo: "gameplay", tela: "tela" })[c.layout] || c.layout)}${c.formato && c.formato !== "9:16" ? " " + escapa(c.formato) : ""}` : ""}</div>
+      <div class="short-meta">${escapa(c.detalhe || (c.publishAt ? "publica " + formataData(c.publishAt) : ""))}${c.layout ? `${c.detalhe || c.publishAt ? " · " : ""}🧩 ${escapa(({ foco: "foco", duplo: "2 pessoas", jogo: "gameplay", tela: "tela", inteiro: "gameplay inteira" })[c.layout] || c.layout)}${c.formato && c.formato !== "9:16" ? " " + escapa(c.formato) : ""}` : ""}</div>
       ${acoes}
     </div>`;
   return card;
@@ -1829,7 +1829,7 @@ $("#btn-ajustar-previa").addEventListener("click", async (e) => {
   btn.textContent = "⏳ gerando prévia…";
   const r = await post("/api/projeto/previa", { pasta: candPastaAtual, id: ajusteId });
   btn.disabled = false;
-  btn.textContent = "▶ Gerar prévia (480p, ~5 s)";
+  btn.textContent = "▶ Gerar prévia (720p, ~5 s)";
   if (r.erro) return toast(r.erro);
   const v = $("#ajustar-video");
   v.src = `/api/arquivo?exec=${encodeURIComponent(candPastaAtual)}&nome=${encodeURIComponent(r.nome)}&t=${Date.now() % 1e6}`;
@@ -1992,7 +1992,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 /* ═════════════════════════ layouts "Prisma" (fase E) ══════════════════════ */
-const LAYOUT_ROTULO = { auto: "automático", foco: "foco no rosto", duplo: "2 pessoas · empilhado", jogo: "gameplay + webcam", tela: "tela + apresentador" };
+const LAYOUT_ROTULO = { auto: "automático", inteiro: "gameplay inteira", foco: "foco no rosto", duplo: "2 pessoas · empilhado", jogo: "gameplay + webcam", tela: "tela + apresentador" };
 const FORMATO_ROTULO = { "9:16": "9:16", "1:1": "1:1", "4:5": "4:5", "16:9": "16:9" };
 
 function layoutEfetivo(c) {
@@ -2507,7 +2507,12 @@ function desenharCelular() {
   const cv = $("#celular-canvas"), ctx = cv.getContext("2d");
   const [W, H] = FORMATOS_PX[formatoAjuste()] || FORMATOS_PX["9:16"];
   const cw = 180, chh = Math.round(cw * H / W);
-  if (cv.width !== cw || cv.height !== chh) { cv.width = cw; cv.height = chh; }
+  const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));   // nítido em tela com zoom/4K
+  if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(chh * dpr)) {
+    cv.width = Math.round(cw * dpr); cv.height = Math.round(chh * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingQuality = "high";
   const v = $("#ajustar-video");
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, cw, chh);
   if (!videoPronto()) {
@@ -2516,7 +2521,12 @@ function desenharCelular() {
     return;
   }
   const vw = v.videoWidth, vh = v.videoHeight, lay = layoutAjuste(), fmt = formatoAjuste();
-  if (fmt === "16:9") {
+  if (fmt === "16:9" || lay === "inteiro") {
+    /* o quadro TODO (sem zoom) sobre o fundo desfocado — igual ao write_layout */
+    const ef = Math.max(cw / vw, chh / vh);
+    ctx.save(); ctx.filter = "blur(6px) brightness(0.45)";
+    ctx.drawImage(v, (cw - vw * ef) / 2, (chh - vh * ef) / 2, vw * ef, vh * ef);
+    ctx.restore();
     const e = Math.min(cw / vw, chh / vh);
     ctx.drawImage(v, (cw - vw * e) / 2, (chh - vh * e) / 2, vw * e, vh * e);
     return;
@@ -2540,14 +2550,17 @@ function textosCamera() {
   const lay = layoutAjuste();
   const dica = $("#celular-dica");
   if (!videoPronto()) dica.textContent = "A prévia aparece quando o vídeo do candidato estiver carregado.";
+  else if (lay === "inteiro") dica.textContent = "Exato: a gameplay inteira, sem zoom, com fundo desfocado em cima e embaixo.";
   else if (lay === "jogo" && camAtual) dica.textContent = "Exato: câmera no quadro que você ajustou + jogo embaixo.";
   else if (lay === "jogo") dica.textContent = "Aproximado: no automático o app segue o seu rosto. Câmera torta? Clique em Ajustar a câmera.";
   else dica.textContent = "Aproximado (layout " + (LAYOUT_ROTULO[lay] || lay) + "). Para câmera em cima + jogo embaixo, clique em Ajustar a câmera.";
   $("#btn-cam-ajustar").textContent = camEditando ? "✓ Pronto" : (camAtual ? "🎥 Mexer na câmera" : "🎥 Ajustar a câmera");
-  $("#btn-cam-auto").hidden = !camAtual;
+  $("#btn-cam-ajustar").hidden = lay === "inteiro" && !camEditando;   // só a gameplay: sem câmera
+  $("#btn-cam-auto").hidden = !camAtual || lay === "inteiro";
   $("#cam-zoom-rotulo").hidden = !camEditando;
   const st = $("#cam-status");
   if (camEditando) st.textContent = "Arraste o quadro azul até a sua câmera. Rodinha do mouse ou o zoom = aproximar/afastar.";
+  else if (camAtual && lay === "inteiro") st.textContent = "o quadro da câmera fica guardado, mas não aparece neste layout.";
   else if (camAtual && lay !== "jogo") st.textContent = "⚠ o quadro só vale no layout gameplay + webcam.";
   else if (camAtual) st.textContent = "câmera ajustada à mão — clique em 💾 Salvar ajuste para valer no vídeo.";
   else st.textContent = "";
