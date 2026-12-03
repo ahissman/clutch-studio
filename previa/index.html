@@ -501,6 +501,9 @@ h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.01em;margin:
           <h2>4 · Legenda</h2>
           <p class="dica">Clique num estilo e veja ao lado como fica no celular.</p>
           <div class="presets" id="presets"></div>
+          <div class="campo"><span class="rot">Idioma da legenda</span>
+            <div class="seg" id="c-idioma"><button data-v="pt">Português (minha fala)</button><button data-v="en">Inglês (tradução)</button><button data-v="ambos">Os dois juntos</button></div>
+            <p class="dica" id="idioma-dica"></p></div>
           <div class="form-grid">
             <div class="campo"><span class="rot">Posição</span><div class="seg" id="c-pos"><button data-v="topo">Topo</button><button data-v="centro">Centro</button><button data-v="rodape">Rodapé</button></div>
               <p class="dica">Topo e rodapé se ajustam sozinhos para não ficar embaixo dos botões do app.</p>
@@ -776,7 +779,7 @@ const PRESETS={
   neon:{nome:"Neon",fonte:"Impact",cor:"#FF4FD8",tam:28,ppv:2,contorno:1,corContorno:"#2A0030",fundo:0,op:60,efeito:"neon",modo:""},
   sombra:{nome:"Sombra",fonte:"Bahnschrift",cor:"#FFE14A",tam:23,ppv:3,contorno:0,corContorno:"#000000",fundo:0,op:60,efeito:"sombra",modo:""},
   minimo:{nome:"Mínimo",fonte:"Bahnschrift",cor:"#FFFFFF",tam:17,ppv:4,contorno:1,corContorno:"#000000",fundo:0,op:60,efeito:"",modo:""}};
-let est=Object.assign({ajuste:0,preset:"gameplay",pos:"rodape",mai:1,emoji:"poucos",plat:"todas"},PRESETS.gameplay);
+let est=Object.assign({idioma:"pt",ajuste:0,preset:"gameplay",pos:"rodape",mai:1,emoji:"poucos",plat:"todas"},PRESETS.gameplay);
 function sombras(e){const sh=[]; if(+e.contorno){const w=+e.contorno===1?1.5:3; for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]])sh.push(`${(dx*w).toFixed(1)}px ${(dy*w).toFixed(1)}px 0 ${e.corContorno}`);}
   if(e.efeito==="neon")sh.push(`0 0 8px ${e.cor}`,`0 0 18px ${e.cor}`); if(e.efeito==="sombra")sh.push("0 4px 8px rgba(0,0,0,.95)","0 2px 2px rgba(0,0,0,.8)"); return sh.join(",")||"none";}
 function rgbaFundo(e){return `rgba(0,0,0,${(e.op/100).toFixed(2)})`;}
@@ -787,13 +790,14 @@ const CORES=["#FFE14A","#59F07A","#5AB4FF","#FF6B4A","#FF4FD8","#FFFFFF"], CORES
 function marcar(id,v){[...$(id).children].forEach(x=>x.classList.toggle("on",x.dataset.v===String(v)));}
 function sincronizar(){
   $$(".preset").forEach(x=>x.classList.toggle("on",x.dataset.k===est.preset));
-  marcar("#c-pos",est.pos); marcar("#c-ppv",est.ppv); marcar("#c-contorno",est.contorno); marcar("#c-fundo",est.fundo); marcar("#c-mai",est.mai); marcar("#c-emoji",est.emoji);
+  marcar("#c-idioma",est.idioma); marcar("#c-pos",est.pos);
+  $("#idioma-dica").innerHTML={pt:"A legenda sai do que você fala, palavra por palavra.",en:"O app traduz a sua fala para inglês frase por frase. A palavra destacada acompanha o ritmo da sua voz (não dá para casar palavra por palavra, porque a ordem muda na tradução). O texto no topo também vai traduzido.",ambos:"Português em cima (grande) e inglês embaixo (menor). Bom para alcançar gringos sem perder o público BR."}[est.idioma]; marcar("#c-ppv",est.ppv); marcar("#c-contorno",est.contorno); marcar("#c-fundo",est.fundo); marcar("#c-mai",est.mai); marcar("#c-emoji",est.emoji);
   $("#c-aj").value=est.ajuste; $("#aj-v").textContent=est.ajuste?(est.ajuste>0?"+":"")+est.ajuste:"0"; $("#c-tam").value=est.tam; $("#tam-v").textContent=est.tam+" px"; $("#c-op").value=est.op; $("#op-v").textContent=`transparência: ${100-est.op}%`;
   $("#op-wrap").hidden=!+est.fundo; $("#cores-contorno").hidden=!+est.contorno;
   $("#cores").innerHTML=CORES.map(c=>`<button class="cor ${c===est.cor?"on":""}" style="background:${c}" data-c="${c}" aria-label="cor ${c}"></button>`).join("");
   $("#cores-contorno").innerHTML=CORES_C.map(c=>`<button class="cor cor-p ${c===est.corContorno?"on":""}" style="background:${c};outline:1px solid #444" data-c="${c}" aria-label="contorno ${c}"></button>`).join("");}
 function ligarSeg(id,campo,num){$(id).addEventListener("click",e=>{const b=e.target.closest("button"); if(!b)return; est[campo]=num?+b.dataset.v:b.dataset.v; sincronizar(); legenda();});}
-ligarSeg("#c-pos","pos"); ligarSeg("#c-ppv","ppv",1); ligarSeg("#c-contorno","contorno",1); ligarSeg("#c-fundo","fundo",1); ligarSeg("#c-mai","mai",1); ligarSeg("#c-emoji","emoji");
+ligarSeg("#c-idioma","idioma"); ligarSeg("#c-pos","pos"); ligarSeg("#c-ppv","ppv",1); ligarSeg("#c-contorno","contorno",1); ligarSeg("#c-fundo","fundo",1); ligarSeg("#c-mai","mai",1); ligarSeg("#c-emoji","emoji");
 $("#c-aj").oninput=e=>{est.ajuste=+e.target.value; sincronizar(); legenda();};
 $("#c-tam").oninput=e=>{est.tam=+e.target.value; sincronizar(); legenda();};
 $("#c-op").oninput=e=>{est.op=+e.target.value; sincronizar(); legenda();};
@@ -802,7 +806,9 @@ $("#cores-contorno").onclick=e=>{const b=e.target.closest(".cor"); if(b){est.cor
 $("#salvar-estilo").onclick=()=>toast("Prévia: o estilo viraria um preset seu, que aparece junto com os outros.");
 $("#topo-in").oninput=()=>legenda();
 const FALA="aí eu falei mano ele vai cair e ele caiu de cara no chão".split(" ");
-const EMO={mano:"😳",caiu:"😂","chão":"💥"};
+const EMO={mano:"😳",caiu:"😂","chão":"💥",bro:"😳",fell:"😂",floor:"💥"};
+const FALA_EN="then I said bro he's gonna fall and he fell face first on the floor".split(" ");
+const TOPO_EN={"ELE NÃO ESPERAVA ISSO 😳":"HE DIDN'T SEE THAT COMING 😳"};
 let iw=0;
 const ZONAS={shorts:{t:13,b:24,r:14,rt:38,nome:"Shorts"},tiktok:{t:9,b:27,r:13,rt:32,nome:"TikTok"},reels:{t:11,b:22,r:12,rt:40,nome:"Reels"}};
 function zonaAtual(){const ks=est.plat==="todas"?[...sel].filter(k=>ZONAS[k]):[est.plat]; const z={t:0,b:0,r:0,rt:100,nomes:[]};
@@ -812,16 +818,21 @@ function zonas(){const z=zonaAtual();
   Object.assign($("#sz-bot").style,{left:0,right:0,bottom:0,height:z.b+"%"});
   Object.assign($("#sz-dir").style,{right:0,width:z.r+"%",top:z.rt+"%",height:(100-z.b-z.rt)+"%"});}
 function desenhar(tela,cap,tt,nota){
-  const n=est.ppv, ini=Math.floor(iw/n)*n, grupo=FALA.slice(ini,ini+n);
+  const n=est.ppv;
+  const linha=(fala,pos)=>{const ini=Math.floor(pos/n)*n, grupo=fala.slice(ini,ini+n);
+    let h=grupo.map((w,k)=>{const idx=ini+k, t=est.mai?w.toUpperCase():w, fal=idx===pos;
+      const cor=est.modo==="karaoke"?(idx<=pos?est.cor:"#fff"):(n===1||fal?est.cor:"#fff");
+      const emo=est.emoji==="muitos"&&EMO[w.toLowerCase()]?`<span style="text-shadow:none"> ${EMO[w.toLowerCase()]}</span>`:"";
+      return `<span class="w ${fal?"dz":""}" style="color:${cor}">${t}</span>${emo}`;}).join(" ");
+    if(est.emoji==="poucos"){const k=grupo.find(w=>EMO[w.toLowerCase()]); if(k)h+=`<span style="text-shadow:none"> ${EMO[k.toLowerCase()]}</span>`;}
+    return +est.fundo?`<span class="fundo-leg" style="background:${rgbaFundo(est)}">${h}</span>`:h;};
+  const iwEn=Math.min(FALA_EN.length-1,Math.floor(iw*FALA_EN.length/FALA.length));
   cap.style.font=`900 ${est.tam*tela.clientWidth/300}px/1.25 ${est.fonte},sans-serif`; cap.style.textShadow=sombras(est);
   tt.style.fontSize=(15*tela.clientWidth/300)+"px";
-  let html=grupo.map((w,k)=>{const idx=ini+k, t=est.mai?w.toUpperCase():w, fal=idx===iw;
-    const cor=est.modo==="karaoke"?(idx<=iw?est.cor:"#fff"):(n===1||fal?est.cor:"#fff");
-    const emo=est.emoji==="muitos"&&EMO[w]?`<span style="text-shadow:none"> ${EMO[w]}</span>`:"";
-    return `<span class="w ${fal?"dz":""}" style="color:${cor}">${t}</span>${emo}`;}).join(" ");
-  if(est.emoji==="poucos"){const k=grupo.find(w=>EMO[w]); if(k)html+=`<span style="text-shadow:none"> ${EMO[k]}</span>`;}
-  cap.innerHTML=+est.fundo?`<span class="fundo-leg" style="background:${rgbaFundo(est)}">${html}</span>`:html;
-  tt.textContent=$("#topo-in").value;
+  if(est.idioma==="en")cap.innerHTML=linha(FALA_EN,iwEn);
+  else if(est.idioma==="ambos")cap.innerHTML=linha(FALA,iw)+`<div style="font-size:.62em;margin-top:.25em;opacity:.95">${linha(FALA_EN,iwEn)}</div>`;
+  else cap.innerHTML=linha(FALA,iw);
+  const tv=$("#topo-in").value; tt.textContent=est.idioma==="en"?(TOPO_EN[tv]||tv):tv;
   const H=tela.clientHeight, z=zonaAtual(), topoY=H*z.t/100+8;
   tt.style.top=topoY+"px";
   cap.style.left=cap.style.right="6%";
@@ -840,7 +851,7 @@ function desenhar(tela,cap,tt,nota){
 function legenda(){ desenhar($("#tela-leg"),$("#cap"),$("#topo-txt"),$("#nota-seg")); }
 function legendaRevisar(){ desenhar($("#rev-tela"),$("#rev-cap"),$("#rev-topo"),null);
   const P={topo:"Topo",centro:"Centro",rodape:"Rodapé"}[est.pos];
-  $("#rev-leg-nota").innerHTML=`Legenda <b>${PRESETS[est.preset]?.nome||"sua"}</b> · ${P}${est.ajuste?` ${est.ajuste>0?"+":""}${est.ajuste}`:""} (a que você escolheu no passo 4 · Legenda)`;}
+  $("#rev-leg-nota").innerHTML=`Legenda <b>${PRESETS[est.preset]?.nome||"sua"}</b> · ${{pt:"Português",en:"Inglês",ambos:"PT + EN"}[est.idioma]} · ${P}${est.ajuste?` ${est.ajuste>0?"+":""}${est.ajuste}`:""} (a que você escolheu no passo 4 · Legenda)`;}
 setInterval(()=>{iw=(iw+1)%FALA.length; if(!$('[data-view="novo"]').hidden && passo===4)legenda(); if(!$('[data-view="revisar"]').hidden)legendaRevisar();},420);
 $("#plat").onclick=e=>{const b=e.target.closest("button"); if(!b)return; est.plat=b.dataset.p; [...$("#plat").children].forEach(x=>x.classList.toggle("on",x===b)); zonas(); legenda();};
 
