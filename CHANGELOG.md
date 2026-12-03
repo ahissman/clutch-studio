@@ -3,6 +3,16 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Etapa 3c — Palavras-gatilho do perfil do jogo entram na nota
+- `studio/lexico.py`: `achar_gatilhos` — procura as palavras do perfil sem ligar para acento/maiúscula;
+  pode escrever só o começo ("explodi" pega "explodiu"); palavra curta (até 4 letras) tem que ser inteira
+  ("cai" não pega "caixarei"), menos risada ("kkkk" pega "kkkkkk").
+- `studio/projeto.py`: sinal novo "palavra-gatilho do jogo" (grupo texto) — mais gatilhos por minuto = nota maior;
+  gatilho nos 3 primeiros segundos fortalece o gancho. O card mostra quais palavras: `gatilho: “morri”`.
+- Interface: dica no campo Palavras-gatilho; o peso "texto e gancho" virou "texto, gancho e palavras-gatilho".
+- Teste no clipe de 22/11 ("Onde eu morri? Morri."): Genérico/GTA 6/Dead by Daylight → motivo `gatilho: “morri”`
+  e o trecho 27–42 s subiu para 78; Fall Guys (sem "morri") não dá ponto.
+
 ## Etapa 3b — Imagem da gameplay (tela em ação, clarão, tela parada)
 - `motor/analyze_video.py`: 3 sinais novos da **tela inteira** (antes só olhava o rosto da webcam):
   `movTela` (quanto a imagem toda se mexe — perseguição, tiroteio, câmera girando), `luz` (brilho) e

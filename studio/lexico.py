@@ -53,6 +53,27 @@ def sinais_texto(texto):
     }
 
 
+def achar_gatilhos(texto, gatilhos):
+    """GameClipOS (Etapa 3c): palavras-gatilho do perfil do jogo ditas no texto.
+    Sem acento/maiúscula; casa no INÍCIO da palavra ("explodi" pega "explodiu", "tiro" não pega "retirou").
+    Palavra curta (até 4 letras) precisa ser a palavra inteira ("cai" não pega "caixa"), menos risada ("kkkk").
+    Gatilhos iguais sem acento ("caí"/"cai") contam uma vez só.
+    Devolve (total de ocorrências, lista dos gatilhos achados na ordem do perfil)."""
+    t = normalizar(texto)
+    total, achados, vistos = 0, [], set()
+    for g in gatilhos or []:
+        gn = normalizar(g).strip()
+        if not gn or gn in vistos:
+            continue
+        vistos.add(gn)
+        fim = r"(?!\w)" if len(gn) <= 4 and len(set(gn)) > 2 else ""   # "kkkk"/"haha" pegam "kkkkkk"
+        n = len(re.findall(r"(?<!\w)" + re.escape(gn) + fim, t))
+        if n:
+            total += n
+            achados.append(str(g))
+    return total, achados
+
+
 def forca_gancho(texto_inicial):
     """0–1: quão forte é a abertura (primeiros ~3 s): pergunta, número, negação forte,
     palavra do léxico, frase curta e direta."""

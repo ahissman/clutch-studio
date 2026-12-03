@@ -82,6 +82,10 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
 - `studio/projeto.py`: `agito` (movimento ÷ mediana do vídeo + fração de amostras > 1,8× a mediana),
   `claroes` e `semParada` (absoluto: 1 − fração de amostras com movimento < 30% da mediana ÷ 0,4), todos no
   grupo de peso `cena`. `semParada` não vira "motivo" no card (`SEM_MOTIVO`). Vídeo antigo sem `movTela` = ignora.
+- Etapa 3c: `lexico.achar_gatilhos(texto, gatilhos)` (início de palavra; palavra ≤ 4 letras = inteira, menos
+  risada "kkkk"; acento ignorado e duplicatas sem acento contam 1×). `projeto.gatilhos_do_canal(cfg)` lê o perfil
+  do jogo; `_globais(sa, sv, cfg)` leva a lista. Sinal relativo `gatilhos` (por minuto, grupo `texto`, peso 1,3)
+  + 0,25 no `gancho` se um gatilho sair nos 3 primeiros s. O motivo vira `gatilho: “morri”` (`gatilhosAchados`).
 - Limite conhecido: as janelas ainda nascem das frases faladas (`gerar_janelas`); trecho de ação sem fala
   só vira candidato na Etapa 4.
 

@@ -29,6 +29,8 @@ ROTULOS = {
     "gritos": "grito / reação forte", "impactos": "explosão / impacto no jogo", "acao": "jogo agitado",
     # GameClipOS (Etapa 3b) — imagem da gameplay
     "agito": "tela em ação", "claroes": "clarão na tela", "semParada": "sem tela parada",
+    # GameClipOS (Etapa 3c) — palavras-gatilho do perfil do jogo (o motivo mostra as palavras)
+    "gatilhos": "palavra-gatilho do jogo",
 }
 # sinais que entram no score mas não viram "motivo" no card (quase sempre altos, não dizem nada)
 SEM_MOTIVO = ("semParada",)
@@ -41,9 +43,10 @@ PESOS = {
     "cenas": ("cena", 1.0),
     "gritos": ("audio", 0.9), "impactos": ("jogo", 1.2), "acao": ("jogo", 0.6),
     "agito": ("cena", 1.0), "claroes": ("cena", 0.7), "semParada": ("cena", 0.8),
+    "gatilhos": ("texto", 1.3),
 }
 RELATIVOS = ("energia", "risadas", "ritmo", "entonacao", "texto", "rostos", "expressao", "fala", "movimento", "cenas",
-             "gritos", "impactos", "acao", "agito", "claroes")
+             "gritos", "impactos", "acao", "agito", "claroes", "gatilhos")
 
 
 # ------------------------------------------------------------------ arquivo
@@ -179,6 +182,15 @@ def sinais_brutos(ini, fim, frases_janela, palavras, sa, sv, globais, dur_total)
         "posicao": 0.2 if (dur_total and (ini < 0.03 * dur_total or fim > 0.97 * dur_total)) else 1.0,
         "humorTokens": st["humor"],
     }
+    # GameClipOS 3c: palavras-gatilho do perfil do jogo (por minuto) + bônus no gancho se vierem logo no início
+    gat = globais.get("gatilhos") or []
+    if gat:
+        n_gat, achados = lexico.achar_gatilhos(texto, gat)
+        s["gatilhos"] = n_gat / dur * 60.0
+        s["gatilhosAchados"] = achados[:4]
+        bonus_gancho = 0.25 if lexico.achar_gatilhos(texto_ini, gat)[0] else 0.0
+    else:
+        bonus_gancho = 0.0
     if sa:
         hop = float(sa.get("hop") or 0.5)
         rms = _fatia(sa.get("rms") or [], hop, ini, fim)
@@ -191,7 +203,7 @@ def sinais_brutos(ini, fim, frases_janela, palavras, sa, sv, globais, dur_total)
         s["entonacao"] = (statistics.pstdev(pitch) / (globais.get("pitchMediana") or 1.0)) if len(pitch) >= 4 else 0.0
         rms_ini = _fatia(sa.get("rms") or [], hop, ini, ini + 2.0)
         energia_ini = min(1.5, _media(rms_ini) / med) / 1.5
-        s["gancho"] = 0.7 * lexico.forca_gancho(texto_ini) + 0.3 * energia_ini
+        s["gancho"] = min(1.0, 0.7 * lexico.forca_gancho(texto_ini) + 0.3 * energia_ini + bonus_gancho)
         # GameClipOS: gritos (faixa da voz) e impactos/agito (faixa do jogo); vídeo antigo sem eles = ignora
         if sa.get("grito") is not None:
             grito = _fatia(sa.get("grito") or [], hop, ini, fim)
@@ -202,7 +214,7 @@ def sinais_brutos(ini, fim, frases_janela, palavras, sa, sv, globais, dur_total)
             s["impactos"] = max(imp or [0.0]) * 0.5 + (sum(1 for v in imp if v >= 0.5) / dur * 60.0 / 10.0)
             s["acao"] = _media(jogo) / (globais.get("jogoMediana") or 1e-6)
     else:
-        s["gancho"] = lexico.forca_gancho(texto_ini)
+        s["gancho"] = min(1.0, lexico.forca_gancho(texto_ini) + bonus_gancho)
     if sv:
         hop = 1.0 / float(sv.get("fps") or 2.0)
         rostos = _fatia(sv.get("rostos") or [], hop, ini, fim)
@@ -234,8 +246,16 @@ def sinais_brutos(ini, fim, frases_janela, palavras, sa, sv, globais, dur_total)
     return s
 
 
-def _globais(sa, sv):
-    g = {}
+def gatilhos_do_canal(cfg):
+    """Palavras-gatilho do perfil do JOGO atual do canal (Etapa 3c)."""
+    try:
+        return list(perfis.carregar(((cfg or {}).get("canal") or {}).get("jogo")).get("gatilhos") or [])
+    except Exception:
+        return []
+
+
+def _globais(sa, sv, cfg=None):
+    g = {"gatilhos": gatilhos_do_canal(cfg) if cfg is not None else []}
     if sa:
         rms = [r for r in (sa.get("rms") or []) if r > 0]
         g["rmsMediana"] = statistics.median(rms) if rms else 1e-6
@@ -312,7 +332,10 @@ def pontuar(cand, pesos_grupo):
         contrib.append((peso * val, val, nome))
     score = round(100.0 * soma / peso_total) if peso_total else 0
     contrib.sort(reverse=True)
-    motivos = [ROTULOS[n] for _, v, n in contrib if v >= 0.6 and n not in SEM_MOTIVO][:3]
+    achados = (cand.get("_bruto") or {}).get("gatilhosAchados") or []
+    gat_txt = "gatilho: " + ", ".join(f"“{a}”" for a in achados[:3])
+    motivos = [(gat_txt if n == "gatilhos" and achados else ROTULOS[n])
+               for _, v, n in contrib if v >= 0.6 and n not in SEM_MOTIVO][:3]
     return int(max(0, min(100, score))), motivos
 
 
@@ -334,7 +357,7 @@ def gerar(cfg, trans, sa, sv, duracao_total):
     if not frases:
         raise RuntimeError("transcrição sem frases — nada para analisar")
     dur_total = float(duracao_total or frases[-1]["end"])
-    globais = _globais(sa, sv)
+    globais = _globais(sa, sv, cfg)
     # cortes curtos (10–20 s) precisam de inícios mais próximos que os 15 s do podcast
     janelas = gerar_janelas(frases, dmin, dmax, passo_min=max(4.0, min(15.0, dmin * 0.5)))
     if not janelas:   # vídeo muito curto: uma janela com tudo
@@ -555,7 +578,7 @@ def ajustar(pasta, vid, cid, start=None, end=None, title=None, hook=None, descri
                 frases = frases_de(trans)
                 dentro = [f for f in frases if f["end"] > ini and f["start"] < fim]
                 pal = palavras_de(trans)
-                bruto = sinais_brutos(ini, fim, dentro or frases[:1], pal, sa, sv, _globais(sa, sv), dados.get("duracao"))
+                bruto = sinais_brutos(ini, fim, dentro or frases[:1], pal, sa, sv, _globais(sa, sv, cfg), dados.get("duracao"))
                 c["texto"] = " ".join(f["texto"] for f in dentro)[:1200]
                 c["_bruto"] = bruto
                 # normaliza contra os demais (mantém os percentis deles)
