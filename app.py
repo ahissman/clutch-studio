@@ -39,7 +39,7 @@ else:
     except (AttributeError, ValueError):
         pass
 
-from studio import (NOME, VERSAO, atualizacoes, compilado, config, cortes as mod_cortes, encoder, estado, fila, ia,  # noqa: E402
+from studio import (NOME, VERSAO, aprendizado, atualizacoes, compilado, config, cortes as mod_cortes, encoder, estado, fila, ia,  # noqa: E402
                     instalar_deps, legenda, musica, perfis, pipeline, proc, projeto, ranking, video, youtube)
 
 PASTA_WEB = os.path.join(RAIZ, "web")
@@ -757,6 +757,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(_ia_status(config.carregar()))
             if rota == "/api/render/status":
                 return self._json(encoder.estado_ui(config.carregar()))
+            if rota == "/api/aprendizado/sugestao":      # GameClipOS Etapa 10 (só sugere; quem salva é você)
+                cfg = config.carregar()
+                return self._json(aprendizado.sugerir(cfg, cfg["avancado"]["pastaBase"]))
             if rota == "/api/legenda/presets":          # GameClipOS Etapa 7
                 lg = config.carregar().get("legenda") or {}
                 return self._json({"fontes": list(legenda.FONTES), "presets": legenda.PRESETS,

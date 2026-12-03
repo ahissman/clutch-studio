@@ -3,6 +3,18 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 🧠 Etapa 10: aprender com o uso
+- **Novo `studio/aprendizado.py`**. Cada decisão sua na aba Candidatos (✅ A aprova, ❌ R rejeita, ✎ E ajusta
+  início/fim) vira uma linha em `<pasta base>\historico_decisoes.json`, com os sinais do candidato.
+  "Aprovar os N melhores", "rejeitar abaixo de X" e o modo automático ficam marcados como `lote` e **não ensinam**
+  (não dizem o que você gosta).
+- Configurações → Seleção → **"🧠 Ajustar pesos pelo meu histórico"**: compara os aprovados com os rejeitados em
+  cada grupo (texto, áudio, rosto, imagem, jogo) e sugere novos pesos numa tabela com o motivo. Também avisa se
+  você costuma mexer no início/fim ("você atrasou o INÍCIO em 2 s em média"). **Só sugere**: "Usar estes pesos"
+  preenche os campos e você confere e clica em Salvar. Precisa de 10 decisões, 3 de cada lado.
+- Teste simulado (7 aprovados com muita ação do jogo × 7 rejeitados): o peso "jogo" foi sugerido de 1,0 para 1,6
+  e "imagem do jogo" de 0,4 para 0,3. As 7 decisões em lote ficaram de fora.
+
 ## 📂 Etapa 9: publicação multiplataforma
 - **Novo `studio/publicar_textos.py`**. Cada Short pronto (e cada compilado) ganha uma pasta organizada:
   `<pasta base>\<jogo>\AAAA-MM-DD_tema\` com `youtube_shorts.mp4` (com música), `tiktok_reels.mp4` (sem música),

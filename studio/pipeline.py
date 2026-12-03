@@ -936,7 +936,7 @@ def _projeto_de_candidatos(cfg, base, pasta, cp, trans, org, entrada):
     if modo == "automatico":
         n = mod_cortes.quantidade_cortes(cfg, org["totalBlocos"], cp.get("qtdOverride"))
         ids = [c["id"] for c in projeto.top(dados, n)]
-        projeto.decidir(pasta, vid, ids, "aprovado")
+        projeto.decidir(pasta, vid, ids, "aprovado", lote=True)
         dados = projeto.carregar(pasta, vid)
         projeto.montar_plano(cfg, cp, dados)
         projeto.salvar(pasta, vid, dados)

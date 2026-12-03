@@ -2926,3 +2926,31 @@ async function abrirPublicar(pasta, index) {
   const r = await post("/api/abrir-publicar", { pasta, index });
   if (r.erro) toast(r.erro);
 }
+
+/* GameClipOS Etapa 10: sugestão de pesos pelo histórico de decisões (só preenche; quem salva é você) */
+$("#btn-aprender").addEventListener("click", async () => {
+  const caixa = $("#aprender-caixa");
+  caixa.hidden = false;
+  caixa.textContent = "lendo o seu histórico de decisões…";
+  const r = await getJson("/api/aprendizado/sugestao").catch(() => null);
+  if (!r || r.erro) { caixa.textContent = "⚠ " + ((r && r.erro) || "sem resposta do app"); return; }
+  const dicas = (r.dicas || []).map((d) => `<li>✂️ ${escapa(d)}</li>`).join("");
+  if (!r.ok) {
+    caixa.innerHTML = `<b>🧠 ${r.aprovados} aprovado(s) · ${r.rejeitados} rejeitado(s) · ${r.ajustes} ajuste(s)</b><br>${escapa(r.motivo || "")}`
+      + (dicas ? `<ul>${dicas}</ul>` : "");
+    return;
+  }
+  const linhas = r.grupos.map((g) => {
+    const seta = g.sugerido > g.atual ? "⬆️" : g.sugerido < g.atual ? "⬇️" : "＝";
+    return `<tr><td>${escapa(g.rotulo)}</td><td>${g.atual.toFixed(1)}</td><td><b>${seta} ${g.sugerido.toFixed(1)}</b></td><td class="dica">${escapa(g.explicacao)}</td></tr>`;
+  }).join("");
+  caixa.innerHTML = `<b>🧠 Baseado em ${r.aprovados} aprovados e ${r.rejeitados} rejeitados seus</b>
+    <table class="tabela-aprender"><tr><th>grupo</th><th>agora</th><th>sugerido</th><th>por quê</th></tr>${linhas}</table>
+    ${dicas ? `<ul>${dicas}</ul>` : ""}
+    <div class="linha-botoes"><button type="button" class="primario" id="btn-aprender-usar">Usar estes pesos</button>
+    <span class="dica">preenche os campos acima — clique em <b>Salvar configurações</b> para valer (vale para os próximos vídeos)</span></div>`;
+  $("#btn-aprender-usar").addEventListener("click", () => {
+    Object.entries(r.sugerido).forEach(([g, v]) => { const el = F().elements["selecao.pesos." + g]; if (el) el.value = v; });
+    toast("Pesos preenchidos — confira e clique em Salvar configurações.");
+  });
+});

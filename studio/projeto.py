@@ -614,21 +614,28 @@ def _achar(dados, cid):
     return None
 
 
-def decidir(pasta, vid, ids, status):
+def decidir(pasta, vid, ids, status, lote=False):
+    """`lote` = decisão em massa/automática: fica no histórico mas não ensina o app (Etapa 10)."""
+    from . import aprendizado
     if status not in ("sugerido", "aprovado", "rejeitado"):
         raise RuntimeError("status inválido")
     with _lock:
         dados = carregar(pasta, vid)
         n = 0
+        mudou = []
         for cid in ids or []:
             c = _achar(dados, cid)
             if not c or c.get("status") in ("renderizando", "pronto"):
                 continue
+            if c.get("status") != status:
+                mudou.append(c)
             c["status"] = status
             c["decididoEm"] = dt.datetime.now().isoformat(timespec="seconds")
             n += 1
         salvar(pasta, vid, dados)
-        return n
+    for c in mudou:
+        aprendizado.registrar(pasta, c, status, lote=lote)
+    return n
 
 
 def aprovar_top(pasta, vid, n):
@@ -638,7 +645,7 @@ def aprovar_top(pasta, vid, n):
         cands = sorted([c for c in dados.get("candidatos") or [] if c.get("status") != "rejeitado"],
                        key=lambda c: (-int(c.get("score") or 0), c["start"]))
         ids = [c["id"] for c in cands[:max(0, int(n))] if c.get("status") == "sugerido"]
-    return decidir(pasta, vid, ids, "aprovado")
+    return decidir(pasta, vid, ids, "aprovado", lote=True)
 
 
 def rejeitar_abaixo(pasta, vid, minimo):
@@ -646,7 +653,7 @@ def rejeitar_abaixo(pasta, vid, minimo):
         dados = carregar(pasta, vid)
         ids = [c["id"] for c in dados.get("candidatos") or []
                if c.get("status") == "sugerido" and int(c.get("score") or 0) < int(minimo)]
-    return decidir(pasta, vid, ids, "rejeitado")
+    return decidir(pasta, vid, ids, "rejeitado", lote=True)
 
 
 def _validar_caixa(caixa):
@@ -730,7 +737,9 @@ def ajustar(pasta, vid, cid, start=None, end=None, title=None, hook=None, descri
             # descarta a nota da IA
             if abs(round(ini, 2) - float(c["start"])) < 0.01 and abs(round(fim, 2) - float(c["end"])) < 0.01:
                 start = end = None
+        trecho_antes = None
         if start is not None and end is not None:
+            trecho_antes = (float(c["start"]), float(c["end"]))
             c["start"], c["end"], c["ajustado"] = round(ini, 2), round(fim, 2), True
             if trans is not None:
                 frases = frases_de(trans)
@@ -781,7 +790,12 @@ def ajustar(pasta, vid, cid, start=None, end=None, title=None, hook=None, descri
             c["textoTopo"] = str(texto_topo).strip()[:60]
             c["topoManual"] = True
         salvar(pasta, vid, dados)
-        return c
+    if trecho_antes:                               # Etapa 10: o que você costuma mudar no início/fim
+        from . import aprendizado
+        aprendizado.registrar(pasta, c, "ajuste", extra={
+            "inicioDelta": round(float(c["start"]) - trecho_antes[0], 2),
+            "fimDelta": round(float(c["end"]) - trecho_antes[1], 2)})
+    return c
 
 
 def marcar_render(pasta, vid, index, status):

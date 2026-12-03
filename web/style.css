@@ -869,3 +869,8 @@ h4.musica-saidas { margin-top: 14px; }
 /* ═══════════ GameClipOS Etapa 4 — foco na ação ═══════════ */
 .cand-porque.foco { color: #67E8F9; font-size: 12px; }
 .sublabel-campo { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #CBD5E1; margin: 6px 0 6px 26px; }
+
+/* GameClipOS Etapa 10: tabela da sugestão de pesos */
+.tabela-aprender { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13px; }
+.tabela-aprender th, .tabela-aprender td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.tabela-aprender th { color: var(--muted); font-weight: 500; }
