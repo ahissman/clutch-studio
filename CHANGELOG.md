@@ -3,6 +3,11 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Correção — layout dos pesos do perfil do jogo
+- `web/style.css` (`.pj-pesos`, `.pj-peso`): o número de cada peso ("1.0") invadia o item vizinho.
+  A barrinha de arrastar tinha largura mínima própria (~130 px) e não encolhia; agora ela encolhe
+  (`minmax(0, 1fr)` + `min-width: 0`) e cada item tem no mínimo 240 px.
+
 ## Nuvem = Claude pela assinatura (no lugar da OpenAI)
 - `studio/ia.py`: o provedor "nuvem" agora chama o programa `claude` (Claude Code) em modo
   não interativo (`claude -p`), usando o login da **assinatura** — sem chave e sem cobrança por uso

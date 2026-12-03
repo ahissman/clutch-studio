@@ -312,9 +312,11 @@ form input:focus, form select:focus, form textarea:focus {
 .grade { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
 /* GameClipOS (Etapa 2): editor do perfil do jogo */
 .perfil-jogo { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px 10px; margin: 4px 0 16px; background: var(--elev); }
-.pj-pesos { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px 18px; }
-.pj-peso { display: grid !important; grid-template-columns: 92px 1fr 34px; align-items: center; gap: 8px !important; font-size: 12.5px; margin: 0 !important; }
-.pj-peso input[type=range] { padding: 0; accent-color: var(--accent); }
+.pj-pesos { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px 28px; }
+/* minmax(0,1fr) + min-width:0: a barrinha (range) tem largura mínima própria (~130 px) e,
+   sem isso, empurrava o número para cima do item vizinho */
+.pj-peso { display: grid !important; grid-template-columns: 84px minmax(0, 1fr) 30px; align-items: center; gap: 8px !important; font-size: 12.5px; margin: 0 !important; }
+.pj-peso input[type=range] { padding: 0; accent-color: var(--accent); width: 100%; min-width: 0; }
 .pj-peso output { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 .linha-check { flex-direction: row !important; align-items: center; gap: 10px !important; }
 .linha-check input { width: 16px; height: 16px; accent-color: var(--accent); }
