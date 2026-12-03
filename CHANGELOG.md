@@ -3,6 +3,19 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 🎯 Etapa 4: cortes focados na ação
+- **Picos de ação viram candidatos mesmo sem fala** (batida, explosão, tiro, grito, risada, clarão): o corte
+  começa ~2,5 s antes do pico e segue enquanto a ação continua. No card: "🎯 pico de ação (achado sem precisar de fala)".
+- **Foco na ação**: se o trecho tem ação e o começo é tela parada ou quase sem fala, o app corta essa parte e
+  deixa só o contexto antes do pico (e corta cauda parada no fim). Fala no começo é contexto: não corta.
+  No card: "✂️ focado na ação: cortei N s…". Nunca fica abaixo da duração mínima do perfil do jogo.
+- **Gancho**: ação forte nos primeiros 3 s também conta como gancho (não só a frase).
+- Configurações → Seleção: "Focar na ação" (liga/desliga) e "Contexto antes da ação" (1–5 s, padrão 2,5).
+- Teste no vídeo de 59 min (mesmos sinais, antes × depois): 22 → 22 candidatos; **9 agora vêm de picos de ação**;
+  duração média 64 → 55 s; o melhor candidato local passou a ser um trecho de ação (46:22–47:09, 47 s) que antes
+  só aparecia dentro de um corte de 82 s. Como o jogador fala quase o tempo todo nesse vídeo, o foco cortou o
+  começo de só 1 candidato (18 s de enrolação) — o esperado: fala é contexto.
+
 ## 🔍 Layout "só a gameplay · com zoom (centro, tela cheia)"
 - **Novo layout `centro`**: recorte fixo do CENTRO da gameplay em 9:16, altura inteira, preenchendo a tela
   (as laterais ficam de fora). Sem procurar rosto/webcam → render rápido. A prévia 📱 mostra exatamente isso.

@@ -111,8 +111,10 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
   Parte 3: `motor/batida.py` → `musica.analisar_batida` (cache `_musicas/_batidas/<sha1>.json`) →
   `plano_sincronia(cfg, analise, pico_do_corte(sa, sv, ini, fim), dur)` → `offset` do `mixar`.
   Limiares: `CLAREZA_MARCADA = 0.6`, `PICO_FORTE = 0.4` (calibrados em músicas geradas; ajustar com músicas reais).
-- Limite conhecido: as janelas ainda nascem das frases faladas (`gerar_janelas`); trecho de ação sem fala
-  só vira candidato na Etapa 4.
+- Etapa 4 (`studio/projeto.py`): `curva_acao(sa, sv)` (impacto, clarão, grito, risada; hop `ACAO_HOP`=0,5 s)
+  → `janelas_de_acao` (picos ≥ `PICO_ACAO`=0,45 viram janelas MESMO SEM FALA, `origem: "acao"`) +
+  `focar_na_acao` (corta começo parado/sem fala deixando `selecao.contextoAcao` s antes do pico e a cauda
+  parada; nunca abaixo do mínimo do perfil; grava `foco{antes,pico,motivo}`). Gancho = máx(texto, ação nos 3 s).
 
 ### Perfis de jogo (Etapa 2)
 - `studio/perfis.py` + `perfis/<id>.json`. O canal guarda só `canal.jogo`.
@@ -165,7 +167,7 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
      (a música é posta no próprio app, licenciada). Sem texto para TikTok/Reels.
 3. **Compilado engraçado** (adianta a Etapa 8): momentos tipo "engraçado" (3d) de 8–15 s, ≤ 60 s no total, uma
    música; no automático as trocas de cena caem nas batidas e o melhor momento no drop.
-4. Depois: Etapa 4 (gancho nos 2 s, picos sem fala — a duração pelo perfil do jogo JÁ foi feita), 5, 6, 7
+4. Etapa 4 FEITA (foco na ação, picos sem fala, gancho com ação). Depois: 5, 6, 7
    (legendas), 9 (resto), 10, FINAL.
 - Regra do usuário para a Etapa 4 (2026-12-03): quando a ação (ex.: perseguição) vale o corte, o trecho
   **foca na ação** e corta a parte parada (mapa, menu); no máximo **2–3 s de contexto** antes do pico,
