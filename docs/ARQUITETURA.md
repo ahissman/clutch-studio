@@ -111,6 +111,25 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
 | 10 Aprender | `studio/projeto.py` (`decidir`/`ajustar` registram em `historico_decisoes.json`), **novo** `studio/aprendizado.py`, `app.py` + Configurações |
 | Final | `README.md`, `LEIAME-PRIMEIRO.txt`, `CLAUDE.md`, `CHANGELOG.md` |
 
+## Ordem combinada com o usuário (2026-12-03)
+
+1. Terminar a Etapa 3: 3b (cenas/movimento) → 3c (palavras-gatilho do perfil) → 3d (IA de visão: tipo do
+   momento + card com sparkline 3 cores).
+2. **Música** (adianta parte das Etapas 7 e 9):
+   - liga/desliga; fonte = pasta do PC **ou** link do YouTube (yt-dlp baixa só o áudio, com aviso de direitos);
+   - volume, abaixar quando o usuário fala (faixa da voz), silenciar a rádio do GTA (faixa do jogo);
+   - **sincronia com a batida: "automático (recomendado) | sempre sincronizar | só a música"** — no automático o
+     app mede se a música tem batida marcada: tem → desliza a música para o drop cair no maior "bum"
+     (`impacto`); não tem (lo-fi/calma) → só música de fundo, e avisa;
+   - 2 saídas por corte, renderizando a imagem 1 vez só: **YouTube Shorts com música + `youtube.txt`**
+     (título, descrição, hashtags, dicas: ≤ 60 s se a música tiver direitos) e **TikTok/Reels sem música**
+     (a música é posta no próprio app, licenciada). Sem texto para TikTok/Reels.
+3. **Compilado engraçado** (adianta a Etapa 8): momentos tipo "engraçado" (3d) de 8–15 s, ≤ 60 s no total, uma
+   música; no automático as trocas de cena caem nas batidas e o melhor momento no drop.
+4. Depois: Etapa 4 (gancho nos 2 s, picos sem fala — a duração pelo perfil do jogo JÁ foi feita), 5, 6, 7
+   (legendas), 9 (resto), 10, FINAL.
+- Ideia anotada para a Etapa 9: selo "serve para ✅ TikTok ✅ Reels ✅ Shorts" no card, pela duração.
+
 ## Pontos de atenção encontrados na Etapa 0
 
 - `canais/yogui.json` e `yogui-3.json` apontam `pastaBase` para
