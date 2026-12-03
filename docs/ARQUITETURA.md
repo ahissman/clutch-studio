@@ -138,6 +138,9 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
    música; no automático as trocas de cena caem nas batidas e o melhor momento no drop.
 4. Depois: Etapa 4 (gancho nos 2 s, picos sem fala — a duração pelo perfil do jogo JÁ foi feita), 5, 6, 7
    (legendas), 9 (resto), 10, FINAL.
+- Regra do usuário para a Etapa 4 (2026-12-03): quando a ação (ex.: perseguição) vale o corte, o trecho
+  **foca na ação** e corta a parte parada (mapa, menu); no máximo **2–3 s de contexto** antes do pico,
+  para quem assiste entender a cena.
 - Ideia anotada para a Etapa 9: selo "serve para ✅ TikTok ✅ Reels ✅ Shorts" no card, pela duração.
 
 ## Pontos de atenção encontrados na Etapa 0
