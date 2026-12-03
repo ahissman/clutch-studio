@@ -3,6 +3,15 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 🟢 Overhaul 3: Novo vídeo em 6 passos + rascunho
+- **Novo vídeo** virou um passo a passo: 1 Vídeo · 2 Trechos · 3 Cortes · 4 Legenda · 5 Música · 6 Publicação.
+  Barra de passos no topo (clica para pular), **← Voltar / Próximo →** embaixo. Cada passo **salva sozinho** ao avançar.
+- Passo 6 tem o **resumo** ("Tudo pronto?") com "mudar" em cada linha, e os botões **Cortar** / **Guardar para depois**.
+- **Rascunho**: o vídeo escolhido e o passo onde você parou ficam guardados. No Início aparece "Rascunho: … parou em
+  4 · Legenda · salvo há 2 h" com **Continuar** e **descartar**. Some quando o vídeo vai cortar ou para a fila.
+- A busca (Ctrl+F) e os botões "Configurar/Preencher" abrem o passo certo.
+- Depois de clicar em Cortar, o app vai para o Início para você acompanhar.
+
 ## 🟢 Overhaul 2: barra lateral com 7 áreas
 - As 5 abas de cima viraram uma **barra lateral**: Início · Novo vídeo · Revisar · Prontos · Agenda · Meu canal · Programa.
 - **Início**: primeiros passos, botão "Começar um vídeo novo", o fluxo ao vivo e o log.

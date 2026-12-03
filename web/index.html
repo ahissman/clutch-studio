@@ -162,6 +162,14 @@
       </div>
       <button type="button" class="primario" data-ir="novo"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg> Começar um vídeo novo</button>
     </div>
+    <div id="rascunho-card" class="painel rascunho-card" hidden>
+      <div class="rascunho-txt">
+        <b id="rascunho-titulo">Rascunho</b>
+        <span id="rascunho-sub" class="dica"></span>
+      </div>
+      <button type="button" id="rascunho-descartar" class="link">descartar</button>
+      <button type="button" id="rascunho-continuar" class="primario">Continuar</button>
+    </div>
     <div id="aguardando-banner" class="banner contagem" hidden>
       <span class="pulso"></span>
       <div class="banner-textos">
@@ -305,8 +313,10 @@
   <form id="form-config" autocomplete="off">
 
   <section id="aba-novo" class="aba">
+    <nav class="passos-nav" id="novo-passos" aria-label="Passos do novo vídeo"></nav>
+    <div class="passo-p" data-p="1">
     <div class="painel entrada">
-      <h3>✂️ Cortar um vídeo</h3>
+      <h3>1 · Qual vídeo? <span class="sublabel">— arquivo do PC, link ou compilado</span></h3>
       <div class="segmento" id="fonte-segmento">
         <button type="button" data-fonte="link" class="ativo">🔗 Link do YouTube</button>
         <button type="button" data-fonte="arquivo">📁 Arquivo do meu PC</button>
@@ -319,34 +329,10 @@
         <input id="entrada-arquivo" placeholder="nenhum arquivo escolhido — clique em Escolher" readonly>
         <button type="button" id="btn-escolher-arquivo" class="secundario">📁 Escolher arquivo…</button>
       </div>
-      <div class="opcoes-corte">
-        <label>Quantos Shorts
-          <select id="opt-qtd"></select>
-        </label>
-        <label>Depois de cortar
-          <select id="opt-pub"></select>
-        </label>
-        <label>Quando
-          <span class="quando-linha">
-            <select id="opt-quando">
-              <option value="0">agora</option>
-              <option value="900">em 15 minutos</option>
-              <option value="1800">em 30 minutos</option>
-              <option value="3600">em 1 hora</option>
-              <option value="7200">em 2 horas</option>
-              <option value="hora">às…</option>
-            </select>
-            <input id="opt-hora" type="time" hidden>
-          </span>
-        </label>
-      </div>
-      <div class="linha-botoes">
-        <button type="button" id="btn-cortar-agora" class="primario">✂️ Cortar</button>
-        <button type="button" id="btn-enfileirar" class="secundario">＋ Guardar para depois</button>
-        <span id="entrada-dica" class="dica"></span>
-      </div>
     </div>
 
+    </div>
+    <div class="passo-p" data-p="2">
       <div class="painel" id="sec-selecao">
         <h3>🎯 Seleção dos trechos <span class="sublabel">— o "Real Vision" local</span></h3>
         <div class="grade">
@@ -376,6 +362,8 @@
           gancho dos 3 primeiros segundos, rostos em close, sorriso, conversa, gestos e cortes de câmera.</p>
       </div>
 
+    </div>
+    <div class="passo-p" data-p="3">
       <div class="painel" id="sec-cortes">
         <h3>✂️ Cortes</h3>
         <div class="grade">
@@ -419,6 +407,8 @@
           qualidade são feitos de propósito (qualidade acima de velocidade).</p>
       </div>
 
+    </div>
+    <div class="passo-p" data-p="4">
       <div class="painel" id="sec-legenda">
         <h3>💬 Legenda</h3>
         <label class="linha-check"><input type="checkbox" name="legenda.ativa"> Legenda palavra por palavra (estilo karaokê) no Short</label>
@@ -483,23 +473,8 @@
         <p class="dica" data-cond="topo">A IA escreve o texto de cada corte (dá para trocar em ✎ Ajustar → "Texto no topo"). Funciona mesmo com a legenda desligada.</p>
       </div>
 
-      <div class="painel" id="sec-audio-final">
-        <h3>🔊 Áudio do Short</h3>
-        <label class="linha-check"><input type="checkbox" name="audio.normalizar"> Igualar o volume (padrão do YouTube/TikTok: -14 LUFS) — nenhum Short sai baixinho ou estourado</label>
-        <div class="grade">
-          <label>Música de rádio no som do jogo <span class="sublabel">(EXPERIMENTAL · risco de Content ID)</span>
-            <select name="audio.radio">
-              <option value="normal">deixar como está</option>
-              <option value="abaixar">abaixar a rádio (fica bem baixinha)</option>
-              <option value="silenciar">silenciar a rádio</option>
-            </select>
-          </label>
-          <div></div>
-        </div>
-        <p class="dica">📻 O app procura trechos com batida de música no <b>som do jogo</b> (rádio do carro) e abaixa/silencia só eles — a sua voz fica.
-          Precisa das <b>faixas separadas do OBS</b> (voz e jogo). É experimental: pode não pegar músicas calmas.</p>
-      </div>
-
+    </div>
+    <div class="passo-p" data-p="5">
       <div class="painel" id="sec-musica">
         <h3>🎵 Música</h3>
         <label class="linha-check"><input type="checkbox" name="musica.ativa"> Colocar música de fundo nos Shorts</label>
@@ -571,6 +546,25 @@
         </div>
       </div>
 
+      <div class="painel" id="sec-audio-final">
+        <h3>🔊 Áudio do Short</h3>
+        <label class="linha-check"><input type="checkbox" name="audio.normalizar"> Igualar o volume (padrão do YouTube/TikTok: -14 LUFS) — nenhum Short sai baixinho ou estourado</label>
+        <div class="grade">
+          <label>Música de rádio no som do jogo <span class="sublabel">(EXPERIMENTAL · risco de Content ID)</span>
+            <select name="audio.radio">
+              <option value="normal">deixar como está</option>
+              <option value="abaixar">abaixar a rádio (fica bem baixinha)</option>
+              <option value="silenciar">silenciar a rádio</option>
+            </select>
+          </label>
+          <div></div>
+        </div>
+        <p class="dica">📻 O app procura trechos com batida de música no <b>som do jogo</b> (rádio do carro) e abaixa/silencia só eles — a sua voz fica.
+          Precisa das <b>faixas separadas do OBS</b> (voz e jogo). É experimental: pode não pegar músicas calmas.</p>
+      </div>
+
+    </div>
+    <div class="passo-p" data-p="6">
       <div class="painel" id="sec-publicacao">
         <h3>📺 Publicação</h3>
         <div class="grade">
@@ -640,6 +634,43 @@
         <p id="rotina-dica" class="dica"></p>
       </div>
 
+      <div class="painel" id="sec-pronto">
+        <h3>✂️ Tudo pronto? <span class="sublabel">— confira o resumo e corte</span></h3>
+        <ul id="novo-resumo" class="novo-resumo"></ul>
+      <div class="opcoes-corte">
+        <label>Quantos Shorts
+          <select id="opt-qtd"></select>
+        </label>
+        <label>Depois de cortar
+          <select id="opt-pub"></select>
+        </label>
+        <label>Quando
+          <span class="quando-linha">
+            <select id="opt-quando">
+              <option value="0">agora</option>
+              <option value="900">em 15 minutos</option>
+              <option value="1800">em 30 minutos</option>
+              <option value="3600">em 1 hora</option>
+              <option value="7200">em 2 horas</option>
+              <option value="hora">às…</option>
+            </select>
+            <input id="opt-hora" type="time" hidden>
+          </span>
+        </label>
+      </div>
+      <div class="linha-botoes">
+        <button type="button" id="btn-cortar-agora" class="primario">✂️ Cortar</button>
+        <button type="button" id="btn-enfileirar" class="secundario">＋ Guardar para depois</button>
+        <span id="entrada-dica" class="dica"></span>
+      </div>
+      </div>
+    </div>
+    <div class="rodape-passo">
+      <button type="button" id="novo-voltar" class="secundario">← Voltar</button>
+      <span id="novo-salvo" class="dica"></span>
+      <span class="respiro"></span>
+      <button type="button" id="novo-proximo" class="primario">Próximo →</button>
+    </div>
   </section>
 
   <section id="aba-canal" class="aba">

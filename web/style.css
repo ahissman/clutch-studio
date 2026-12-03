@@ -926,3 +926,29 @@ input, textarea { caret-color: var(--accent); }
   .rail-nav button { width: auto; white-space: nowrap; }
   .rail-voltar { width: auto; margin: 0; }
 }
+
+/* ═══════════════ Overhaul Etapa 3: Novo vídeo em 6 passos ═══════════════ */
+.passos-nav { display: flex; gap: 6px; margin: 8px 0 16px; flex-wrap: wrap; }
+.passo {
+  flex: 1; min-width: 120px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; text-align: left;
+  border-radius: var(--r-md); background: var(--card); border: 1px solid var(--border); color: var(--muted); font-size: 13px;
+}
+.passo:hover { border-color: #3a414b; color: var(--text); }
+.passo .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--elev);
+  font-weight: 700; font-size: 12px; flex: none; }
+.passo.feito .n { background: var(--success); color: #06210f; }
+.passo.atual { border-color: var(--accent); color: var(--text); }
+.passo.atual .n { background: var(--accent); color: var(--accent-ink); }
+.passo-p.escondido { display: none; }
+.passo-p { animation: cross-fade .25s var(--ease-std) both; }
+.rodape-passo { position: sticky; bottom: 0; z-index: 15; display: flex; align-items: center; gap: 12px;
+  padding: 12px 0; background: rgba(14, 16, 19, .92); backdrop-filter: blur(10px); border-top: 1px solid var(--border); }
+.novo-resumo { list-style: none; margin: 0 0 16px; padding: 0; }
+.novo-resumo li { display: flex; gap: 12px; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--border); font-size: 13.5px; }
+.novo-resumo li:first-child { border-top: 0; }
+.novo-resumo b { width: 96px; flex: none; color: var(--muted); font-weight: 600; }
+.novo-resumo span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rascunho-card { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border-color: rgba(200, 240, 49, .35); }
+.rascunho-txt { flex: 1; min-width: 220px; display: flex; flex-direction: column; }
+.rascunho-txt b { overflow-wrap: anywhere; }
+.rascunho-txt .dica { margin: 2px 0 0; }

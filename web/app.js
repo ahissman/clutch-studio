@@ -133,7 +133,7 @@ $("#btn-voltar").addEventListener("click", mostrarHome);
 const ABA_APELIDO = { cortar: "inicio", config: "canal" };
 const ABA_NOME = { inicio: "Início", novo: "Novo vídeo", candidatos: "Revisar", historico: "Prontos",
                    programacao: "Agenda", canal: "Meu canal", programa: "Programa" };
-const ABAS_FORM = new Set(["novo", "canal", "programa"]);   // as que mostram o "Salvar configurações"
+const ABAS_FORM = new Set(["canal", "programa"]);   // mostram o "Salvar configurações" (o Novo vídeo salva a cada passo)
 let abaAtual = "inicio";
 function irParaAba(nome) {
   nome = ABA_APELIDO[nome] || nome;
@@ -1234,15 +1234,24 @@ function coletarConfig() {
   return saida;
 }
 
-F().addEventListener("submit", async (e) => {
-  e.preventDefault();
+/* salva a config do canal. Devolve true se deu certo (o passo a passo do Novo vídeo usa sem toast). */
+let configSuja = false;
+F().addEventListener("input", () => { configSuja = true; });
+F().addEventListener("change", () => { configSuja = true; });
+async function salvarConfig() {
   const r = await post("/api/config", coletarConfig());
-  if (r.erro) return toast(r.erro);
+  if (r.erro) { toast(r.erro); return false; }
+  configSuja = false;
   if (r.config) preencherConfig(r.config);
   $("#salvo-aviso").textContent = "salvo ✅";
   setTimeout(() => ($("#salvo-aviso").textContent = ""), 2500);
   await carregarEstado().catch(() => {});
   renderTopoCanal();
+  return true;
+}
+F().addEventListener("submit", async (e) => {
+  e.preventDefault();
+  await salvarConfig();
 });
 
 $("#btn-testar").addEventListener("click", async () => {
@@ -1334,6 +1343,7 @@ async function abrirNavegador(pasta) {
     el.innerHTML = `<span class="icone">🎬</span><span class="nome">${escapa(a.nome)}</span><span class="tam">${a.tamanhoMB} MB</span>`;
     el.onclick = () => {
       $("#entrada-arquivo").value = a.caminho;
+      guardarRascunho();
       modal.hidden = true;
       toast(`Arquivo escolhido: ${a.nome}`);
     };
@@ -2417,6 +2427,7 @@ function irParaAchado(i) {
   const alvo = busca.hits[busca.atual];
   const aba = alvo.closest(".aba");
   if (aba && !aba.classList.contains("visivel")) irParaAba(aba.id.replace(/^aba-/, ""));
+  mostrarPassoDe(alvo);
   const det = alvo.closest("details");
   if (det) det.open = true;
   setTimeout(() => alvo.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
@@ -2981,3 +2992,137 @@ $("#btn-aprender").addEventListener("click", async () => {
     toast("Pesos preenchidos — confira e clique em Salvar configurações.");
   });
 });
+
+/* ═══════════════ Overhaul Etapa 3: Novo vídeo em 6 passos + rascunho ═══════════════ */
+const PASSOS_NOVO = ["Vídeo", "Trechos", "Cortes", "Legenda", "Música", "Publicação"];
+let passoNovo = 1;
+let passoMaxVisto = 1;
+
+function renderPassosNovo() {
+  $("#novo-passos").innerHTML = PASSOS_NOVO.map((nome, i) => {
+    const n = i + 1;
+    const cls = n === passoNovo ? "atual" : n < passoNovo || n <= passoMaxVisto ? "feito" : "";
+    return `<button type="button" class="passo ${cls}" data-passo-ir="${n}"${n === passoNovo ? ' aria-current="step"' : ""}>
+      <span class="n">${n < passoNovo ? "✓" : n}</span>${nome}</button>`;
+  }).join("");
+  document.querySelectorAll("#aba-novo .passo-p").forEach((el) =>
+    el.classList.toggle("escondido", Number(el.dataset.p) !== passoNovo));
+  $("#novo-voltar").disabled = passoNovo === 1;
+  $("#novo-proximo").hidden = passoNovo === PASSOS_NOVO.length;
+  if (passoNovo === PASSOS_NOVO.length) renderResumoNovo();
+}
+
+async function irPassoNovo(n, salvar = true) {
+  n = Math.max(1, Math.min(PASSOS_NOVO.length, n));
+  if (salvar && configSuja) {
+    $("#novo-salvo").textContent = "salvando…";
+    const ok = await salvarConfig();
+    $("#novo-salvo").textContent = ok ? "salvo ✅" : "";
+    setTimeout(() => ($("#novo-salvo").textContent = ""), 2500);
+  }
+  passoNovo = n;
+  passoMaxVisto = Math.max(passoMaxVisto, n);
+  renderPassosNovo();
+  guardarRascunho();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+$("#novo-passos").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-passo-ir]");
+  if (b) irPassoNovo(Number(b.dataset.passoIr));
+});
+$("#novo-voltar").addEventListener("click", () => irPassoNovo(passoNovo - 1));
+$("#novo-proximo").addEventListener("click", () => {
+  if (passoNovo === 1 && !entradaAtual()) {
+    return toast(fonteAtual === "arquivo" ? "Escolha um arquivo de vídeo primeiro." : "Cole o link do vídeo primeiro (ou use Compilado).");
+  }
+  irPassoNovo(passoNovo + 1);
+});
+
+/* mostra o passo onde está um elemento (busca, "Configurar", "Preencher"…) */
+function mostrarPassoDe(el) {
+  const p = el && el.closest && el.closest("#aba-novo .passo-p");
+  if (p && Number(p.dataset.p) !== passoNovo) { passoNovo = Number(p.dataset.p); passoMaxVisto = Math.max(passoMaxVisto, passoNovo); renderPassosNovo(); }
+}
+document.addEventListener("secao", (e) => mostrarPassoDe($("#" + e.detail)));
+
+/* resumo do último passo: o que vai acontecer quando clicar em Cortar */
+function renderResumoNovo() {
+  const c = coletarConfig();
+  const ent = entradaAtual();
+  const nomeVideo = !ent ? "<i>nenhum vídeo escolhido — volte ao passo 1</i>"
+    : escapa(ent.arquivo ? ent.arquivo.split(/[\/]/).pop() : ent.url);
+  const leg = (c.legenda || {}).ativa ? `ligada (${escapa((c.legenda || {}).preset || "personalizada")})` : "desligada";
+  const mus = (c.musica || {}).ativa ? "com música de fundo" : "sem música";
+  const quem = (c.selecao || {}).modo === "automatico" ? "automático: renderiza os melhores direto" : "você revisa os candidatos antes";
+  const itens = [
+    ["Vídeo", nomeVideo, 1], ["Trechos", escapa(quem), 2], ["Cortes", escapa("formato " + ((c.canal || {}).formato || "9:16")), 3],
+    ["Legenda", leg, 4], ["Música", escapa(mus), 5],
+    ["Publicação", escapa(PUB_ROTULO[(c.publicacao || {}).modo] || "só gerar"), 6],
+  ];
+  $("#novo-resumo").innerHTML = itens.map(([k, v, n]) =>
+    `<li><b>${k}</b><span>${v}</span>${n < 6 ? `<button type="button" class="link" data-passo-ir2="${n}">mudar</button>` : ""}</li>`).join("");
+}
+$("#novo-resumo").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-passo-ir2]");
+  if (b) irPassoNovo(Number(b.dataset.passoIr2));
+});
+
+/* ── rascunho: guardado no navegador por canal; some quando o vídeo vai cortar ou para a fila ── */
+const chaveRascunho = () => "clutch.rascunho." + (canalAberto || "");
+function guardarRascunho() {
+  if (!canalAberto) return;
+  const ent = entradaAtual();
+  if (!ent && passoNovo === 1) { localStorage.removeItem(chaveRascunho()); return; }
+  localStorage.setItem(chaveRascunho(), JSON.stringify({
+    passo: passoNovo, fonte: fonteAtual, url: $("#entrada-url").value, arquivo: $("#entrada-arquivo").value, ts: Date.now(),
+  }));
+}
+function lerRascunho() {
+  try { return JSON.parse(localStorage.getItem(chaveRascunho()) || "null"); } catch (_) { return null; }
+}
+function apagarRascunho() { if (canalAberto) localStorage.removeItem(chaveRascunho()); renderRascunho(); }
+function tempoAtras(ms) {
+  const m = Math.round((Date.now() - ms) / 60000);
+  if (m < 1) return "agora há pouco";
+  if (m < 60) return `há ${m} min`;
+  const h = Math.round(m / 60);
+  return h < 24 ? `há ${h} h` : `há ${Math.round(h / 24)} dia(s)`;
+}
+function renderRascunho() {
+  const r = lerRascunho();
+  const card = $("#rascunho-card");
+  card.hidden = !r;
+  if (!r) return;
+  const nome = r.fonte === "arquivo" ? (r.arquivo || "").split(/[\/]/).pop() : r.url;
+  $("#rascunho-titulo").textContent = "Rascunho: " + (nome || "vídeo sem nome");
+  $("#rascunho-sub").innerHTML = `parou em <b>${r.passo} · ${PASSOS_NOVO[r.passo - 1] || ""}</b> · salvo ${tempoAtras(r.ts)}`;
+}
+function restaurarRascunho() {
+  const r = lerRascunho();
+  if (!r) return;
+  const b = document.querySelector(`#fonte-segmento [data-fonte="${r.fonte}"]`);
+  if (b) b.click();
+  $("#entrada-url").value = r.url || "";
+  $("#entrada-arquivo").value = r.arquivo || "";
+  passoMaxVisto = Math.max(passoMaxVisto, r.passo);
+  irParaAba("novo");
+  irPassoNovo(r.passo, false);
+}
+$("#rascunho-continuar").addEventListener("click", restaurarRascunho);
+$("#rascunho-descartar").addEventListener("click", (e) => {
+  if (!cliqueConfirmado(e.currentTarget)) return;
+  apagarRascunho();
+  $("#entrada-url").value = "";
+  $("#entrada-arquivo").value = "";
+  passoNovo = 1; passoMaxVisto = 1; renderPassosNovo();
+});
+["#entrada-url", "#entrada-arquivo"].forEach((s) => $(s).addEventListener("input", guardarRascunho));
+document.addEventListener("aba", (e) => {
+  if (e.detail === "inicio") renderRascunho();
+  if (e.detail === "novo") renderPassosNovo();
+});
+// cortou ou guardou na fila: o rascunho acabou
+["#btn-cortar-agora", "#btn-enfileirar"].forEach((s) => $(s).addEventListener("click", () => {
+  setTimeout(() => { if (!$("#entrada-url").value && !$("#entrada-arquivo").value) { apagarRascunho(); passoNovo = 1; passoMaxVisto = 1; renderPassosNovo(); } }, 1500);
+}));
+renderPassosNovo();
