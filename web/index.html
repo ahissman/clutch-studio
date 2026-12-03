@@ -212,6 +212,7 @@
         <select id="cand-projeto" class="cand-seletor"></select>
         <button type="button" id="btn-cand-limpar" class="secundario perigo-suave" title="tira este projeto da lista (os Shorts prontos ficam)">🗑 Limpar este</button>
         <button type="button" id="btn-cand-limpar-todos" class="link" title="tira da lista os projetos que não estão aguardando aprovação">limpar concluídos</button>
+        <button type="button" id="btn-compilado" class="secundario" title="junta os momentos engraçados de vários clipes num Short de até 60 s, com música">😂 Compilado engraçado</button>
       </div>
     </div>
 
@@ -833,6 +834,32 @@
 </div>
 
 <!-- ═════════════════════ ajustar candidato (início/fim + textos) ═══════════════ -->
+<div id="modal-compilado" class="modal" hidden>
+  <div class="modal-caixa compilado">
+    <div class="modal-topo">
+      <h3>😂 Compilado engraçado</h3>
+      <button type="button" class="voltar" id="cmp-fechar" title="fechar">✕</button>
+    </div>
+    <p class="dica">Marque os momentos — de qualquer clipe. Cada um vira uma peça de 8–15 s (uns 2,5 s antes do pico + a reação).
+      Total até 60 s, uma música só, as trocas de cena caem na batida e o melhor momento cai no drop.</p>
+    <div id="cmp-lista" class="cmp-lista"></div>
+    <div class="grade">
+      <label>Melhor momento
+        <select id="cmp-ordem">
+          <option value="comeco">no começo (gancho: segura quem chega)</option>
+          <option value="final">no final (clímax)</option>
+        </select>
+      </label>
+      <label>Música <select id="cmp-musica"></select></label>
+    </div>
+    <label class="cmp-titulo">Título <input id="cmp-titulo" maxlength="100" placeholder="automático: 😂 N momentos mais engraçados no jogo"></label>
+    <div class="linha-botoes">
+      <button type="button" id="btn-cmp-montar" class="primario">🎬 Montar compilado</button>
+      <span id="cmp-resumo" class="dica"></span>
+    </div>
+  </div>
+</div>
+
 <div id="modal-ajustar" class="modal" hidden>
   <div class="modal-caixa ajustar">
     <div class="modal-topo">

@@ -3,6 +3,23 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 😂 Compilado engraçado
+- **Novo** `studio/compilado.py` + botão **😂 Compilado engraçado** na aba Candidatos.
+- A janela lista os momentos de **todos os projetos** que ainda têm o vídeo original: "engraçado" primeiro
+  (até 5 já marcados), depois fail/bug, depois os outros. Escolhas: melhor momento **no começo** (gancho) ou
+  **no final** (clímax), a música (a das Configurações, sem música ou uma da lista) e o título (ou automático).
+- Cada momento vira uma peça de 8–15 s: ~2,5 s antes do pico (risada, grito, impacto ou clarão) + a reação.
+  Total ≤ 60 s, de 2 a 7 momentos.
+- Com batida marcada: cada peça dura **compassos inteiros** (4 batidas) → toda troca de cena cai na batida, e o
+  **drop** cai no pico do melhor momento. Música calma (automático) → só de fundo.
+- Cada peça é renderizada como um Short normal (layout, câmera ajustada, legenda) e as peças são emendadas.
+  Saída no Histórico: com música + sem música (TikTok/Reels) + youtube.txt, prontos para Publicar/Fila.
+- `pipeline.py`: o render de um trecho em pé (`render_vertical`), a legenda de um trecho (`legenda_trecho`) e a
+  escolha do layout (`decidir_layout`) viraram funções usadas pelo corte normal e pelo compilado (sem mudar o resultado).
+- Teste (pasta isolada, 3 momentos do clipe de 19/11, eletrônica 129 BPM): 44,7 s; graves do drop entram em
+  **2,32 s** (pico da explosão em 2,33 s); trocas de cena em **14,883 s** e **29,767 s** (planejado 14,884 e 29,767).
+  Corte normal conferido depois da mudança (render + legenda + música + versão sem música).
+
 ## Ajustar: prévia vertical 📱 + câmera ajustada à mão 🎥
 - No **Ajustar** do candidato, o vídeo agora aparece em 16:9 e, embaixo, um **celular** mostra ao vivo como fica
   o Short (câmera na faixa de cima, jogo embaixo — o mesmo cálculo do `write_layout.py`). Formatos 9:16, 4:5,

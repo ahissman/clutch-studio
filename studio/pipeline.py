@@ -368,6 +368,107 @@ def _rodar_motor(cfg, pasta, script, args, video_id, detalhe_cb):
                              log_arquivo=os.path.join(pasta, "comandos.log"), timeout=4 * 3600)
 
 
+def decidir_layout(cfg, c, formato=None):
+    """Layout e formato de um corte: escolha manual > câmera ajustada à mão > sugestão da análise > foco."""
+    formato = formato or c.get("formato") or cfg["canal"].get("formato") or "9:16"
+    if formato not in layouts.FORMATOS:
+        formato = "9:16"
+    layout = c.get("layout") or "auto"
+    caixa = c.get("caixaConteudo") or None
+    cam_manual = c.get("camManual") or None
+    if layout == "auto" and cam_manual:          # câmera enquadrada à mão no Ajustar
+        layout = "jogo"
+    if layout == "auto":
+        layout = ("react" if caixa else (c.get("layoutSugerido") or "foco")) \
+            if (cfg.get("selecao") or {}).get("layoutAuto", True) else "foco"
+    if layout not in layouts.LAYOUTS:
+        layout = "foco"
+    return layout, formato, caixa, cam_manual
+
+
+def render_vertical(cfg, pasta, vid, ini, fim, layout, formato, caixa, cam_manual, bruto, lay_json, rot, cb,
+                    ao_enquadrar=None):
+    """Enquadra e renderiza o trecho [ini, fim] do video_<vid>.mp4 em `bruto` (ainda sem legenda).
+    Usado pelo corte normal e pelo compilado. Devolve o layout usado de verdade."""
+    video_path = os.path.join(pasta, f"video_{vid}.mp4")
+    if not (layout == "foco" and formato == "9:16"):
+        # caminho novo: layout_cena.py (cena ao longo do tempo) + write_layout.py (composição)
+        rotulo = layouts.ROTULOS.get(layout, layout)
+        estado.etapa("enquadrar", "rodando", f"{rot}: analisando a cena ({rotulo})…")
+        args = [video_path, ini, fim, lay_json, layout, 4, ",".join(str(v) for v in caixa) if caixa else ""]
+        _rodar_motor(cfg, pasta, "layout_cena.py", args,
+                     vid, lambda d: (estado.etapa("enquadrar", detalhe=f"{rot}: {d}"), cb(d)))
+        try:
+            with open(lay_json, encoding="utf-8") as f:
+                lay = json.load(f)
+            if layout == "jogo" and cam_manual:
+                # o quadro marcado à mão manda: câmera fixa nele, tela sempre dividida
+                lay["layout"] = "jogo"
+                lay["regioes"] = dict(lay.get("regioes") or {}, cam=cam_manual, camManual=True)
+                lay["janela"] = None
+                with open(lay_json, "w", encoding="utf-8") as f:
+                    json.dump(lay, f)
+                estado.log(f"{rot}: 🎥 câmera no quadro que você ajustou")
+            usado = lay.get("layout") or layout
+            if usado != layout:
+                estado.log(f"{rot}: layout '{rotulo}' não se aplica a esta cena ({lay.get('motivo')}) — usando foco", "aviso")
+        except (OSError, json.JSONDecodeError):
+            raise RuntimeError("layout_cena não gravou o layout da cena")
+        if ao_enquadrar:
+            ao_enquadrar(usado)
+        estado.etapa("enquadrar", "ok", f"{rot} ✓ ({layouts.ROTULOS.get(usado, usado)} · {formato})")
+
+        estado.etapa("renderizar", "rodando", f"{rot}: x264 slow CRF 18 ({formato})…")
+        cb("renderizando…")
+        _rodar_motor(cfg, pasta, "write_layout.py", [video_path, lay_json, bruto, ini, fim, formato],
+                     vid, lambda d: (estado.etapa("renderizar", detalhe=f"{rot}: {d}"), cb(d)))
+        if not os.path.exists(bruto) or os.path.getsize(bruto) == 0:
+            raise RuntimeError("write_layout não gerou o corte bruto")
+    else:
+        usado = "foco"
+        estado.etapa("enquadrar", "rodando", f"{rot}: analisando…")
+        modo = "rosto" if cfg["cortes"].get("rosto", True) else "centro"
+        _rodar_motor(cfg, pasta, "detect_face.py", [video_path, ini, fim, modo],
+                     vid, lambda d: (estado.etapa("enquadrar", detalhe=f"{rot}: {d}"), cb(d)))
+        positions = os.path.join(pasta, f"positions_{vid}.json")
+        if not os.path.exists(positions):
+            raise RuntimeError(f"detect_face não gravou {os.path.basename(positions)} (exit 0 sem arquivo)")
+        if ao_enquadrar:
+            ao_enquadrar(usado)
+        estado.etapa("enquadrar", "ok", f"{rot} ✓ ({modo})")
+
+        estado.etapa("renderizar", "rodando", f"{rot}: x264 slow CRF 18…")
+        cb("renderizando…")
+        _rodar_motor(cfg, pasta, "write_crop.py", [video_path, positions, bruto, ini, fim],
+                     vid, lambda d: (estado.etapa("renderizar", detalhe=f"{rot}: {d}"), cb(d)))
+        if not os.path.exists(bruto) or os.path.getsize(bruto) == 0:
+            raise RuntimeError("write_crop não gerou o corte bruto")
+    estado.etapa("renderizar", "ok", f"{rot} ✓")
+    return usado
+
+
+def legenda_trecho(cfg, pasta, vid, i, ini, fim, largura, altura, rot, cb, reaproveitar=True):
+    """Legenda palavra a palavra do trecho → clip_audio_<vid>_<i>.ass (na pasta do vídeo). Devolve o caminho."""
+    ass_path = os.path.join(pasta, f"clip_audio_{vid}_{i}.ass")
+    if reaproveitar and os.path.exists(ass_path):
+        estado.etapa("legendar", "ok", f"{rot}: aproveitada ✓")
+        return ass_path
+    estado.etapa("legendar", "rodando", f"{rot}: extraindo áudio…")
+    cb("legendando…")
+    words_path = os.path.join(pasta, f"words_{vid}_{i}.json")
+    if reaproveitar and os.path.exists(words_path):
+        with open(words_path, encoding="utf-8") as f:
+            words = json.load(f).get("words") or []
+    else:
+        transcricao.extrair_wav_corte(pasta, vid, i, ini, fim)
+        estado.etapa("legendar", detalhe=f"{rot}: Whisper palavra a palavra…")
+        words = transcricao.palavras_corte(cfg, pasta, vid, i,
+                                           lambda d: estado.etapa("legendar", detalhe=f"{rot}: {d}"))
+    legenda.salvar_ass(pasta, vid, i, legenda.montar_ass(cfg, words, largura, altura))
+    estado.etapa("legendar", "ok", f"{rot}: {len(words)} palavras")
+    return ass_path
+
+
 def _processar_corte(cfg, pasta, cp, c, total):
     """Loop por corte (nó `loop`): detectar-pessoa → corta-video → [legenda] → queimar."""
     i = c["index"]
@@ -385,20 +486,7 @@ def _processar_corte(cfg, pasta, cp, c, total):
     ini, fim = c["start_seconds"], c["end_seconds"]
 
     # ---- fase E: layout "Prisma" e formato deste corte
-    formato = c.get("formato") or cfg["canal"].get("formato") or "9:16"
-    if formato not in layouts.FORMATOS:
-        formato = "9:16"
-    layout = c.get("layout") or "auto"
-    caixa = c.get("caixaConteudo") or None
-    cam_manual = c.get("camManual") or None
-    if layout == "auto" and cam_manual:          # câmera enquadrada à mão no Ajustar
-        layout = "jogo"
-    if layout == "auto":
-        layout = ("react" if caixa else (c.get("layoutSugerido") or "foco")) \
-            if (cfg.get("selecao") or {}).get("layoutAuto", True) else "foco"
-    if layout not in layouts.LAYOUTS:
-        layout = "foco"
-    usar_prisma = not (layout == "foco" and formato == "9:16")
+    layout, formato, caixa, cam_manual = decidir_layout(cfg, c)
     largura, altura = layouts.FORMATOS[formato]
     st["layout"], st["formato"] = layout, formato
 
@@ -406,89 +494,23 @@ def _processar_corte(cfg, pasta, cp, c, total):
     if os.path.exists(bruto) and os.path.getsize(bruto) > 0 and st.get("renderizado"):
         estado.etapa("enquadrar", "ok", f"{rot}: aproveitado ✓")
         estado.etapa("renderizar", "ok", f"{rot}: aproveitado ✓")
-    elif usar_prisma:
-        # caminho novo: layout_cena.py (cena ao longo do tempo) + write_layout.py (composição)
-        rotulo = layouts.ROTULOS.get(layout, layout)
-        estado.etapa("enquadrar", "rodando", f"{rot}: analisando a cena ({rotulo})…")
-        lay_json = os.path.join(pasta, f"layout_{vid}_{i}.json")
-        args = [os.path.join(pasta, f"video_{vid}.mp4"), ini, fim, lay_json, layout, 4,
-                ",".join(str(v) for v in caixa) if caixa else ""]
-        _rodar_motor(cfg, pasta, "layout_cena.py", args,
-                     vid, lambda d: (estado.etapa("enquadrar", detalhe=f"{rot}: {d}"), estado.corte(i, detalhe=d)))
-        try:
-            with open(lay_json, encoding="utf-8") as f:
-                lay = json.load(f)
-            if layout == "jogo" and cam_manual:
-                # o quadro marcado à mão manda: câmera fixa nele, tela sempre dividida
-                lay["layout"] = "jogo"
-                lay["regioes"] = dict(lay.get("regioes") or {}, cam=cam_manual, camManual=True)
-                lay["janela"] = None
-                with open(lay_json, "w", encoding="utf-8") as f:
-                    json.dump(lay, f)
-                estado.log(f"{rot}: 🎥 câmera no quadro que você ajustou")
-            st["layout"] = lay.get("layout") or layout
-            if st["layout"] != layout:
-                estado.log(f"{rot}: layout '{rotulo}' não se aplica a esta cena ({lay.get('motivo')}) — usando foco", "aviso")
-        except (OSError, json.JSONDecodeError):
-            raise RuntimeError("layout_cena não gravou o layout da cena")
-        st["enquadrado"] = True
-        _salvar_cp(pasta, cp)
-        estado.etapa("enquadrar", "ok", f"{rot} ✓ ({layouts.ROTULOS.get(st['layout'], st['layout'])} · {formato})")
-
-        estado.etapa("renderizar", "rodando", f"{rot}: x264 slow CRF 18 ({formato})…")
-        estado.corte(i, detalhe="renderizando…")
-        _rodar_motor(cfg, pasta, "write_layout.py", [os.path.join(pasta, f"video_{vid}.mp4"), lay_json, bruto, ini, fim, formato],
-                     vid, lambda d: (estado.etapa("renderizar", detalhe=f"{rot}: {d}"), estado.corte(i, detalhe=d)))
-        if not os.path.exists(bruto) or os.path.getsize(bruto) == 0:
-            raise RuntimeError("write_layout não gerou o corte bruto")
-        st["renderizado"] = True
-        _salvar_cp(pasta, cp)
-        estado.etapa("renderizar", "ok", f"{rot} ✓")
     else:
-        estado.etapa("enquadrar", "rodando", f"{rot}: analisando…")
-        modo = "rosto" if cfg["cortes"].get("rosto", True) else "centro"
-        _rodar_motor(cfg, pasta, "detect_face.py", [os.path.join(pasta, f"video_{vid}.mp4"), ini, fim, modo],
-                     vid, lambda d: (estado.etapa("enquadrar", detalhe=f"{rot}: {d}"), estado.corte(i, detalhe=d)))
-        positions = os.path.join(pasta, f"positions_{vid}.json")
-        if not os.path.exists(positions):
-            raise RuntimeError(f"detect_face não gravou {os.path.basename(positions)} (exit 0 sem arquivo)")
-        st["enquadrado"] = True
-        _salvar_cp(pasta, cp)
-        estado.etapa("enquadrar", "ok", f"{rot} ✓ ({modo})")
-
-        estado.etapa("renderizar", "rodando", f"{rot}: x264 slow CRF 18…")
-        estado.corte(i, detalhe="renderizando…")
-        _rodar_motor(cfg, pasta, "write_crop.py", [os.path.join(pasta, f"video_{vid}.mp4"), positions, bruto, ini, fim],
-                     vid, lambda d: (estado.etapa("renderizar", detalhe=f"{rot}: {d}"), estado.corte(i, detalhe=d)))
-        if not os.path.exists(bruto) or os.path.getsize(bruto) == 0:
-            raise RuntimeError("write_crop não gerou o corte bruto")
+        def _enquadrado(usado):
+            st["layout"] = usado
+            st["enquadrado"] = True
+            _salvar_cp(pasta, cp)
+        render_vertical(cfg, pasta, vid, ini, fim, layout, formato, caixa, cam_manual, bruto,
+                        os.path.join(pasta, f"layout_{vid}_{i}.json"), rot,
+                        lambda d: estado.corte(i, detalhe=d), _enquadrado)
         st["renderizado"] = True
         _salvar_cp(pasta, cp)
-        estado.etapa("renderizar", "ok", f"{rot} ✓")
 
     # ---- ramo B: legenda palavra a palavra (só com LEGENDA ligada)
     ass = None
     if cfg["legenda"].get("ativa", True):
-        ass_path = os.path.join(pasta, f"clip_audio_{vid}_{i}.ass")
-        if os.path.exists(ass_path):
-            estado.etapa("legendar", "ok", f"{rot}: aproveitada ✓")
-        else:
-            estado.etapa("legendar", "rodando", f"{rot}: extraindo áudio…")
-            estado.corte(i, detalhe="legendando…")
-            words_path = os.path.join(pasta, f"words_{vid}_{i}.json")
-            if os.path.exists(words_path):
-                with open(words_path, encoding="utf-8") as f:
-                    words = json.load(f).get("words") or []
-            else:
-                transcricao.extrair_wav_corte(pasta, vid, i, ini, fim)
-                estado.etapa("legendar", detalhe=f"{rot}: Whisper palavra a palavra…")
-                words = transcricao.palavras_corte(cfg, pasta, vid, i,
-                                                   lambda d: estado.etapa("legendar", detalhe=f"{rot}: {d}"))
-            legenda.salvar_ass(pasta, vid, i, legenda.montar_ass(cfg, words, largura, altura))
-            st["legendado"] = True
-            _salvar_cp(pasta, cp)
-            estado.etapa("legendar", "ok", f"{rot}: {len(words)} palavras")
-        ass = ass_path
+        ass = legenda_trecho(cfg, pasta, vid, i, ini, fim, largura, altura, rot, lambda d: estado.corte(i, detalhe=d))
+        st["legendado"] = True
+        _salvar_cp(pasta, cp)
     else:
         estado.etapa("legendar", "pulado", "legenda desligada")
 

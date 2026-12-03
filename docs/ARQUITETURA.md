@@ -100,6 +100,11 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
 - Música: `studio/musica.py` (lista/baixa/escolhe; `mixar` = `-c:v copy` + filter_complex voz/jogo/música com
   `sidechaincompress` threshold 0,01 ratio 3 level_sc 3) chamado por `pipeline._musica_no_corte` depois do
   `legenda.queimar`. Saídas `final_short_*` (com música), `tiktok_reels_*` (sem), `youtube_*.txt`.
+  Compilado: `compilado.listar` (momentos de todas as pastas) → `pecas_de` (pico na fonte) → `planejar`
+  (ordem, durações em compassos, offset da música para o drop cair no melhor momento) → por peça
+  `pipeline.render_vertical` + `pipeline.legenda_trecho` + `legenda.queimar` → `_emendar` (imagem concat com
+  trim exato, áudio voz/jogo das faixas do OBS ou som da peça, mixagem com sidechain) → pasta `<data>_compilado`
+  com checkpoint `tipo: "compilado"` (aparece no Histórico como um Short comum).
   Câmera manual (Ajustar): candidato `camManual` [x,y,w,h] → `pipeline` força layout `jogo`, grava no
   `layout_<vid>_<i>.json` `regioes.cam` + `regioes.camManual=True` + `janela=None` → `write_layout.recorte_fixo`.
   A prévia 📱 do `web/app.js` (`desenharCelular`) replica `recorte_cam`/`recorte_jogo` no canvas.

@@ -39,7 +39,7 @@ else:
     except (AttributeError, ValueError):
         pass
 
-from studio import (NOME, VERSAO, atualizacoes, config, cortes as mod_cortes, estado, fila, ia,  # noqa: E402
+from studio import (NOME, VERSAO, atualizacoes, compilado, config, cortes as mod_cortes, estado, fila, ia,  # noqa: E402
                     instalar_deps, musica, perfis, pipeline, proc, projeto, ranking, video, youtube)
 
 PASTA_WEB = os.path.join(RAIZ, "web")
@@ -763,6 +763,11 @@ class Handler(BaseHTTPRequestHandler):
             # GameClipOS (Música, parte 1)
             if rota == "/api/musicas":
                 return self._json(musica.listar(config.carregar()))
+            if rota == "/api/compilado/momentos":
+                cfg = config.carregar()
+                return self._json({"itens": compilado.listar(cfg),
+                                   "musicaAtiva": bool((cfg.get("musica") or {}).get("ativa")),
+                                   "musicas": [m["nome"] for m in musica.listar(cfg)["musicas"]]})
             if rota == "/api/musica/ouvir":
                 q = urllib.parse.parse_qs(url.query)
                 try:
@@ -888,6 +893,22 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": True, "config": config.para_ui(novo)})
             if rota == "/api/rodar":
                 return self._rodar(self._ler_corpo())
+            # GameClipOS: compilado engraçado
+            if rota == "/api/compilado/montar":
+                corpo = self._ler_corpo()
+                cfg = config.carregar()
+                if estado.rodando():
+                    return self._json({"erro": "o app já está trabalhando em outro corte — espere terminar"})
+                itens = [{"pasta": str(x.get("pasta") or ""), "id": str(x.get("id") or "")}
+                         for x in (corpo.get("itens") or []) if isinstance(x, dict)]
+                if not 2 <= len(itens) <= int(compilado.TOTAL_MAX // compilado.PECA_MIN):
+                    return self._json({"erro": "marque de 2 a 7 momentos"})
+                compilado.pecas_de(cfg, itens)          # valida já (vídeo limpo, momento sumiu…)
+                threading.Thread(target=compilado.montar, args=(cfg, itens),
+                                 kwargs={"ordem": "final" if corpo.get("ordem") == "final" else "comeco",
+                                         "musica_nome": str(corpo.get("musica") or "canal"),
+                                         "titulo": str(corpo.get("titulo") or "")[:100]}, daemon=True).start()
+                return self._json({"ok": True})
             # GameClipOS (Etapa 2): perfis de jogo
             if rota == "/api/perfil/salvar":
                 corpo = self._ler_corpo()

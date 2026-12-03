@@ -683,7 +683,7 @@ function renderResumo(exec) {
   const linhas = [];
   if (r.fase === "postar") linhas.push(`<span>📤 Dia de publicar: só sobe Shorts da fila, não corta nada</span>`);
   if (r.publicacao) linhas.push(`<span>📺 Depois de cortar: ${escapa(PUB_ROTULO[r.publicacao] || r.publicacao)}</span>`);
-  if (r.videoId && r.tipo !== "arquivo") linhas.push(`<span>🔗 <a href="https://youtu.be/${escapa(r.videoId)}" target="_blank">youtu.be/${escapa(r.videoId)}</a></span>`);
+  if (r.videoId && r.tipo !== "arquivo" && r.tipo !== "compilado") linhas.push(`<span>🔗 <a href="https://youtu.be/${escapa(r.videoId)}" target="_blank">youtu.be/${escapa(r.videoId)}</a></span>`);
   if (r.duracao) linhas.push(`<span>⏱️ ${formataDuracao(r.duracao)} de vídeo</span>`);
   if (r.totalCortes) linhas.push(`<span>✂️ ${r.prontos || 0}/${r.totalCortes} Shorts prontos${r.publicados ? ` · ${r.publicados} publicado(s)` : ""}</span>`);
   if (r.cotaAviso) linhas.push(`<span style="color:var(--warn)">⚠️ ${escapa(r.cotaAviso)}</span>`);
@@ -1420,7 +1420,7 @@ async function carregarHistorico() {
           <h4 class="hist-nome">${escapa(it.titulo || "(sem título)")}</h4>
           <div class="hist-meta">
             <span>🗓️ ${formataPasta(it.pasta)}</span>
-            ${it.videoId && it.tipo !== "arquivo" ? `<span>🔗 <a class="badge" target="_blank" href="https://youtu.be/${escapa(it.videoId)}">youtu.be/${escapa(it.videoId)}</a></span>` : ""}
+            ${it.videoId && !["arquivo", "compilado"].includes(it.tipo) ? `<span>🔗 <a class="badge" target="_blank" href="https://youtu.be/${escapa(it.videoId)}">youtu.be/${escapa(it.videoId)}</a></span>` : ""}
             ${it.tamanhoMB ? `<span>💾 ${it.tamanhoMB} MB</span>` : ""}
           </div>
           <div class="badges">
@@ -2657,3 +2657,75 @@ abrirAjuste = function (id) {
   textosCamera(); desenharQuadroCam();
   if (!celularLoop) celularLoop = requestAnimationFrame(rodarCelular);
 };
+
+
+/* ═════════ GameClipOS — 😂 compilado engraçado ═════════ */
+let cmpDados = null;
+const CMP_MAX = 7;
+function cmpMarcados() { return [...document.querySelectorAll("#cmp-lista input[type=checkbox]:checked")]; }
+function cmpResumo() {
+  const n = cmpMarcados().length;
+  const el = $("#cmp-resumo");
+  const btn = $("#btn-cmp-montar");
+  if (n < 2) { el.textContent = "marque pelo menos 2 momentos"; btn.disabled = true; return; }
+  if (n > CMP_MAX) { el.textContent = `no máximo ${CMP_MAX} momentos (cada um tem pelo menos 8 s; total até 60 s)`; btn.disabled = true; return; }
+  const cada = Math.min(15, 60 / n);
+  el.textContent = `${n} momentos · ~${cada.toFixed(0)} s cada · ~${Math.round(cada * n)} s no total (ajustado na batida da música)`;
+  btn.disabled = false;
+}
+function renderCompilado() {
+  const lista = $("#cmp-lista");
+  const itens = (cmpDados && cmpDados.itens) || [];
+  if (!itens.length) {
+    lista.innerHTML = `<p class="dica" style="padding:10px">Nenhum momento ainda. Corte alguns clipes (aba Cortar) — os momentos
+      “engraçado” que a IA achar aparecem aqui já marcados.</p>`;
+    cmpResumo();
+    return;
+  }
+  const grupos = { engracado: "😂 Engraçados", talvez: "🤦 Fail / bug (às vezes engraçados)", outro: "Outros momentos" };
+  let html = "", ultimo = null, marcados = 0;
+  itens.forEach((it, k) => {
+    if (it.grupo !== ultimo) { html += `<div class="cmp-grupo">${grupos[it.grupo]}</div>`; ultimo = it.grupo; }
+    const marcar = it.videoDisponivel && it.grupo === "engracado" && marcados < 5;
+    if (marcar) marcados++;
+    const thumb = it.thumb ? `<img src="/api/arquivo?exec=${encodeURIComponent(it.pasta)}&nome=${encodeURIComponent(it.thumb)}" alt="">`
+                           : `<span class="sem-thumb"></span>`;
+    const emoji = (typeof TIPO_EMOJI !== "undefined" && TIPO_EMOJI[it.tipo]) || "🎬";
+    html += `<label class="cmp-item${it.videoDisponivel ? "" : " off"}" title="${escapa(it.projeto)}">
+      <input type="checkbox" data-k="${k}" ${marcar ? "checked" : ""} ${it.videoDisponivel ? "" : "disabled"}>
+      ${thumb}
+      <span><div class="t">${emoji} ${escapa(it.title || it.id)}</div>
+        <div class="s">${escapa(it.projeto)} · ${formataDuracao(it.start)}–${formataDuracao(it.end)}${it.videoDisponivel ? "" : " · vídeo original já foi limpo"}</div></span>
+      <span class="nota">nota ${Math.round(it.score || 0)}</span></label>`;
+  });
+  lista.innerHTML = html;
+  lista.querySelectorAll("input[type=checkbox]").forEach((c) => c.addEventListener("change", cmpResumo));
+  cmpResumo();
+}
+$("#btn-compilado").addEventListener("click", async () => {
+  $("#modal-compilado").hidden = false;
+  $("#cmp-lista").innerHTML = `<p class="dica" style="padding:10px">procurando momentos em todos os projetos…</p>`;
+  cmpDados = await getJson("/api/compilado/momentos").catch(() => null);
+  if (!cmpDados || cmpDados.erro) { $("#cmp-lista").innerHTML = `<p class="dica">⚠ ${escapa((cmpDados && cmpDados.erro) || "sem resposta do app")}</p>`; return; }
+  const sel = $("#cmp-musica");
+  sel.innerHTML = `<option value="canal">🎵 a das Configurações${cmpDados.musicaAtiva ? "" : " (desligada lá → sem música)"}</option>
+    <option value="nenhuma">🔇 sem música (só o som do jogo)</option>` +
+    (cmpDados.musicas || []).map((m) => `<option value="${escapa(m)}">🎶 ${escapa(m)}</option>`).join("");
+  sel.value = cmpDados.musicaAtiva ? "canal" : ((cmpDados.musicas || []).length ? cmpDados.musicas[0] : "nenhuma");
+  renderCompilado();
+});
+function fecharCompilado() { $("#modal-compilado").hidden = true; }
+$("#cmp-fechar").addEventListener("click", fecharCompilado);
+$("#modal-compilado").addEventListener("click", (e) => { if (e.target === e.currentTarget) fecharCompilado(); });
+$("#btn-cmp-montar").addEventListener("click", async () => {
+  const itens = cmpMarcados().map((c) => cmpDados.itens[Number(c.dataset.k)]).map((it) => ({ pasta: it.pasta, id: it.id }));
+  const btn = $("#btn-cmp-montar");
+  btn.disabled = true;
+  const r = await post("/api/compilado/montar", { itens, ordem: $("#cmp-ordem").value,
+                                                  musica: $("#cmp-musica").value, titulo: $("#cmp-titulo").value });
+  btn.disabled = false;
+  if (r.erro) { $("#cmp-resumo").textContent = "⚠ " + r.erro; return; }
+  fecharCompilado();
+  toast("Montando o compilado 🎬 — acompanhe aqui na aba Cortar. Quando terminar, ele aparece no Histórico.");
+  irParaAba("cortar");
+});
