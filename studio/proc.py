@@ -245,6 +245,12 @@ def duracao_midia(caminho):
         return 0.0
 
 
+def _tem_claude():
+    """O programa `claude` (Claude Code) = a "nuvem" do GameClipOS, pela assinatura."""
+    from . import ia   # import tardio (evita ciclo)
+    return bool(ia.exe_claude())
+
+
 def dependencias(cfg):
     """Painel de dependências da UI (tudo por sistema de arquivos/which)."""
     py = python_motor(cfg)
@@ -257,6 +263,6 @@ def dependencias(cfg):
         "pythonMotorCaminho": py or "",
         "modeloYunet": os.path.exists(os.path.join(motor, "face_detection_yunet_2023mar.onnx")),
         "cookies": bool(cookies_path(cfg)),
-        "openai": bool(str(cfg["chaves"].get("openai") or "").strip()),
+        "claude": _tem_claude(),
         "youtube": bool(((cfg.get("youtube") or {}).get("tokens") or {}).get("refresh_token")),
     }

@@ -61,7 +61,7 @@ PADRAO = {
         "posicao": "baixo",           # baixo | centro
     },
     "transcricao": {
-        "modo": "local",              # GameClipOS: local por padrão (faster-whisper, grátis) | nuvem (whisper-1, opcional)
+        "modo": "local",              # GameClipOS: sempre local (faster-whisper, grátis) — o Claude não transcreve áudio
         "modeloLocal": "small",
         "device": "cuda",             # GameClipOS: GPU NVIDIA em float16 | auto (GPU se der, senão CPU) | cpu
     },
@@ -70,22 +70,22 @@ PADRAO = {
         "candidatosPorHora": 22,      # 15–30 (Real Oficial: ~15 por 30 min)
         "duracaoMin": 45,             # s — critério do prompt do produto (45–73 s)
         "duracaoMax": 75,
-        "usarIa": True,               # GPT ranqueia e escreve títulos (False = 100 % local e grátis)
+        "usarIa": True,               # a IA (Ollama ou Claude) ranqueia e escreve títulos (False = só sinais locais)
         "pesoIa": 0.5,                # score = pesoIa × IA + (1 − pesoIa) × local
         "pesos": {"texto": 1.0, "audio": 1.0, "rosto": 0.7, "cena": 0.4},
         "layoutAuto": True,           # fase E: usar o layout sugerido pela análise da cena (False = sempre foco)
     },
     "ia": {
-        # cada função de IA escolhe onde roda: nuvem (OpenAI) ou local (Ollama, GPU do usuário)
-        "texto": "local",             # GameClipOS: Ollama por padrão (nuvem = OpenAI, opcional e desligada)
+        # cada função de IA escolhe onde roda: nuvem (Claude pela assinatura) ou local (Ollama, GPU do usuário)
+        "texto": "local",             # GameClipOS: Ollama por padrão (nuvem = Claude, opcional e desligada)
         "visao": "local",             # leitura da cena (layout) — barato de rodar local
-        "modelo": "gpt-4o",           # nuvem: gpt-4o-mini resolve o teto TPM do Tier 1 (known-issues)
+        "modelo": "sonnet",           # nuvem = Claude: sonnet (padrão) | haiku (mais rápido) | opus (mais caprichado)
         "modeloLocal": "gemma4:12b",  # local: modelo de texto no Ollama
         "visaoModeloLocal": "qwen3-vl:8b",
         "ollamaUrl": "http://127.0.0.1:11434",
     },
     "chaves": {
-        "openai": "",
+        "openai": "",                 # legado do ClipOS: não é mais usada (fica só para mascarar chaves antigas)
     },
     "motor": {
         "python": "",                 # python.exe do venv com OpenCV (vazio = detecção automática)
@@ -296,21 +296,24 @@ def resumo_pasta(base):
 
 
 def precisa_nuvem(cfg):
-    """A chave da OpenAI só é OBRIGATÓRIA se alguma função de IA estiver na nuvem.
-    Com tudo no PC (Ollama + Whisper local) o app roda sem chave nenhuma."""
+    """O Claude (assinatura) só é OBRIGATÓRIO se alguma função de IA estiver na nuvem.
+    Com tudo no PC (Ollama + Whisper local) o app roda sem ele."""
     ia = cfg.get("ia") or {}
-    if str((cfg.get("transcricao") or {}).get("modo") or "nuvem") != "local":
-        return True
     if str(ia.get("texto") or "nuvem") != "local" and (cfg.get("selecao") or {}).get("usarIa", True):
         return True
     return str(ia.get("visao") or "local") != "local"
+
+
+def _tem_claude():
+    from . import ia   # import tardio: ia -> estado não pode importar config no topo
+    return bool(ia.exe_claude())
 
 
 def pronto(cfg):
     """Checklist dos "Primeiros passos" que só depende da config (o app junta com as deps)."""
     return {
         "perfil": bool(str(cfg["canal"].get("nicho") or "").strip()),
-        "chave": bool(str(cfg["chaves"].get("openai") or "").strip()),
+        "chave": _tem_claude(),
         "precisaNuvem": precisa_nuvem(cfg),
         "youtube": bool(((cfg.get("youtube") or {}).get("tokens") or {}).get("refresh_token")),
     }
@@ -367,6 +370,10 @@ def carregar(canal_id=None):
                     pass
                 _escrever_json(_arquivo_canal(cid), salvo)
         cfg = _normalizar(_merge(PADRAO, salvo))
+        # GameClipOS: a nuvem agora é o Claude — canal antigo com gpt-4o/whisper-1 vira Claude/local na leitura
+        if str(cfg["ia"].get("modelo") or "").lower() not in ("sonnet", "haiku", "opus"):
+            cfg["ia"]["modelo"] = PADRAO["ia"]["modelo"]
+        cfg["transcricao"]["modo"] = "local"
         cfg["_id"] = cid
         return cfg
 
@@ -433,7 +440,10 @@ def atualizar(parcial, canal_id=None):
                        for g, d in (("texto", 1.0), ("audio", 1.0), ("rosto", 0.7), ("cena", 0.4))}
         tr = novo["transcricao"]
         tr["device"] = tr.get("device") if tr.get("device") in ("auto", "cuda", "cpu") else "auto"
+        tr["modo"] = "local"     # GameClipOS: não existe mais transcrição na nuvem
         ia = novo["ia"]
+        if str(ia.get("modelo") or "").lower() not in ("sonnet", "haiku", "opus"):
+            ia["modelo"] = PADRAO["ia"]["modelo"]   # ex.: gpt-4o de canais antigos → sonnet
         for f in ("texto", "visao"):
             ia[f] = ia.get(f) if ia.get(f) in ("nuvem", "local") else PADRAO["ia"][f]
         if not str(ia.get("ollamaUrl") or "").strip():

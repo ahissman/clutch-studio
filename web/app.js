@@ -286,11 +286,11 @@ function renderPassos() {
       sub: pr.perfil ? "nicho preenchido — a IA já sabe o que procurar" : "nicho, público e tom: é assim que a IA escolhe os trechos e escreve os títulos",
       acao: pr.perfil ? "" : `<button type="button" class="secundario" onclick="irParaSecao('sec-perfil','canal.nicho')">Preencher</button>` },
     { id: "chave", ok: pr.chave || pr.precisaNuvem === false, opcional: pr.precisaNuvem === false,
-      titulo: pr.precisaNuvem === false ? "Chave da OpenAI (opcional)" : "Chave da OpenAI",
-      sub: pr.chave ? "chave salva"
-        : pr.precisaNuvem === false ? "está tudo rodando no seu PC — a chave só serve de plano B"
-        : "obrigatória para o que está 'na nuvem': trechos e transcrição (US$ 0,25–0,45 por vídeo)",
-      acao: pr.chave ? "" : `<button type="button" class="secundario" onclick="irParaSecao('sec-ia','chaves.openai')">Configurar</button>` },
+      titulo: pr.precisaNuvem === false ? "Claude pela assinatura (opcional)" : "Claude pela assinatura",
+      sub: pr.chave ? "programa 'claude' encontrado — usa o limite da sua assinatura, sem chave"
+        : pr.precisaNuvem === false ? "está tudo rodando no seu PC — o Claude só serviria de plano B"
+        : "alguma função está 'no Claude', mas o programa 'claude' (Claude Code) não foi encontrado neste PC",
+      acao: `<button type="button" class="secundario" onclick="irParaSecao('sec-ia','ia.modelo')">Configurar</button>` },
     { id: "cookies", ok: d.cookies, opcional: true, titulo: "cookies.txt do YouTube (recomendado)",
       sub: d.cookies ? "encontrado — downloads com sua sessão logada" : "sem ele, alguns vídeos falham no download com 'login required'",
       acao: d.cookies ? "" : `<button type="button" class="secundario" onclick="alternarCookiesAjuda()">Como fazer</button>
@@ -882,7 +882,7 @@ function renderOllama() {
   const linhas = [];
   if (vivo) linhas.push(`${(o.modelos || []).length} modelo(s) instalado(s): ${(o.modelos || []).join(", ") || "nenhum"}`);
   else if (o.instalado) linhas.push("o Ollama está instalado mas não está respondendo — clique em 'Verificar / ligar'.");
-  else linhas.push("instale o Ollama em ollama.com para rodar a IA no seu PC (enquanto isso, tudo cai para a nuvem).");
+  else linhas.push("instale o Ollama em ollama.com para rodar a IA no seu PC (enquanto isso, tudo cai para o Claude, se ele estiver instalado).");
   ["texto", "visao"].forEach((k) => {
     const d = f[k];
     if (d && d.provedor === "local" && !d.ok) linhas.push(`⚠ ${k === "texto" ? "trechos" : "cena"}: ${d.motivo}`);
@@ -1109,7 +1109,7 @@ $("#btn-testar").addEventListener("click", async () => {
   $("#teste-resultado").textContent = "testando…";
   const r = await post("/api/testar-chaves", {});
   $("#teste-resultado").textContent = r.erro || Object.entries(r.resultados || {})
-    .map(([k, v]) => `${k}: ${v}`).join(" · ") || "nenhuma chave salva para testar";
+    .map(([k, v]) => `${k}: ${v}`).join(" · ") || "nada para testar";
 });
 
 $("#btn-yt-conectar").addEventListener("click", async () => {
@@ -1440,7 +1440,7 @@ function renderDeps() {
     whisperGpu: ["CUDA do Whisper", "placa NVIDIA (opcional)"],
     ollama: ["Ollama", "IA no PC (opcional)"],
     cookies: ["cookies.txt", "YouTube logado"],
-    openai: ["chave OpenAI", "trechos + Whisper"],
+    claude: ["Claude (assinatura)", "IA na nuvem"],
     youtube: ["YouTube conectado", "publicação"],
   };
   const el = $("#deps");
@@ -1448,8 +1448,8 @@ function renderDeps() {
   Object.entries(nomes).forEach(([k, [nome, sub]]) => {
     const ok = deps[k];
     const semNuvem = ((configAtual || {}).pronto || {}).precisaNuvem === false;
-    const obrig = ["ffmpeg", "pythonMotor", "modeloYunet", "openai", "ytdlp"].includes(k)
-                  && !(k === "openai" && semNuvem);
+    const obrig = ["ffmpeg", "pythonMotor", "modeloYunet", "claude", "ytdlp"].includes(k)
+                  && !(k === "claude" && semNuvem);
     const d = document.createElement("span");
     d.className = "dep " + (ok ? "sim" : (obrig ? "falta" : "nao"));
     d.textContent = `${ok ? "✔" : obrig ? "✖" : "•"} ${nome} (${sub})`;

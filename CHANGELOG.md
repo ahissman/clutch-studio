@@ -3,6 +3,21 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Nuvem = Claude pela assinatura (no lugar da OpenAI)
+- `studio/ia.py`: o provedor "nuvem" agora chama o programa `claude` (Claude Code) em modo
+  não interativo (`claude -p`), usando o login da **assinatura** — sem chave e sem cobrança por uso
+  (conta no limite do plano). `ANTHROPIC_API_KEY` é tirada do ambiente da chamada para nunca cair na API paga.
+  Texto: sem ferramentas. Visão: os JPEGs vão para uma pasta temporária e o Claude só pode usar a ferramenta Read.
+- Modelo do Claude nas Configurações: **Sonnet** (padrão), Haiku (mais rápido) ou Opus (mais caprichado).
+  Canal antigo com `gpt-4o` vira `sonnet` sozinho.
+- Transcrição: **sempre local** (faster-whisper). O Claude não transcreve áudio, então o whisper-1 da OpenAI saiu.
+- Plano B: se o Ollama falhar, o app tenta o Claude (antes tentava a OpenAI com chave).
+- `app.py`: botão **"Testar o Claude"** (manda uma pergunta minúscula e confere login/assinatura).
+- Interface: campo "Chave OpenAI" removido; opções "no Claude (sua assinatura)"; Primeiros passos e lista de
+  dependências mostram "Claude (assinatura)".
+- `config.py`, `ranking.py`, `cortes.py`, `proc.py`, `transcricao.py`: tudo que checava a chave da OpenAI agora
+  checa se o `claude` está instalado.
+
 ## Correção — botão do suporte à placa NVIDIA
 - `web/app.js` (`renderInstalacaoDeps`): com o motor e o Whisper já instalados, o botão de
   instalação sumia mesmo faltando o CUDA do Whisper. Agora ele aparece como

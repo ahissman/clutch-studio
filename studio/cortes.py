@@ -75,11 +75,11 @@ def _extrair_json(texto):
 
 
 def escolher(cfg, video_title, formatted_transcript, qtd, duracao_total):
-    """Chama o modelo de TEXTO no provedor escolhido (nuvem = OpenAI, local = Ollama)
+    """Chama o modelo de TEXTO no provedor escolhido (nuvem = Claude pela assinatura, local = Ollama)
     com o systemMessage do agente e o texto do nó.
     Devolve a lista de clips já numerada (`clipIndex` 1-based), cortada em `qtd`."""
     ok, motivo = ia.disponivel(cfg, "texto")
-    if not ok and not str(cfg["chaves"].get("openai") or "").strip():
+    if not ok and not ia.exe_claude():
         raise RuntimeError("IA de texto indisponível: " + motivo)
     try:
         conteudo, _info = ia.texto(

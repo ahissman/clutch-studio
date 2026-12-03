@@ -1,17 +1,20 @@
 # -*- coding: utf-8 -*-
-"""Camada de IA com DOIS provedores por função: **nuvem** (OpenAI) e **local**
-(Ollama na GPU do próprio usuário). Regra do produto (Kenzo, 2026-09-11): toda
-função que usa IA precisa oferecer os dois.
+"""Camada de IA com DOIS provedores por função: **nuvem** (Claude, pela assinatura
+do usuário) e **local** (Ollama na GPU do próprio usuário).
 
-| função   | nuvem                     | local (Ollama)                |
-|----------|---------------------------|-------------------------------|
-| texto    | gpt-4o / gpt-4o-mini      | gemma4:12b, qwen3:*, llama3.1 |
-| visao    | gpt-4o (imagens)          | qwen3-vl:8b, llava, moondream |
-| transcrição | whisper-1              | faster-whisper (studio/transcricao.py) |
+| função   | nuvem = Claude (assinatura) | local (Ollama)                |
+|----------|-----------------------------|-------------------------------|
+| texto    | sonnet / haiku / opus       | gemma4:12b, qwen3:*, llama3.1 |
+| visao    | sonnet (lê os JPEGs)        | qwen3-vl:8b, llava, moondream |
+| transcrição | — (o Claude não ouve áudio) | faster-whisper (studio/transcricao.py) |
 
-Só stdlib: a API do Ollama é HTTP local (http://127.0.0.1:11434). Quando o
-provedor local está escolhido mas indisponível, cai para a nuvem se houver chave
-(e avisa) — nunca deixa a execução parada por causa disso."""
+GameClipOS: a "nuvem" NÃO usa chave de API. Ela chama o programa `claude`
+(Claude Code) em modo não interativo (`claude -p`), que usa o login da assinatura
+Pro/Max do usuário — conta no limite do plano, sem cobrança por uso. Se existir
+ANTHROPIC_API_KEY no ambiente, ela é REMOVIDA da chamada para nunca cair na API paga.
+
+Só stdlib. Quando o provedor local está escolhido mas indisponível, cai para o
+Claude se ele estiver instalado (e avisa) — nunca deixa a execução parada por isso."""
 import base64
 import json
 import os
@@ -22,7 +25,7 @@ import urllib.error
 import urllib.request
 
 from . import estado
-from .apis import ErroApi, http_json
+from .apis import ErroApi
 
 OLLAMA_PADRAO = "http://127.0.0.1:11434"
 FUNCOES = ("texto", "visao")
@@ -136,18 +139,92 @@ def _ollama_chat(cfg, modelo, mensagens, json_saida=True, timeout=600, imagens=N
     return saida
 
 
-# ------------------------------------------------------------------ OpenAI
-def _openai_chat(cfg, mensagens, json_saida=True, timeout=300, modelo=None, temperatura=0.4):
-    chave = str((cfg.get("chaves") or {}).get("openai") or "").strip()
-    if not chave:
-        raise ErroApi("sem chave da OpenAI")
-    corpo = {"model": modelo or str((cfg.get("ia") or {}).get("modelo") or "gpt-4o"),
-             "temperature": float(temperatura), "messages": mensagens}
-    if json_saida:
-        corpo["response_format"] = {"type": "json_object"}
-    r = http_json("https://api.openai.com/v1/chat/completions", "POST", corpo,
-                  {"Authorization": f"Bearer {chave}"}, timeout=timeout, tentativas=3, espera=5)
-    return (((r.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip(), r.get("usage") or {}
+# ------------------------------------------------------------------ Claude (assinatura)
+MODELOS_CLAUDE = ("sonnet", "haiku", "opus")
+MODELO_CLAUDE_PADRAO = "sonnet"
+FLAGS_SEM_JANELA = 0x08000000 if os.name == "nt" else 0
+
+
+def exe_claude():
+    """Caminho do `claude` (Claude Code). None = não instalado."""
+    import shutil
+    exe = shutil.which("claude")
+    if exe:
+        return exe
+    casa = os.path.expanduser("~")
+    cands = [os.path.join(casa, ".local", "bin", "claude.exe" if os.name == "nt" else "claude"),
+             os.path.join(casa, "AppData", "Roaming", "npm", "claude.cmd")]
+    return next((c for c in cands if os.path.exists(c)), None)
+
+
+def modelo_claude(cfg):
+    m = str((cfg.get("ia") or {}).get("modelo") or "").lower()
+    return m if m in MODELOS_CLAUDE else MODELO_CLAUDE_PADRAO
+
+
+def _claude_chat(cfg, sistema, usuario, json_saida=True, timeout=600, imagens_jpeg=None):
+    """Uma pergunta ao Claude pelo `claude -p` (login da assinatura). Devolve (texto, uso).
+
+    - prompt vai pelo stdin e o sistema por arquivo (sem limite de linha de comando);
+    - sem ferramentas, sem MCP, sem configurações do usuário e sem salvar sessão;
+    - com imagens: grava os JPEGs numa pasta temporária e libera SÓ a ferramenta Read
+      (o Claude abre os arquivos e vê as imagens)."""
+    import shutil
+    import tempfile
+    exe = exe_claude()
+    if not exe:
+        raise ErroApi("o Claude Code (programa 'claude') não está instalado neste PC")
+    pasta = tempfile.mkdtemp(prefix="gameclip_claude_")
+    try:
+        arq_sistema = os.path.join(pasta, "sistema.txt")
+        if json_saida:
+            sistema = (sistema or "") + ("\n\nIMPORTANTE: responda SOMENTE com um objeto JSON válido, "
+                                         "sem texto antes ou depois e sem cercas de código.")
+        with open(arq_sistema, "w", encoding="utf-8") as f:
+            f.write(sistema or "")
+        args = [exe, "-p", "--output-format", "json", "--model", modelo_claude(cfg),
+                "--system-prompt-file", arq_sistema, "--no-session-persistence",
+                "--setting-sources", "", "--strict-mcp-config"]
+        if imagens_jpeg:
+            nomes = []
+            for i, b in enumerate(imagens_jpeg):
+                nome = os.path.join(pasta, f"quadro_{i + 1}.jpg")
+                with open(nome, "wb") as f:
+                    f.write(b)
+                nomes.append(nome)
+            usuario = (usuario + "\n\nAbra e olhe estas imagens com a ferramenta Read, na ordem:\n"
+                       + "\n".join(nomes))
+            args += ["--tools", "Read", "--allowedTools", "Read", "--add-dir", pasta]
+        else:
+            args += ["--tools", ""]
+        env = dict(os.environ)
+        for k in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):   # nunca cair na API paga
+            env.pop(k, None)
+        try:
+            r = subprocess.run(args, input=usuario.encode("utf-8"), capture_output=True, cwd=pasta,
+                               env=env, timeout=timeout, creationflags=FLAGS_SEM_JANELA)
+        except subprocess.TimeoutExpired:
+            raise ErroApi(f"o Claude não respondeu em {timeout} s")
+        except OSError as e:
+            raise ErroApi(f"não consegui abrir o 'claude' ({e})")
+        bruto = r.stdout.decode("utf-8", "replace").strip()
+        try:
+            dados = json.loads(bruto)
+        except json.JSONDecodeError:
+            erro = (r.stderr.decode("utf-8", "replace") or bruto).strip()
+            raise ErroApi("o Claude falhou: " + (erro[:300] or f"código {r.returncode}"))
+        saida = str(dados.get("result") or "").strip()
+        if dados.get("is_error") or not saida:
+            dica = ""
+            if re.search(r"log ?in|auth|credential", saida, re.I):
+                dica = " — abra um terminal, digite 'claude' e faça login com a sua assinatura"
+            elif re.search(r"limit|usage", saida, re.I):
+                dica = " — o limite de uso da sua assinatura acabou por agora; tente mais tarde"
+            raise ErroApi("o Claude devolveu erro: " + (saida[:300] or "resposta vazia") + dica)
+        u = dados.get("usage") or {}
+        return saida, {"entrada": u.get("input_tokens", 0), "saida": u.get("output_tokens", 0)}
+    finally:
+        shutil.rmtree(pasta, ignore_errors=True)
 
 
 # ------------------------------------------------------------------ escolha do provedor
@@ -165,7 +242,7 @@ def modelo_local(cfg, funcao):
 def modelo_em_uso(cfg, funcao):
     if provedor(cfg, funcao) == "local":
         return modelo_local(cfg, funcao)
-    return str((cfg.get("ia") or {}).get("modelo") or "gpt-4o")
+    return "claude-" + modelo_claude(cfg)
 
 
 def disponivel(cfg, funcao):
@@ -178,8 +255,8 @@ def disponivel(cfg, funcao):
         if modelos and alvo not in modelos and alvo.split(":")[0] not in [m.split(":")[0] for m in modelos]:
             return False, f"modelo '{alvo}' não está instalado no Ollama"
         return True, ""
-    if not str((cfg.get("chaves") or {}).get("openai") or "").strip():
-        return False, "sem chave da OpenAI"
+    if not exe_claude():
+        return False, "o Claude Code (programa 'claude') não está instalado"
     return True, ""
 
 
@@ -214,16 +291,16 @@ def texto(cfg, sistema, usuario, json_saida=True, timeout=600, temperatura=0.4):
                                      timeout=timeout, temperatura=temperatura)
                 return saida, {"provedor": "local", "modelo": modelo, "uso": {}, "fallback": False}
             except ErroApi as e:
-                estado.log(f"IA local falhou ({str(e)[:120]}) — tentando a nuvem", "aviso")
+                estado.log(f"IA local falhou ({str(e)[:120]}) — tentando o Claude", "aviso")
         else:
-            estado.log("Ollama indisponível — tentando a nuvem", "aviso")
-        if not str((cfg.get("chaves") or {}).get("openai") or "").strip():
-            raise ErroApi("IA local indisponível e sem chave da OpenAI para o plano B")
-        conteudo, uso = _openai_chat(cfg, mensagens, json_saida, timeout, temperatura=temperatura)
-        return conteudo, {"provedor": "nuvem", "modelo": (cfg.get("ia") or {}).get("modelo"),
+            estado.log("Ollama indisponível — tentando o Claude", "aviso")
+        if not exe_claude():
+            raise ErroApi("IA local indisponível e o Claude não está instalado para o plano B")
+        conteudo, uso = _claude_chat(cfg, sistema, usuario, json_saida, timeout)
+        return conteudo, {"provedor": "nuvem", "modelo": "claude-" + modelo_claude(cfg),
                           "uso": uso, "fallback": True}
-    conteudo, uso = _openai_chat(cfg, mensagens, json_saida, timeout, temperatura=temperatura)
-    return conteudo, {"provedor": "nuvem", "modelo": (cfg.get("ia") or {}).get("modelo"),
+    conteudo, uso = _claude_chat(cfg, sistema, usuario, json_saida, timeout)
+    return conteudo, {"provedor": "nuvem", "modelo": "claude-" + modelo_claude(cfg),
                       "uso": uso, "fallback": False}
 
 
@@ -241,16 +318,11 @@ def visao(cfg, sistema, usuario, imagens_jpeg, json_saida=True, timeout=600, det
                                      json_saida=json_saida, timeout=timeout, imagens=b64)
                 return saida, {"provedor": "local", "modelo": modelo, "uso": {}, "fallback": False}
             except ErroApi as e:
-                estado.log(f"visão local falhou ({str(e)[:120]}) — tentando a nuvem", "aviso")
+                estado.log(f"visão local falhou ({str(e)[:120]}) — tentando o Claude", "aviso")
         else:
-            estado.log("Ollama indisponível para a visão — tentando a nuvem", "aviso")
-        if not str((cfg.get("chaves") or {}).get("openai") or "").strip():
-            raise ErroApi("visão local indisponível e sem chave da OpenAI para o plano B")
-    conteudo = [{"type": "text", "text": usuario}]
-    for b in b64:
-        conteudo.append({"type": "image_url",
-                         "image_url": {"url": "data:image/jpeg;base64," + b, "detail": detalhe}})
-    texto_resp, uso = _openai_chat(cfg, [{"role": "system", "content": sistema},
-                                         {"role": "user", "content": conteudo}], json_saida, timeout)
-    return texto_resp, {"provedor": "nuvem", "modelo": (cfg.get("ia") or {}).get("modelo"),
+            estado.log("Ollama indisponível para a visão — tentando o Claude", "aviso")
+        if not exe_claude():
+            raise ErroApi("visão local indisponível e o Claude não está instalado para o plano B")
+    texto_resp, uso = _claude_chat(cfg, sistema, usuario, json_saida, timeout, imagens_jpeg=imagens_jpeg)
+    return texto_resp, {"provedor": "nuvem", "modelo": "claude-" + modelo_claude(cfg),
                         "uso": uso, "fallback": prov == "local"}

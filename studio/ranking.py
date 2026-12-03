@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Ranking dos candidatos pelo GPT (a metade "IA" do score híbrido).
+"""Ranking dos candidatos pela IA (Ollama ou Claude) (a metade "IA" do score híbrido).
 
 Uma chamada por projeto: recebe os critérios editoriais do produto (o mesmo PROMPT
 do nó monta-prompt), um contexto curto do vídeo e a lista compacta de candidatos
@@ -78,7 +78,7 @@ def ranquear(cfg, pasta, vid, video_title, dados, frases):
     scoreIa/motivo/título/hook/descrição nos candidatos.
     Devolve (n_avaliados, cache_usado). Lança RuntimeError quando não há IA nenhuma."""
     ok, motivo = ia.disponivel(cfg, "texto")
-    if not ok and not str(cfg["chaves"].get("openai") or "").strip():
+    if not ok and not ia.exe_claude():
         raise RuntimeError(f"IA indisponível ({motivo}) — ranking ficou só com o score local")
     # o modelo entra no hash do cache: trocar nuvem<->local re-ranqueia de verdade
     modelo = ia.modelo_em_uso(cfg, "texto")

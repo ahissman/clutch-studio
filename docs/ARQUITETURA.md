@@ -22,7 +22,7 @@ O motor nunca responde por stdout: grava arquivos (`sinais_*.json`, `positions_*
 preparar → video (URL / arquivo / fila / mais recente do canal)
 → baixar (yt-dlp ≤1440p)            studio/video.py
 → audio (mp3 em blocos de 10 min)   studio/transcricao.py
-→ transcrever (Whisper nuvem ou faster-whisper local)  transcricao.py + motor/transcribe_local.py
+→ transcrever (faster-whisper local — sempre)  transcricao.py + motor/transcribe_local.py
 → analisar  (sinais)                motor/analyze_audio.py + motor/analyze_video.py
 → escolher  (candidatos + score)    studio/projeto.py (+ ranking.py com IA)
 → aprovar   (PAUSA: aba Candidatos) projeto.decidir / ajustar / montar_plano
@@ -48,7 +48,7 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
   `texto/audio/rosto/cena` da config) → `scoreLocal` 0–100 + `motivos`.
 - **Palavras-gatilho**: `studio/lexico.py` (listas HUMOR, TENSAO… voltadas a podcast).
 - **IA**: `studio/ranking.py` manda a lista para o modelo de texto (`studio/ia.py`:
-  OpenAI ou Ollama) → `scoreIa`; final = `pesoIa × IA + (1 − pesoIa) × local`.
+  Claude pela assinatura via `claude -p`, ou Ollama) → `scoreIa`; final = `pesoIa × IA + (1 − pesoIa) × local`.
 - **Escolha final**: NMS (sobreposição > 40 %), teto por bloco de 10 min, `alvo` por hora.
 - **Sparkline**: `projeto._serie_energia` + `_marcas` (riso/corte) → `app.js: sparkline()`.
 
@@ -117,4 +117,5 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
   `qwen3-vl:8b` precisarão ser baixados (precisa de aprovação).
 - O ffmpeg já tem `h264_nvenc` (bom para a Etapa 6).
 - `canais/`, `hub.json`, `programado.json` e `cookies.txt` ficam fora do git
-  (`.gitignore`): guardam chave da OpenAI e tokens do YouTube.
+  (`.gitignore`): guardam tokens do YouTube (e a chave OpenAI antiga, que não é mais usada).
+- GameClipOS: a "nuvem" é o Claude pela assinatura (`ia._claude_chat` → `claude -p`), sem chave.

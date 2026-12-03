@@ -197,7 +197,7 @@
     <div class="hist-cabecalho">
       <div>
         <h3 class="hist-titulo">Candidatos a Short</h3>
-        <p class="dica">A IA local mede energia, risadas, rostos, fala e gancho de cada trecho; o GPT ranqueia e escreve os títulos.
+        <p class="dica">A IA local mede energia, risadas, rostos, fala e gancho de cada trecho; a IA (Ollama no PC ou Claude) ranqueia e escreve os títulos.
           Aprove o que vale a pena e renderize só isso.</p>
       </div>
       <div class="cand-cabecalho-acoes">
@@ -228,7 +228,7 @@
         <span class="respiro"></span>
         <label class="cand-ordem">aprovar os <select id="cand-topn"><option>3</option><option>5</option><option>8</option><option>10</option><option>15</option></select> melhores</label>
         <button type="button" id="btn-cand-top" class="secundario">✓ Aprovar</button>
-        <button type="button" id="btn-cand-reranquear" class="secundario" title="chama o GPT de novo para ranquear e escrever títulos">🧠 Ranquear com IA</button>
+        <button type="button" id="btn-cand-reranquear" class="secundario" title="chama a IA de novo para ranquear e escrever títulos">🧠 Ranquear com IA</button>
       </div>
       <div class="cand-render">
         <label class="cand-ordem">depois de renderizar <select id="cand-pub"></select></label>
@@ -406,8 +406,8 @@
           </label>
         </div>
         <div class="grade">
-          <label class="linha-check"><input type="checkbox" name="selecao.usarIa"> Usar o GPT para ranquear e escrever títulos (centavos por vídeo)</label>
-          <label>Peso da IA no score final <span class="sublabel">(0 = só sinais locais · 1 = só GPT)</span>
+          <label class="linha-check"><input type="checkbox" name="selecao.usarIa"> Usar a IA para ranquear e escrever títulos (Ollama no PC ou Claude)</label>
+          <label>Peso da IA no score final <span class="sublabel">(0 = só sinais locais · 1 = só a IA)</span>
             <input name="selecao.pesoIa" type="number" min="0" max="1" step="0.1">
           </label>
         </div>
@@ -552,19 +552,18 @@
 
       <div class="painel" id="sec-ia">
         <h3>🧠 Transcrição e IA</h3>
-        <p class="dica">Cada função escolhe onde roda: <b>na nuvem</b> (OpenAI — rápida, paga por uso) ou
-          <b>no seu PC</b> (grátis, usa a sua placa de vídeo). O que estiver no PC só vai para a nuvem se o
-          computador não responder na hora.</p>
+        <p class="dica">Cada função escolhe onde roda: <b>no Claude</b> (pela sua assinatura do Claude — sem chave
+          e sem cobrança extra; usa o limite do seu plano) ou <b>no seu PC</b> (grátis, usa a sua placa de vídeo).
+          O que estiver no PC só vai para o Claude se o computador não responder na hora.</p>
         <div class="grade">
-          <label>Chave OpenAI <span class="sublabel">(usada por tudo que estiver "na nuvem")</span>
-            <input name="chaves.openai" type="password" placeholder="sk-…">
-          </label>
-          <label>Modelo da nuvem
+          <label>Modelo do Claude
             <select name="ia.modelo">
-              <option value="gpt-4o">gpt-4o (padrão)</option>
-              <option value="gpt-4o-mini">gpt-4o-mini (conta OpenAI nova ou episódio muito longo)</option>
+              <option value="sonnet">Sonnet (padrão — equilibrado)</option>
+              <option value="haiku">Haiku (mais rápido, gasta menos do limite)</option>
+              <option value="opus">Opus (mais caprichado, gasta mais do limite)</option>
             </select>
           </label>
+          <p class="dica" id="claude-status">O Claude roda pelo programa <code>claude</code> (Claude Code) já logado na sua assinatura.</p>
         </div>
 
         <div class="subsecao">
@@ -572,7 +571,7 @@
           <div class="grade">
             <label>Onde roda
               <select name="ia.texto">
-                <option value="nuvem">na nuvem (OpenAI)</option>
+                <option value="nuvem">no Claude (sua assinatura)</option>
                 <option value="local">no meu PC (Ollama)</option>
               </select>
             </label>
@@ -587,7 +586,7 @@
           <div class="grade">
             <label>Onde roda
               <select name="ia.visao">
-                <option value="nuvem">na nuvem (OpenAI)</option>
+                <option value="nuvem">no Claude (sua assinatura)</option>
                 <option value="local">no meu PC (Ollama)</option>
               </select>
             </label>
@@ -602,8 +601,7 @@
           <div class="grade">
             <label>Onde roda
               <select name="transcricao.modo">
-                <option value="nuvem">na nuvem (OpenAI — rápida, paga por minuto)</option>
-                <option value="local">no meu PC (Whisper — grátis)</option>
+                <option value="local">no meu PC (Whisper — grátis; o Claude não transcreve áudio)</option>
               </select>
             </label>
             <label data-cond="transcricao-local">Modelo do Whisper local
@@ -637,11 +635,12 @@
         </div>
 
         <div class="linha-botoes">
-          <button type="button" id="btn-testar" class="secundario">Testar chave</button>
+          <button type="button" id="btn-testar" class="secundario">Testar o Claude</button>
           <span id="teste-resultado" class="dica"></span>
         </div>
-        <p class="dica">Custo típico na nuvem: US$ 0,25 a 0,45 por vídeo (Whisper + GPT). Conta OpenAI nova (Tier 1)
-          pode dar "too many requests" em episódio longo — troque para gpt-4o-mini ou passe para o PC.</p>
+        <p class="dica">O teste manda uma pergunta minúscula ao Claude (gasta quase nada do limite). Se der erro de
+          login, abra um terminal, digite <code>claude</code> e entre com a sua conta. Se o limite do plano acabar,
+          o app avisa — passe a função para "no meu PC" até o limite voltar.</p>
       </div>
 
       <div class="painel" id="sec-avancado">

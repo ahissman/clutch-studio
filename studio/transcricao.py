@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """Transcrição do vídeo inteiro (por blocos de 10 min) e das palavras de cada corte —
-nuvem (whisper-1 da OpenAI) ou local (faster-whisper no venv-cortes).
+sempre LOCAL (faster-whisper no venv-cortes). GameClipOS: a transcrição na nuvem
+(whisper-1 da OpenAI) foi removida — o Claude não transcreve áudio.
 
 Porte dos nós `extrai-audio`, `carrega-audio`, `transcreve-audio`, `transcreve-local`,
 `organiza-transcricao`, `gerar-legenda`, `transcreve-clip`, `transcreve-clip-local`.
-Os dois caminhos entregam o MESMO formato (o da API da OpenAI)."""
+A saída tem o mesmo formato do antigo whisper-1 (segments + words)."""
 import glob
 import json
 import math
@@ -30,18 +31,6 @@ def blocos_audio(pasta, video_id):
     return sorted(glob.glob(os.path.join(pasta, f"audio_{video_id}_*.mp3")))
 
 
-def _whisper(chave, arquivo, idioma, granularidade, timeout):
-    with open(arquivo, "rb") as f:
-        dados = f.read()
-    return http_multipart(
-        "https://api.openai.com/v1/audio/transcriptions",
-        campos={"model": "whisper-1", "response_format": "verbose_json",
-                "language": idioma, "timestamp_granularities[]": granularidade},
-        arquivo_campo="file", arquivo_nome=os.path.basename(arquivo), arquivo_bytes=dados,
-        arquivo_mime="audio/mpeg" if arquivo.endswith(".mp3") else "audio/wav",
-        headers={"Authorization": f"Bearer {chave}"},
-        timeout=timeout, tentativas=3, espera=5)
-
 
 def _env_local(cfg, pasta):
     env = dict(os.environ)
@@ -57,7 +46,7 @@ def _python_local(cfg):
     py = proc.python_motor(cfg)
     if not py:
         raise RuntimeError("Whisper local precisa do venv-cortes — use 'Instalar dependências' "
-                           "(ou troque a transcrição para nuvem).")
+                           "(botão nas Configurações).")
     return py
 
 
@@ -92,40 +81,10 @@ def transcrever_inteiro(cfg, pasta, video_id, detalhe_cb):
     if not blocos:
         raise RuntimeError("nenhum bloco de áudio — a extração de áudio falhou?")
 
-    if cfg["transcricao"].get("modo") == "local":
-        detalhe_cb("Whisper local: carregando modelo…")
-        _rodar_local(cfg, pasta, ["inteiro", video_id, idioma], video_id, detalhe_cb)
-        with open(destino, encoding="utf-8") as f:
-            return json.load(f)
-
-    chave = str(cfg["chaves"].get("openai") or "").strip()
-    if not chave:
-        raise RuntimeError("Preencha a chave da OpenAI nas Configurações (ou use o Whisper local).")
-    # `organiza-transcricao`: soma os offsets pela DURAÇÃO real de cada bloco.
-    # v1.2: pede segment E word na mesma chamada (as palavras alimentam o score).
-    offset = 0.0
-    segmentos, textos, palavras = [], [], []
-    for i, mp3 in enumerate(blocos):
-        detalhe_cb(f"nuvem: bloco {i + 1}/{len(blocos)} ({offset / 60:.0f} min prontos)")
-        r = _whisper(chave, mp3, idioma, ["segment", "word"], timeout=600)
-        segs = r.get("segments") or []
-        for s in segs:
-            segmentos.append({"start": round(float(s.get("start") or 0) + offset, 2),
-                              "end": round(float(s.get("end") or 0) + offset, 2),
-                              "text": str(s.get("text") or "")})
-        for w in r.get("words") or []:
-            palavras.append({"word": str(w.get("word") or ""), "start": round(float(w.get("start") or 0) + offset, 2),
-                             "end": round(float(w.get("end") or 0) + offset, 2)})
-        textos.append(str(r.get("text") or "").strip())
-        dur = float(r.get("duration") or 0) or (float(segs[-1].get("end") or 0) if segs else 0.0)
-        if not dur:
-            dur = proc.duracao_midia(mp3)
-        offset += dur
-    saida = {"task": "transcribe", "language": idioma, "duration": round(offset, 2),
-             "text": " ".join(t for t in textos if t), "segments": segmentos, "words": palavras}
-    with open(destino, "w", encoding="utf-8") as f:
-        json.dump(saida, f, ensure_ascii=False)
-    return saida
+    detalhe_cb("Whisper local: carregando modelo…")
+    _rodar_local(cfg, pasta, ["inteiro", video_id, idioma], video_id, detalhe_cb)
+    with open(destino, encoding="utf-8") as f:
+        return json.load(f)
 
 
 def organizar(transcricao):
@@ -160,14 +119,6 @@ def palavras_corte(cfg, pasta, video_id, indice, detalhe_cb):
     """`transcreve-clip` / `transcreve-clip-local`: lista words [{word,start,end}]."""
     destino = os.path.join(pasta, f"words_{video_id}_{indice}.json")
     idioma = str(cfg["canal"].get("idioma") or "pt")
-    if cfg["transcricao"].get("modo") == "local":
-        _rodar_local(cfg, pasta, ["clipe", video_id, str(indice), idioma], video_id, detalhe_cb)
-        with open(destino, encoding="utf-8") as f:
-            return json.load(f).get("words") or []
-    chave = str(cfg["chaves"].get("openai") or "").strip()
-    wav = os.path.join(pasta, f"clip_audio_{video_id}_{indice}.wav")
-    r = _whisper(chave, wav, idioma, "word", timeout=600)
-    with open(destino, "w", encoding="utf-8") as f:
-        json.dump({"task": "transcribe", "language": idioma, "text": r.get("text") or "",
-                   "words": r.get("words") or []}, f, ensure_ascii=False)
-    return r.get("words") or []
+    _rodar_local(cfg, pasta, ["clipe", video_id, str(indice), idioma], video_id, detalhe_cb)
+    with open(destino, encoding="utf-8") as f:
+        return json.load(f).get("words") or []

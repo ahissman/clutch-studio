@@ -516,40 +516,37 @@ def _texto_meta(cfg, pasta_nome, corte=None):
 
 
 def _ia_status(cfg):
-    """Retrato das duas opcoes de IA (nuvem e local) para as Configuracoes."""
+    """Retrato das duas opcoes de IA (nuvem = Claude pela assinatura, e local) para as Configuracoes."""
     modelos = ia.ollama_modelos(cfg)
     saida = {"ollama": {"url": ia.url_ollama(cfg), "vivo": bool(modelos) or ia.ollama_vivo(cfg),
                         "instalado": bool(ia._exe_ollama()), "modelos": modelos},
-             "nuvem": {"chave": bool(str(cfg["chaves"].get("openai") or "").strip()),
-                       "modelo": str(cfg["ia"].get("modelo") or "gpt-4o")},
+             "nuvem": {"claude": bool(ia.exe_claude()), "modelo": ia.modelo_claude(cfg)},
              "funcoes": {}}
     for f in ia.FUNCOES:
         ok, motivo = ia.disponivel(cfg, f)
         saida["funcoes"][f] = {"provedor": ia.provedor(cfg, f), "modelo": ia.modelo_em_uso(cfg, f),
                                "ok": ok, "motivo": motivo}
     tr = cfg.get("transcricao") or {}
-    saida["funcoes"]["transcricao"] = {
-        "provedor": "local" if (tr.get("modo") == "local") else "nuvem",
-        "modelo": str(tr.get("modeloLocal") or "small") if tr.get("modo") == "local" else "whisper-1",
-        "ok": bool(instalar_deps.tem_whisper_local(cfg)) if tr.get("modo") == "local"
-              else bool(str(cfg["chaves"].get("openai") or "").strip()),
-        "motivo": "" if tr.get("modo") != "local" or instalar_deps.tem_whisper_local(cfg)
+    saida["funcoes"]["transcricao"] = {   # sempre local: o Claude nao transcreve audio
+        "provedor": "local",
+        "modelo": str(tr.get("modeloLocal") or "small"),
+        "ok": bool(instalar_deps.tem_whisper_local(cfg)),
+        "motivo": "" if instalar_deps.tem_whisper_local(cfg)
                   else "o faster-whisper ainda nao esta instalado (botao Instalar dependencias)",
     }
     return saida
 
 
 def _testar_chaves(cfg):
-    from studio.apis import ErroApi, http_json
     resultados = {}
-    ch = cfg["chaves"]
-    if str(ch.get("openai") or "").strip():
+    if ia.exe_claude():   # pergunta minuscula ao Claude: confere instalacao + login da assinatura
         try:
-            http_json("https://api.openai.com/v1/models?limit=1",
-                      headers={"Authorization": f"Bearer {ch['openai']}"}, timeout=30, tentativas=1)
-            resultados["openai"] = "ok"
-        except (ErroApi, Exception) as e:
-            resultados["openai"] = f"erro: {str(e)[:140]}"
+            resp, _uso = ia._claude_chat(cfg, "Responda apenas: ok", "teste", json_saida=False, timeout=90)
+            resultados["claude"] = f"ok (assinatura, modelo {ia.modelo_claude(cfg)})" if resp else "erro: resposta vazia"
+        except Exception as e:
+            resultados["claude"] = f"erro: {str(e)[:200]}"
+    else:
+        resultados["claude"] = "nao instalado (so precisa se alguma funcao estiver 'no Claude')"
     py = proc.python_motor(cfg)
     if py:
         try:
