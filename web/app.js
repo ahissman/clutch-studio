@@ -1060,6 +1060,7 @@ function atualizarCondicionais() {
     "ia-texto-local": v("ia.texto") === "local",
     "ia-visao-local": v("ia.visao") === "local",
     "ia-local": v("ia.texto") === "local" || v("ia.visao") === "local",
+    "faixas-manual": v("audio.faixas") === "manual",
   };
   f.querySelectorAll("[data-cond]").forEach((el) => { el.hidden = !cond[el.dataset.cond]; });
   const modo = v("publicacao.modo");

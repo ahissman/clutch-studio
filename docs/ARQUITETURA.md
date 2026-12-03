@@ -70,6 +70,11 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
 - `studio/legenda.py`: `montar_ass` (1 palavra por vez, Arial Black, cor/contorno/posição
   da config) → `queimar` (ffmpeg `ass=`, reencoda com libx264 padrão).
 
+### Faixas de áudio (Etapa 3a)
+- `studio/faixas.py` decide voz/jogo por vídeo (`faixas_<id>.json`), usando `motor/faixas_audio.py` no modo automático.
+- Quem usa: `transcricao.extrair_audio`/`extrair_wav_corte` (`faixas.mapa_voz`) e `analyze_audio.py`
+  (`faixas.args_motor` → `voz=N jogo=M`). Sinais novos: `grito`, `jogo`, `impacto`.
+
 ### Perfis de jogo (Etapa 2)
 - `studio/perfis.py` + `perfis/<id>.json`. O canal guarda só `canal.jogo`.
 - `perfis.carregar(id)` devolve `{nome, gatilhos, pesos{tipo}, duracao{min,max}, conteudo}`

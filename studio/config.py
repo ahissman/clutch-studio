@@ -72,8 +72,14 @@ PADRAO = {
         "duracaoMax": 75,
         "usarIa": True,               # a IA (Ollama ou Claude) ranqueia e escreve títulos (False = só sinais locais)
         "pesoIa": 0.5,                # score = pesoIa × IA + (1 − pesoIa) × local
-        "pesos": {"texto": 1.0, "audio": 1.0, "rosto": 0.7, "cena": 0.4},
+        "pesos": {"texto": 1.0, "audio": 1.0, "rosto": 0.7, "cena": 0.4, "jogo": 1.0},   # jogo = impactos/som do jogo (Etapa 3)
         "layoutAuto": True,           # fase E: usar o layout sugerido pela análise da cena (False = sempre foco)
+    },
+    "audio": {
+        # GameClipOS (Etapa 3a): faixas do OBS — voz (microfone) e jogo separados
+        "faixas": "auto",             # auto = descobre sozinho | manual = usa os números abaixo | misturado = ignora
+        "faixaVoz": 2,                # padrão do OBS do usuário: 1 = mistura, 2 = microfone, 3 = jogo
+        "faixaJogo": 3,
     },
     "ia": {
         # cada função de IA escolhe onde roda: nuvem (Claude pela assinatura) ou local (Ollama, GPU do usuário)
@@ -437,7 +443,11 @@ def atualizar(parcial, canal_id=None):
             se["pesoIa"] = 0.5
         pesos = se.get("pesos") if isinstance(se.get("pesos"), dict) else {}
         se["pesos"] = {g: (max(0.0, min(2.0, float(pesos.get(g, d)))) if str(pesos.get(g, d)).replace(".", "", 1).isdigit() else d)
-                       for g, d in (("texto", 1.0), ("audio", 1.0), ("rosto", 0.7), ("cena", 0.4))}
+                       for g, d in (("texto", 1.0), ("audio", 1.0), ("rosto", 0.7), ("cena", 0.4), ("jogo", 1.0))}
+        au = novo["audio"]
+        au["faixas"] = au.get("faixas") if au.get("faixas") in ("auto", "manual", "misturado") else "auto"
+        au["faixaVoz"] = _int(au.get("faixaVoz"), 2, 1, 6)
+        au["faixaJogo"] = _int(au.get("faixaJogo"), 3, 1, 6)
         tr = novo["transcricao"]
         tr["device"] = tr.get("device") if tr.get("device") in ("auto", "cuda", "cpu") else "auto"
         tr["modo"] = "local"     # GameClipOS: não existe mais transcrição na nuvem

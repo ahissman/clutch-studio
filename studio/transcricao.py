@@ -12,7 +12,7 @@ import math
 import os
 
 from . import config, estado, proc
-from .apis import http_multipart
+from . import faixas
 
 MOTOR = os.path.join(config.RAIZ, "motor")
 
@@ -20,8 +20,9 @@ MOTOR = os.path.join(config.RAIZ, "motor")
 def extrair_audio(pasta, video_id):
     """`extrai-audio`: mp3 128k 22050 Hz em blocos de 600 s (limite de 25 MB da API)."""
     padrao = os.path.join(pasta, f"audio_{video_id}_%03d.mp3")
+    # GameClipOS: com faixas separadas, transcreve SÓ o microfone (sem o barulho do jogo)
     proc.rodar(["ffmpeg", "-y", "-v", "error", "-i", os.path.join(pasta, f"video_{video_id}.mp4"),
-                "-vn", "-acodec", "libmp3lame", "-ab", "128k", "-ar", "22050",
+                *faixas.mapa_voz(pasta, video_id), "-vn", "-acodec", "libmp3lame", "-ab", "128k", "-ar", "22050",
                 "-f", "segment", "-segment_time", "600", "-reset_timestamps", "1", padrao],
                log_arquivo=os.path.join(pasta, "comandos.log"), timeout=3600)
     return blocos_audio(pasta, video_id)
@@ -110,7 +111,7 @@ def extrair_wav_corte(pasta, video_id, indice, inicio, fim):
     wav = os.path.join(pasta, f"clip_audio_{video_id}_{indice}.wav")
     proc.rodar(["ffmpeg", "-y", "-v", "error", "-ss", str(inicio), "-to", str(fim),
                 "-i", os.path.join(pasta, f"video_{video_id}.mp4"),
-                "-vn", "-ar", "16000", "-ac", "1", wav],
+                *faixas.mapa_voz(pasta, video_id), "-vn", "-ar", "16000", "-ac", "1", wav],
                log_arquivo=os.path.join(pasta, "comandos.log"), timeout=600)
     return wav
 

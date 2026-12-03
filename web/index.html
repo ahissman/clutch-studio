@@ -197,7 +197,7 @@
     <div class="hist-cabecalho">
       <div>
         <h3 class="hist-titulo">Candidatos a Short</h3>
-        <p class="dica">A IA local mede energia, risadas, rostos, fala e gancho de cada trecho; a IA (Ollama no PC ou Claude) ranqueia e escreve os títulos.
+        <p class="dica">A IA local mede energia, risadas, gritos, impactos do jogo, rostos, fala e gancho de cada trecho; a IA (Ollama no PC ou Claude) ranqueia e escreve os títulos.
           Aprove o que vale a pena e renderize só isso.</p>
       </div>
       <div class="cand-cabecalho-acoes">
@@ -416,6 +416,7 @@
           <label>Peso: energia e risadas <input name="selecao.pesos.audio" type="number" min="0" max="2" step="0.1"></label>
           <label>Peso: rostos e expressão <input name="selecao.pesos.rosto" type="number" min="0" max="2" step="0.1"></label>
           <label>Peso: cortes de cena <input name="selecao.pesos.cena" type="number" min="0" max="2" step="0.1"></label>
+          <label>Peso: impactos e agito do jogo <input name="selecao.pesos.jogo" type="number" min="0" max="2" step="0.1"></label>
         </div>
         <p class="dica">Sinais medidos no seu PC (grátis): energia da voz, risadas, ritmo, pausas, entonação, palavras-gatilho,
           gancho dos 3 primeiros segundos, rostos em close, sorriso, conversa, gestos e cortes de câmera.</p>
@@ -623,6 +624,28 @@
             </label>
           </div>
           <p class="dica" data-cond="transcricao-local" id="whisper-gpu-dica"></p>
+        </div>
+
+        <div class="subsecao">
+          <h4>🎙️ Faixas de áudio do OBS</h4>
+          <p class="dica">Se o OBS grava a sua voz e o som do jogo em faixas separadas, o app transcreve só a sua voz,
+            mede gritos e risadas nela e procura explosões e batidas no som do jogo. O Short final sai com o áudio completo.</p>
+          <div class="grade">
+            <label>Como achar as faixas
+              <select name="audio.faixas">
+                <option value="auto">automático — o app descobre qual é a voz e qual é o jogo</option>
+                <option value="manual">eu escolho os números das faixas</option>
+                <option value="misturado">ignorar (voz e jogo misturados)</option>
+              </select>
+            </label>
+            <div></div>
+            <label data-cond="faixas-manual">Faixa da sua voz (microfone)
+              <input name="audio.faixaVoz" type="number" min="1" max="6" step="1">
+            </label>
+            <label data-cond="faixas-manual">Faixa do som do jogo
+              <input name="audio.faixaJogo" type="number" min="1" max="6" step="1">
+            </label>
+          </div>
         </div>
 
         <div class="subsecao" data-cond="ia-local">

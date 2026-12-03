@@ -137,13 +137,15 @@ def importar_arquivo(pasta, video_id, origem):
         return destino
     log = os.path.join(pasta, "comandos.log")
     try:
-        proc.rodar(["ffmpeg", "-y", "-v", "error", "-i", origem, "-c", "copy", "-movflags", "+faststart", destino],
+        # -map 0:v:0 -map 0:a?: mantém TODAS as faixas de áudio do OBS (sem isso o ffmpeg só copia a 1ª)
+        proc.rodar(["ffmpeg", "-y", "-v", "error", "-i", origem, "-map", "0:v:0", "-map", "0:a?", "-c", "copy",
+                    "-movflags", "+faststart", destino],
                    log_arquivo=log, timeout=3600)
     except estado.Cancelado:
         raise
     except Exception:
         estado.log("não deu para converter sem reencodar — reencodando em h264 (demora mais)", "aviso")
-        proc.rodar(["ffmpeg", "-y", "-v", "error", "-i", origem, "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+        proc.rodar(["ffmpeg", "-y", "-v", "error", "-i", origem, "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-preset", "fast", "-crf", "18",
                     "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", destino],
                    log_arquivo=log, timeout=6 * 3600)
     if not os.path.exists(destino) or os.path.getsize(destino) == 0:

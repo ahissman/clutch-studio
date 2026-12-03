@@ -25,6 +25,8 @@ ROTULOS = {
     "entonacao": "tom de voz expressivo", "texto": "tensão / números no texto", "gancho": "gancho forte",
     "rostos": "rosto em close", "expressao": "sorriso", "fala": "conversa animada", "movimento": "gestos",
     "cenas": "cortes rápidos", "completude": "trecho completo", "posicao": "miolo do vídeo",
+    # GameClipOS (Etapa 3a)
+    "gritos": "grito / reação forte", "impactos": "explosão / impacto no jogo", "acao": "jogo agitado",
 }
 # peso individual × peso do grupo (config `selecao.pesos`)
 PESOS = {
@@ -33,8 +35,10 @@ PESOS = {
     "energia": ("audio", 1.0), "risadas": ("audio", 0.8), "entonacao": ("audio", 0.7),
     "rostos": ("rosto", 0.8), "expressao": ("rosto", 0.6), "fala": ("rosto", 0.8), "movimento": ("rosto", 0.4),
     "cenas": ("cena", 1.0),
+    "gritos": ("audio", 0.9), "impactos": ("jogo", 1.2), "acao": ("jogo", 0.6),
 }
-RELATIVOS = ("energia", "risadas", "ritmo", "entonacao", "texto", "rostos", "expressao", "fala", "movimento", "cenas")
+RELATIVOS = ("energia", "risadas", "ritmo", "entonacao", "texto", "rostos", "expressao", "fala", "movimento", "cenas",
+             "gritos", "impactos", "acao")
 
 
 # ------------------------------------------------------------------ arquivo
@@ -149,7 +153,7 @@ def _percentil(vals, p):
 
 
 def sinais_brutos(ini, fim, frases_janela, palavras, sa, sv, globais, dur_total):
-    """Valores brutos dos 14 sinais para uma janela [ini, fim]."""
+    """Valores brutos dos 17 sinais para uma janela [ini, fim]."""
     dur = max(1.0, fim - ini)
     texto = " ".join(f["texto"] for f in frases_janela)
     st = lexico.sinais_texto(texto)
@@ -183,6 +187,15 @@ def sinais_brutos(ini, fim, frases_janela, palavras, sa, sv, globais, dur_total)
         rms_ini = _fatia(sa.get("rms") or [], hop, ini, ini + 2.0)
         energia_ini = min(1.5, _media(rms_ini) / med) / 1.5
         s["gancho"] = 0.7 * lexico.forca_gancho(texto_ini) + 0.3 * energia_ini
+        # GameClipOS: gritos (faixa da voz) e impactos/agito (faixa do jogo); vídeo antigo sem eles = ignora
+        if sa.get("grito") is not None:
+            grito = _fatia(sa.get("grito") or [], hop, ini, fim)
+            s["gritos"] = _media(grito) + 0.5 * (sum(1 for g in grito if g >= 0.5) / dur * 60.0 / 10.0)
+        if sa.get("impacto") is not None:
+            imp = _fatia(sa.get("impacto") or [], hop, ini, fim)
+            jogo = _fatia(sa.get("jogo") or [], hop, ini, fim)
+            s["impactos"] = max(imp or [0.0]) * 0.5 + (sum(1 for v in imp if v >= 0.5) / dur * 60.0 / 10.0)
+            s["acao"] = _media(jogo) / (globais.get("jogoMediana") or 1e-6)
     else:
         s["gancho"] = lexico.forca_gancho(texto_ini)
     if sv:
@@ -214,6 +227,8 @@ def _globais(sa, sv):
         g["rmsP85"] = _percentil(rms, 0.85) if rms else 1e-6
         pitch = [p for p in (sa.get("pitch") or []) if p]
         g["pitchMediana"] = statistics.median(pitch) if pitch else 1.0
+        jogo = [r for r in (sa.get("jogo") or []) if r > 0]
+        g["jogoMediana"] = statistics.median(jogo) if jogo else 1e-6
     if sv:
         sorr = [x for x, r in zip(sv.get("sorriso") or [], sv.get("rostos") or []) if r > 0 and x > 0]
         g["sorrisoMediana"] = statistics.median(sorr) if sorr else 1.0
@@ -389,16 +404,16 @@ def _serie_energia(sa, ini, fim, n=40):
 
 
 def _marcas(sa, sv, ini, fim):
-    """Posições (0–1) de risadas e cortes de cena dentro da janela."""
+    """Posições (0–1) de risadas, gritos, impactos do jogo e cortes de cena dentro da janela."""
     dur = max(1.0, fim - ini)
-    m = {"riso": [], "corte": []}
+    m = {"riso": [], "corte": [], "grito": [], "impacto": []}
     if sa:
         hop = float(sa.get("hop") or 0.5)
-        riso = sa.get("riso") or []
         i0 = int(ini / hop)
-        for k, v in enumerate(_fatia(riso, hop, ini, fim)):
-            if v >= 0.5:
-                m["riso"].append(round(((i0 + k) * hop - ini) / dur, 2))
+        for chave in ("riso", "grito", "impacto"):
+            for k, v in enumerate(_fatia(sa.get(chave) or [], hop, ini, fim)):
+                if v >= 0.5:
+                    m[chave].append(round(((i0 + k) * hop - ini) / dur, 2))
     if sv:
         hop = 1.0 / float(sv.get("fps") or 2.0)
         cortes = sv.get("corte") or []
@@ -407,6 +422,8 @@ def _marcas(sa, sv, ini, fim):
             if v:
                 m["corte"].append(round(((i0 + k) * hop - ini) / dur, 2))
     m["riso"] = sorted(set(m["riso"]))[:12]
+    m["grito"] = sorted(set(m["grito"]))[:12]
+    m["impacto"] = sorted(set(m["impacto"]))[:12]
     m["corte"] = sorted(set(m["corte"]))[:20]
     return m
 

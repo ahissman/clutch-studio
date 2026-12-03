@@ -1,10 +1,15 @@
 # -*- coding: utf-8 -*-
 """analyze_audio.py — sinais de ÁUDIO para o score de viralidade (ClipOS fase A).
 
-Uso: analyze_audio.py <pasta> <videoId>
+Uso: analyze_audio.py <pasta> <videoId> [voz=N] [jogo=M]
 Lê <pasta>/video_<videoId>.mp4 pelo pipe do ffmpeg (PCM 16 kHz mono, nada de wav
 de 1 h no disco) e grava <pasta>/sinais_audio_<videoId>.json com arrays por
-frame de 0,5 s:
+frame de 0,5 s.
+
+GameClipOS (Etapa 3a): com `voz=N jogo=M` (números de faixa 1-based, como no OBS)
+os sinais de voz saem SÓ da faixa do microfone e os de jogo SÓ da faixa do jogo.
+Sem eles, tudo sai da 1ª faixa (vídeo com áudio misturado).
+Sinais de voz:
   rms    — energia (loudness) do frame
   pico   — valor absoluto máximo
   zcr    — taxa de cruzamentos por zero (chiado/consoantes)
@@ -12,6 +17,10 @@ frame de 0,5 s:
   pitch  — F0 mediana dos subframes vozeados (Hz) ou 0
   voz    — fração de subframes vozeados (0–1)
   riso   — heurística de risada: modulação 3–8 Hz do envelope + voz + energia (0–1)
+  grito  — fala muito mais alta que a sua fala normal (0–1)
+Sinais do jogo:
+  jogo    — energia (rms) do som do jogo
+  impacto — estouro repentino no som do jogo: explosão, tiro, batida (0–1)
 Só numpy. Progresso em progress_<videoId>.txt (regra do produto: dado por ARQUIVO).
 """
 import json
@@ -37,8 +46,11 @@ def erro(msg, code=1):
 
 
 if len(sys.argv) < 3:
-    erro("uso: analyze_audio.py <pasta> <videoId>")
+    erro("uso: analyze_audio.py <pasta> <videoId> [voz=N] [jogo=M]")
 pasta, vid = sys.argv[1], sys.argv[2]
+opcoes = dict(a.split("=", 1) for a in sys.argv[3:] if "=" in a)
+FAIXA_VOZ = int(opcoes.get("voz") or 0)     # 0 = sem faixa separada (usa a 1ª)
+FAIXA_JOGO = int(opcoes.get("jogo") or 0)
 video = os.path.join(pasta, f"video_{vid}.mp4")
 if not os.path.exists(video):
     erro("video nao encontrado: " + video)
@@ -54,7 +66,12 @@ def progresso(txt):
         pass
 
 
-cmd = ["ffmpeg", "-v", "error", "-i", video, "-vn", "-ac", "1", "-ar", str(SR), "-f", "s16le", "pipe:1"]
+def cmd_faixa(faixa):
+    mapa = ["-map", f"0:a:{faixa - 1}"] if faixa else []
+    return ["ffmpeg", "-v", "error", "-i", video, *mapa, "-vn", "-ac", "1", "-ar", str(SR), "-f", "s16le", "pipe:1"]
+
+
+cmd = cmd_faixa(FAIXA_VOZ)
 try:
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10 ** 7)
 except FileNotFoundError:
@@ -139,6 +156,35 @@ med = float(np.median(rms_a)) or 1e-6
 riso = np.clip((mod_a - 0.24) / 0.30, 0, 1) * np.clip(voz_a / 0.5, 0, 1) * np.clip((rms_a / (med * 1.5)) - 0.3, 0, 1)
 riso = np.convolve(riso, np.ones(5) / 5.0, mode="same")
 
+# grito: bem mais alto que a SUA fala normal (mediana dos frames com voz), e vozeado ou estourado
+pico_a = np.array(pico_l)
+com_voz = rms_a[voz_a > 0.2]
+med_voz = float(np.median(com_voz)) if com_voz.size else med
+# calibrado num clipe real: um "PORRA!" gritado deu 2,5× a fala normal → 0,64
+grito = np.clip((rms_a / (med_voz + 1e-9) - 1.6) / 1.4, 0, 1) * ((voz_a > 0.15) | (pico_a > 0.5))
+
+# ---- som do JOGO: faixa própria (OBS com faixas separadas) ou a mesma faixa misturada
+if FAIXA_JOGO:
+    progresso("analisando o som do jogo...")
+    jogo_l = []
+    p2 = subprocess.Popen(cmd_faixa(FAIXA_JOGO), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10 ** 7)
+    while len(jogo_l) < frames:
+        dados = p2.stdout.read(N * 2)
+        if len(dados) < N * 2:
+            break
+        x = np.frombuffer(dados, dtype="<i2").astype("float32") / 32768.0
+        jogo_l.append(float(np.sqrt(np.mean(x * x))))
+    p2.stdout.close()
+    p2.wait()
+    jogo_a = np.zeros(frames)
+    jogo_a[:len(jogo_l)] = jogo_l
+else:
+    jogo_a = rms_a.copy()
+# impacto: o som do jogo estoura de repente (≥ ~2× os 4 s anteriores) e é forte para o vídeo
+base = np.array([np.median(jogo_a[max(0, i - 8):i]) if i else jogo_a[0] for i in range(frames)])
+med_jogo = float(np.median(jogo_a)) or 1e-6
+impacto = np.clip((jogo_a / (base + 1e-6) - 1.8) / 2.5, 0, 1) * np.clip(jogo_a / (med_jogo * 1.2), 0, 1)
+
 saida = {
     "hop": HOP, "n": frames, "sr": SR,
     "rms": [round(float(v), 5) for v in rms_a],
@@ -148,6 +194,11 @@ saida = {
     "pitch": [round(float(v), 1) for v in pitch_l],
     "voz": [round(float(v), 3) for v in voz_l],
     "riso": [round(float(v), 3) for v in riso],
+    "grito": [round(float(v), 3) for v in grito],
+    "jogo": [round(float(v), 5) for v in jogo_a],
+    "impacto": [round(float(v), 3) for v in impacto],
+    "faixas": {"voz": FAIXA_VOZ or None, "jogo": FAIXA_JOGO or None,
+               "modo": "separado" if (FAIXA_VOZ and FAIXA_JOGO) else "misturado"},
 }
 with open(saida_path, "w", encoding="utf-8") as f:
     json.dump(saida, f)

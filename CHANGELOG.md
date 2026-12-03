@@ -3,6 +3,25 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Etapa 3a — Faixas de áudio do OBS (voz × jogo)
+- **Novo** `motor/faixas_audio.py`: descobre qual faixa é a mistura, a voz e o jogo. Regra medida nos
+  clipes do usuário: a mistura acompanha a soma das outras (correlação ≥ 0,9); a voz tem mais pausas e
+  mais trechos vozeados; o jogo é a mais alta das que sobram; faixa muda é ignorada.
+  Nos 4 clipes de teste: voz = faixa 2, jogo = faixa 3, mistura = faixa 1.
+- **Novo** `studio/faixas.py`: decide as faixas uma vez por vídeo (`faixas_<id>.json`) conforme a config
+  `audio.faixas` = automático | manual (`faixaVoz`/`faixaJogo`) | misturado. Nunca para a execução: na dúvida, misturado.
+- `studio/transcricao.py`: transcreve **só a faixa da voz** (sem o barulho do jogo).
+- `motor/analyze_audio.py`: aceita `voz=N jogo=M`. Sinais novos: `grito` (fala bem mais alta que a sua fala
+  normal; calibrado: um "PORRA!" = 2,5× → 0,64), `jogo` (energia do som do jogo) e `impacto` (estouro
+  repentino no som do jogo: explosão, tiro, batida).
+- `studio/projeto.py`: 3 sinais novos no score — "grito / reação forte" (grupo áudio), "explosão / impacto
+  no jogo" e "jogo agitado" (grupo novo **jogo**, peso nas Configurações). Marcas novas `grito` e `impacto`
+  (a sparkline colorida vem na 3d).
+- `studio/video.py`: arquivo .mkv importado agora mantém TODAS as faixas de áudio (antes o ffmpeg copiava só a 1ª).
+- `studio/pipeline.py` + `ranking.py`: o log diz quem REALMENTE ranqueou (o plano B pode trocar Ollama → Claude).
+- Interface: Configurações → "🎙️ Faixas de áudio do OBS" e "Peso: impactos e agito do jogo".
+- O Short final continua com o áudio original completo (1ª faixa = mistura no OBS).
+
 ## Correção — layout dos pesos do perfil do jogo
 - `web/style.css` (`.pj-pesos`, `.pj-peso`): o número de cada peso ("1.0") invadia o item vizinho.
   A barrinha de arrastar tinha largura mínima própria (~130 px) e não encolhia; agora ela encolhe

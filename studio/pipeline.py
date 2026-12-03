@@ -19,7 +19,7 @@ import shutil
 
 from . import config as mod_config
 from . import cortes as mod_cortes
-from . import estado, fila, ia, layouts, legenda, proc, projeto, ranking, transcricao, video, youtube
+from . import estado, faixas, fila, ia, layouts, legenda, proc, projeto, ranking, transcricao, video, youtube
 
 MOTOR = os.path.join(mod_config.RAIZ, "motor")
 ARQ_CHECKPOINT = "checkpoint.json"
@@ -653,7 +653,9 @@ def _projeto_de_candidatos(cfg, base, pasta, cp, trans, org, entrada):
         estado.etapa("analisar", "ok", "aproveitado ✓")
     else:
         estado.etapa("analisar", "rodando", "áudio: energia, voz, risadas…")
-        ok_a = _tolerante("analisar", lambda: _rodar_motor(cfg, pasta, "analyze_audio.py", [pasta, vid], vid,
+        faixas.resolver(cfg, pasta, vid)   # execução antiga (sem faixas_<id>.json): decide agora
+        ok_a = _tolerante("analisar", lambda: _rodar_motor(cfg, pasta, "analyze_audio.py",
+                                                           [pasta, vid, *faixas.args_motor(pasta, vid)], vid,
                                                            lambda d: estado.etapa("analisar", detalhe=d)))
         estado.etapa("analisar", "rodando" if ok_a else "aviso", "vídeo: rostos, sorriso, fala, cortes de cena…")
         ok_v = _tolerante("analisar", lambda: _rodar_motor(cfg, pasta, "analyze_video.py", [pasta, vid, "2"], vid,
@@ -687,7 +689,8 @@ def _projeto_de_candidatos(cfg, base, pasta, cp, trans, org, entrada):
             def _rank():
                 n, cache = ranking.ranquear(cfg, pasta, vid, cp.get("videoTitle") or vid, dados, projeto.frases_de(trans))
                 projeto.salvar(pasta, vid, dados)
-                estado.log(f"ranking do {rotulo_ia}: {n} candidatos avaliados" + (" (cache)" if cache else ""))
+                estado.log(f"ranking do {ranking.quem_ranqueou(pasta, vid) or rotulo_ia}: {n} candidatos avaliados"
+                           + (" (cache)" if cache else ""))
             _tolerante("escolher", _rank)
         proj["candidatos"] = len(dados["candidatos"])
         proj["ranqueado"] = bool(dados.get("ranqueado"))
@@ -755,7 +758,10 @@ def _executar_produzir(cfg, base, pasta, cp, entrada):
     if cp.get("audio") and transcricao.blocos_audio(pasta, vid):
         estado.etapa("audio", "ok", "aproveitado ✓")
     else:
-        estado.etapa("audio", "rodando", "mp3 em blocos de 10 min…")
+        estado.etapa("audio", "rodando", "procurando as faixas de voz e de jogo…")
+        fx = faixas.resolver(cfg, pasta, vid)
+        estado.etapa("audio", "rodando", ("só a sua voz (faixa %s)" % fx["voz"] if fx.get("modo") == "separado"
+                                          else "áudio misturado") + " → mp3 em blocos de 10 min…")
         blocos = transcricao.extrair_audio(pasta, vid)
         cp["audio"] = True
         _salvar_cp(pasta, cp)

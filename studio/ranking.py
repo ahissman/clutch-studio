@@ -121,6 +121,17 @@ def ranquear(cfg, pasta, vid, video_title, dados, frases):
     return aplicar(cfg, dados, resp), usou_cache
 
 
+def quem_ranqueou(pasta, vid):
+    """Quem REALMENTE ranqueou (o plano B pode ter trocado o Ollama pelo Claude): 'claude-sonnet (Claude)'."""
+    try:
+        with open(os.path.join(pasta, f"ranking_{vid}.json"), encoding="utf-8") as f:
+            c = json.load(f)
+    except (OSError, ValueError):
+        return ""
+    prov = {"nuvem": "Claude", "local": "no PC"}.get(c.get("provedor"), "")
+    return f"{c.get('modelo') or '?'}" + (f" ({prov})" if prov else "")
+
+
 def aplicar(cfg, dados, resp):
     """Mistura scoreIa com scoreLocal (pesoIa) e copia os textos. Devolve nº avaliados."""
     itens = (resp or {}).get("ranking") if isinstance(resp, dict) else None
