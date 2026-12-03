@@ -735,7 +735,7 @@ function shortCard(c, pastaNome, idx, compacto) {
     <div class="short-thumb ${st}">${thumb}<span class="num">#${c.index}</span>${estado}${dur}</div>
     <div class="short-corpo">
       <div class="short-titulo" title="${escapa(c.titulo || "")}">${escapa(c.titulo || "…")}</div>
-      <div class="short-meta">${escapa(c.detalhe || (c.publishAt ? "publica " + formataData(c.publishAt) : ""))}${c.layout ? `${c.detalhe || c.publishAt ? " · " : ""}🧩 ${escapa(({ foco: "foco", duplo: "2 pessoas", jogo: "gameplay", tela: "tela", inteiro: "gameplay inteira" })[c.layout] || c.layout)}${c.formato && c.formato !== "9:16" ? " " + escapa(c.formato) : ""}` : ""}</div>
+      <div class="short-meta">${escapa(c.detalhe || (c.publishAt ? "publica " + formataData(c.publishAt) : ""))}${c.layout ? `${c.detalhe || c.publishAt ? " · " : ""}🧩 ${escapa(({ foco: "foco", duplo: "2 pessoas", jogo: "gameplay", tela: "tela", inteiro: "gameplay inteira", centro: "gameplay zoom" })[c.layout] || c.layout)}${c.formato && c.formato !== "9:16" ? " " + escapa(c.formato) : ""}` : ""}</div>
       ${acoes}
     </div>`;
   return card;
@@ -1992,7 +1992,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 /* ═════════════════════════ layouts "Prisma" (fase E) ══════════════════════ */
-const LAYOUT_ROTULO = { auto: "automático", inteiro: "gameplay inteira", foco: "foco no rosto", duplo: "2 pessoas · empilhado", jogo: "gameplay + webcam", tela: "tela + apresentador" };
+const LAYOUT_ROTULO = { auto: "automático", inteiro: "gameplay inteira", centro: "gameplay com zoom", foco: "foco no rosto", duplo: "2 pessoas · empilhado", jogo: "gameplay + webcam", tela: "tela + apresentador" };
 const FORMATO_ROTULO = { "9:16": "9:16", "1:1": "1:1", "4:5": "4:5", "16:9": "16:9" };
 
 function layoutEfetivo(c) {
@@ -2531,6 +2531,12 @@ function desenharCelular() {
     ctx.drawImage(v, (cw - vw * e) / 2, (chh - vh * e) / 2, vw * e, vh * e);
     return;
   }
+  if (lay === "centro") {
+    /* gameplay com zoom: o centro do quadro na tela toda — igual ao recorte(0.5, 0.5) do write_layout */
+    const ef = Math.max(cw / vw, chh / vh);
+    ctx.drawImage(v, (cw - vw * ef) / 2, (chh - vh * ef) / 2, vw * ef, vh * ef);
+    return;
+  }
   if (lay === "jogo") {
     const ht = Math.round(chh * FAIXA_CAM), A = aspectoCam();
     const cima = camAtual ? cropFixo(camAtual, vw, vh, A) : cropCamAuto(vw, vh, A);
@@ -2550,17 +2556,19 @@ function textosCamera() {
   const lay = layoutAjuste();
   const dica = $("#celular-dica");
   if (!videoPronto()) dica.textContent = "A prévia aparece quando o vídeo do candidato estiver carregado.";
+  else if (lay === "centro") dica.textContent = "Exato: o centro da gameplay em tela cheia (as laterais ficam de fora).";
   else if (lay === "inteiro") dica.textContent = "Exato: a gameplay inteira, sem zoom, com fundo desfocado em cima e embaixo.";
   else if (lay === "jogo" && camAtual) dica.textContent = "Exato: câmera no quadro que você ajustou + jogo embaixo.";
   else if (lay === "jogo") dica.textContent = "Aproximado: no automático o app segue o seu rosto. Câmera torta? Clique em Ajustar a câmera.";
   else dica.textContent = "Aproximado (layout " + (LAYOUT_ROTULO[lay] || lay) + "). Para câmera em cima + jogo embaixo, clique em Ajustar a câmera.";
   $("#btn-cam-ajustar").textContent = camEditando ? "✓ Pronto" : (camAtual ? "🎥 Mexer na câmera" : "🎥 Ajustar a câmera");
-  $("#btn-cam-ajustar").hidden = lay === "inteiro" && !camEditando;   // só a gameplay: sem câmera
-  $("#btn-cam-auto").hidden = !camAtual || lay === "inteiro";
+  const soJogo = lay === "inteiro" || lay === "centro";
+  $("#btn-cam-ajustar").hidden = soJogo && !camEditando;   // só a gameplay: sem câmera
+  $("#btn-cam-auto").hidden = !camAtual || soJogo;
   $("#cam-zoom-rotulo").hidden = !camEditando;
   const st = $("#cam-status");
   if (camEditando) st.textContent = "Arraste o quadro azul até a sua câmera. Rodinha do mouse ou o zoom = aproximar/afastar.";
-  else if (camAtual && lay === "inteiro") st.textContent = "o quadro da câmera fica guardado, mas não aparece neste layout.";
+  else if (camAtual && soJogo) st.textContent = "o quadro da câmera fica guardado, mas não aparece neste layout.";
   else if (camAtual && lay !== "jogo") st.textContent = "⚠ o quadro só vale no layout gameplay + webcam.";
   else if (camAtual) st.textContent = "câmera ajustada à mão — clique em 💾 Salvar ajuste para valer no vídeo.";
   else st.textContent = "";

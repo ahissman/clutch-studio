@@ -394,10 +394,10 @@ def render_vertical(cfg, pasta, vid, ini, fim, layout, formato, caixa, cam_manua
     if not (layout == "foco" and formato == "9:16"):
         # caminho novo: layout_cena.py (cena ao longo do tempo) + write_layout.py (composição)
         rotulo = layouts.ROTULOS.get(layout, layout)
-        if layout == "inteiro":
-            # gameplay inteira: não precisa achar rosto nem webcam — o quadro todo, sem zoom
+        if layout in ("inteiro", "centro"):
+            # só a gameplay (inteira ou com zoom no centro): não precisa achar rosto nem webcam
             with open(lay_json, "w", encoding="utf-8") as f:
-                json.dump({"formato": "layout-v1", "layout": "inteiro", "regioes": {}, "trajetorias": {},
+                json.dump({"formato": "layout-v1", "layout": layout, "regioes": {}, "trajetorias": {},
                            "janela": None, "tracks": []}, f)
         else:
             estado.etapa("enquadrar", "rodando", f"{rot}: analisando a cena ({rotulo})…")

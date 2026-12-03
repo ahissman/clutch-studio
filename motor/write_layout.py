@@ -10,6 +10,7 @@ Layouts (do layout.json gerado pelo layout_cena.py):
   jogo   — webcam em cima (32 % da altura) + gameplay embaixo, fundo desfocado
   tela   — tela compartilhada em cima (até 62 % da altura) + apresentador embaixo
   16:9   — quadro inteiro, sem recorte (contain sobre fundo desfocado)
+  centro  — GameClipOS: a gameplay com zoom, recorte fixo do CENTRO preenchendo a tela (corta as laterais)
   inteiro — GameClipOS: a gameplay INTEIRA no 9:16 (sem zoom), fundo desfocado em cima e embaixo
 Mesma qualidade do write_crop.py do produto: Lanczos + x264 preset slow CRF 18 via
 pipe, áudio do trecho (atrim). Progresso em progress_<id>.txt; resultado = arquivo + exit 0.
@@ -306,6 +307,9 @@ def compor(frame, f):
         x0, y0 = (W - nw) // 2, (H - nh) // 2
         canvas[y0:y0 + nh, x0:x0 + nw] = img
         return canvas
+    if layout == "centro":
+        # gameplay com zoom: o centro do quadro preenchendo a tela toda (corta as laterais)
+        return recorte(frame, 0.5, 0.5, W, H)
     if layout == "duplo":
         tids = regioes.get("tracks") or []
         # uma das duas saiu de cena: empilhar mostraria a mesma pessoa duas vezes

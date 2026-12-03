@@ -3,6 +3,11 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 🔍 Layout "só a gameplay · com zoom (centro, tela cheia)"
+- **Novo layout `centro`**: recorte fixo do CENTRO da gameplay em 9:16, altura inteira, preenchendo a tela
+  (as laterais ficam de fora). Sem procurar rosto/webcam → render rápido. A prévia 📱 mostra exatamente isso.
+- Agora há 2 opções só de gameplay: **com zoom** (tela cheia) e **inteira, sem zoom** (fundo desfocado).
+
 ## 🎮 Layout "só a gameplay · inteira, sem zoom" + prévia do Ajustar mais nítida
 - **Novo layout `inteiro`** (Ajustar → Layout da cena): o quadro 16:9 TODO na largura do celular, sem zoom e sem
   procurar rosto/webcam; em cima e embaixo, a própria cena desfocada e escurecida (igual ao formato 16:9).
