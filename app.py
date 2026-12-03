@@ -39,7 +39,7 @@ else:
     except (AttributeError, ValueError):
         pass
 
-from studio import (NOME, VERSAO, atualizacoes, compilado, config, cortes as mod_cortes, estado, fila, ia,  # noqa: E402
+from studio import (NOME, VERSAO, atualizacoes, compilado, config, cortes as mod_cortes, encoder, estado, fila, ia,  # noqa: E402
                     instalar_deps, musica, perfis, pipeline, proc, projeto, ranking, video, youtube)
 
 PASTA_WEB = os.path.join(RAIZ, "web")
@@ -752,6 +752,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(atualizacoes.verificar(config.carregar(), forcar=forcar))
             if rota == "/api/ia/status":
                 return self._json(_ia_status(config.carregar()))
+            if rota == "/api/render/status":
+                return self._json(encoder.estado_ui(config.carregar()))
             # GameClipOS (Etapa 2): perfis de jogo
             if rota == "/api/perfis":
                 return self._json(perfis.para_ui())

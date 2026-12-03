@@ -19,7 +19,7 @@ import shutil
 
 from . import config as mod_config
 from . import cortes as mod_cortes
-from . import estado, faixas, fila, ia, layouts, legenda, musica, proc, projeto, ranking, transcricao, video, visao_momentos, youtube
+from . import encoder, estado, faixas, fila, ia, layouts, legenda, musica, proc, projeto, ranking, transcricao, video, visao_momentos, youtube
 
 MOTOR = os.path.join(mod_config.RAIZ, "motor")
 ARQ_CHECKPOINT = "checkpoint.json"
@@ -357,15 +357,31 @@ def titulo_ou_id(cfg, vid, pasta_tmp):
     return video.titulo_youtube(cfg, vid, pasta_tmp) or vid
 
 
-def _rodar_motor(cfg, pasta, script, args, video_id, detalhe_cb):
+def _rodar_motor(cfg, pasta, script, args, video_id, detalhe_cb, vf=None):
     py = proc.python_motor(cfg)
     if not py:
         raise RuntimeError("Python com OpenCV não encontrado — clique em 'Instalar dependências' no painel.")
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"
+    if script in ("write_layout.py", "write_crop.py"):
+        encoder.env_motor(cfg, env)
+        if vf:
+            env["GAMECLIP_VF"] = vf          # Etapa 6: legenda queimada no MESMO render
     proc.rodar_com_progresso([py, os.path.join(MOTOR, script)] + [str(a) for a in args],
                              os.path.join(pasta, f"progress_{video_id}.txt"), detalhe_cb, env=env,
                              log_arquivo=os.path.join(pasta, "comandos.log"), timeout=4 * 3600)
+
+
+def _rodar_render(cfg, pasta, script, args, video_id, detalhe_cb, vf=None):
+    """write_layout / write_crop com o encoder da Etapa 6; se o NVENC falhar, desliga e refaz no x264."""
+    try:
+        _rodar_motor(cfg, pasta, script, args, video_id, detalhe_cb, vf)
+    except RuntimeError as e:
+        if not encoder.usa_nvenc(encoder.args_video(cfg)):
+            raise
+        encoder.marcar_nvenc_ruim(str(e))
+        estado.log("a placa de vídeo (NVENC) falhou neste render — refazendo no processador (x264)", "aviso")
+        _rodar_motor(cfg, pasta, script, args, video_id, detalhe_cb, vf)
 
 
 def decidir_layout(cfg, c, formato=None):
@@ -451,10 +467,11 @@ def movimento_previa(cfg, pasta, vid, c):
 
 
 def render_vertical(cfg, pasta, vid, ini, fim, layout, formato, caixa, cam_manual, bruto, lay_json, rot, cb,
-                    ao_enquadrar=None):
+                    ao_enquadrar=None, ass=None):
     """Enquadra e renderiza o trecho [ini, fim] do video_<vid>.mp4 em `bruto` (ainda sem legenda).
     Usado pelo corte normal e pelo compilado. Devolve o layout usado de verdade."""
     video_path = os.path.join(pasta, f"video_{vid}.mp4")
+    vf = f"ass='{legenda._escapar_filtro(ass)}'" if ass else None
     if not (layout == "foco" and formato == "9:16"):
         # caminho novo: layout_cena.py (cena ao longo do tempo) + write_layout.py (composição)
         rotulo = layouts.ROTULOS.get(layout, layout)
@@ -493,8 +510,8 @@ def render_vertical(cfg, pasta, vid, ini, fim, layout, formato, caixa, cam_manua
 
         estado.etapa("renderizar", "rodando", f"{rot}: x264 slow CRF 18 ({formato})…")
         cb("renderizando…")
-        _rodar_motor(cfg, pasta, "write_layout.py", [video_path, lay_json, bruto, ini, fim, formato],
-                     vid, lambda d: (estado.etapa("renderizar", detalhe=f"{rot}: {d}"), cb(d)))
+        _rodar_render(cfg, pasta, "write_layout.py", [video_path, lay_json, bruto, ini, fim, formato],
+                     vid, lambda d: (estado.etapa("renderizar", detalhe=f"{rot}: {d}"), cb(d)), vf)
         if not os.path.exists(bruto) or os.path.getsize(bruto) == 0:
             raise RuntimeError("write_layout não gerou o corte bruto")
     else:
@@ -512,8 +529,8 @@ def render_vertical(cfg, pasta, vid, ini, fim, layout, formato, caixa, cam_manua
 
         estado.etapa("renderizar", "rodando", f"{rot}: x264 slow CRF 18…")
         cb("renderizando…")
-        _rodar_motor(cfg, pasta, "write_crop.py", [video_path, positions, bruto, ini, fim],
-                     vid, lambda d: (estado.etapa("renderizar", detalhe=f"{rot}: {d}"), cb(d)))
+        _rodar_render(cfg, pasta, "write_crop.py", [video_path, positions, bruto, ini, fim],
+                     vid, lambda d: (estado.etapa("renderizar", detalhe=f"{rot}: {d}"), cb(d)), vf)
         if not os.path.exists(bruto) or os.path.getsize(bruto) == 0:
             raise RuntimeError("write_crop não gerou o corte bruto")
     estado.etapa("renderizar", "ok", f"{rot} ✓")
@@ -563,6 +580,16 @@ def _processar_corte(cfg, pasta, cp, c, total):
     largura, altura = layouts.FORMATOS[formato]
     st["layout"], st["formato"] = layout, formato
 
+    # ---- ramo B (vem ANTES desde a Etapa 6): legenda palavra a palavra, feita do vídeo ORIGINAL —
+    # assim ela é queimada no mesmo render do enquadramento (um render a menos, sem perda de geração)
+    ass = None
+    if cfg["legenda"].get("ativa", True):
+        ass = legenda_trecho(cfg, pasta, vid, i, ini, fim, largura, altura, rot, lambda d: estado.corte(i, detalhe=d))
+        st["legendado"] = True
+        _salvar_cp(pasta, cp)
+    else:
+        estado.etapa("legendar", "pulado", "legenda desligada")
+
     # ---- ramo A: enquadramento + render (positions/meta são por corte: sequencial)
     if os.path.exists(bruto) and os.path.getsize(bruto) > 0 and st.get("renderizado"):
         estado.etapa("enquadrar", "ok", f"{rot}: aproveitado ✓")
@@ -574,23 +601,16 @@ def _processar_corte(cfg, pasta, cp, c, total):
             _salvar_cp(pasta, cp)
         render_vertical(cfg, pasta, vid, ini, fim, layout, formato, caixa, cam_manual, bruto,
                         os.path.join(pasta, f"layout_{vid}_{i}.json"), rot,
-                        lambda d: estado.corte(i, detalhe=d), _enquadrado)
+                        lambda d: estado.corte(i, detalhe=d), _enquadrado, ass=ass)
         st["renderizado"] = True
+        st["legendaNoRender"] = bool(ass)
         _salvar_cp(pasta, cp)
 
-    # ---- ramo B: legenda palavra a palavra (só com LEGENDA ligada)
-    ass = None
-    if cfg["legenda"].get("ativa", True):
-        ass = legenda_trecho(cfg, pasta, vid, i, ini, fim, largura, altura, rot, lambda d: estado.corte(i, detalhe=d))
-        st["legendado"] = True
-        _salvar_cp(pasta, cp)
-    else:
-        estado.etapa("legendar", "pulado", "legenda desligada")
-
-    # ---- queimar-legenda → final_short_<id>_<N>.mp4
+    # ---- final_short_<id>_<N>.mp4: a legenda já veio no render → só copia; bruto antigo (de antes
+    # da Etapa 6, retomado do checkpoint) sem legenda → queima como antes
     estado.etapa("finalizar", "rodando", f"{rot}: gravando o Short final…")
     estado.corte(i, detalhe="finalizando…")
-    legenda.queimar(pasta, bruto, final, ass)
+    legenda.queimar(pasta, bruto, final, None if st.get("legendaNoRender") else ass, cfg=cfg)
     _musica_no_corte(cfg, pasta, c, st, vid, i, ini, fim, final, rot)
     st["final"] = _final_nome(vid, i)
     st["duracao"] = round(proc.duracao_midia(final) or (fim - ini), 1)

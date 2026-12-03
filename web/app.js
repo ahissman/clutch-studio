@@ -832,8 +832,21 @@ function gravarCaminho(obj, caminho, valor) {
   o[partes[partes.length - 1]] = valor;
 }
 
+/* GameClipOS Etapa 6: diz se o render vai pela placa de vídeo (NVENC) ou pelo processador */
+async function mostrarRender() {
+  const el = $("#render-status"), sel = document.querySelector('[name="cortes.render"]');
+  if (!el || !sel) return;
+  const r = await getJson("/api/render/status").catch(() => null);
+  if (!r) { el.textContent = ""; return; }
+  if (sel.value === "qualidade") el.textContent = "usando x264 no processador (o mais lento)";
+  else if (r.nvenc) el.textContent = "✔ usando a placa de vídeo (NVENC) — " + "~2× mais rápido para codificar";
+  else el.textContent = "⚠ placa de vídeo indisponível (" + (r.motivo || "sem NVENC") + ") — usando x264 rápido no processador";
+}
+document.addEventListener("change", (e) => { if (e.target && e.target.name === "cortes.render") mostrarRender(); });
+
 function preencherConfig(cfg) {
   configAtual = cfg || {};
+  setTimeout(mostrarRender, 0);
   for (const el of F().elements) {
     if (!el.name) continue;
     let v = lerCaminho(cfg, el.name);

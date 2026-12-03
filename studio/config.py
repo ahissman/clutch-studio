@@ -51,6 +51,7 @@ PADRAO = {
         "porVideo": 5,
         "por10min": 2,
         "rosto": True,                # False = corte fixo no centro (rápido)
+        "render": "rapido",           # GameClipOS Etapa 6: rapido = NVENC na RTX (x264 se não houver) | qualidade = x264 slow CRF 17
     },
     "legenda": {
         "ativa": True,
@@ -441,6 +442,7 @@ def atualizar(parcial, canal_id=None):
         c["porVideo"] = _int(c.get("porVideo"), 5, 1, 40)
         c["por10min"] = _int(c.get("por10min"), 2, 1, 10)
         c["rosto"] = bool(c.get("rosto", True))
+        c["render"] = c.get("render") if c.get("render") in ("rapido", "qualidade") else "rapido"
         p = novo["publicacao"]
         p["modo"] = p.get("modo") if p.get("modo") in MODOS_PUBLICACAO else "nenhuma"
         p["porDia"] = _int(p.get("porDia"), 5, 1, 6)

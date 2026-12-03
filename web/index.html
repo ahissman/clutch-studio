@@ -448,6 +448,15 @@
         </div>
         <label class="linha-check"><input type="checkbox" name="cortes.rosto"> Enquadrar seguindo o rosto de quem fala (desligado = corte fixo no centro, mais rápido)</label>
         <div class="grade">
+          <label>Render do vídeo
+            <select name="cortes.render">
+              <option value="rapido">⚡ Velocidade — placa de vídeo (NVENC), mesma qualidade visual</option>
+              <option value="qualidade">💎 Qualidade máxima — processador (x264), mais lento, arquivo menor</option>
+            </select>
+            <span class="sublabel-campo" id="render-status"></span>
+          </label>
+        </div>
+        <div class="grade">
           <label>Formato padrão dos cortes
             <select name="canal.formato">
               <option value="9:16">9:16 — Shorts, Reels, TikTok (1080×1920)</option>

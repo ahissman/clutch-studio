@@ -7,7 +7,7 @@ Black, tamanho/cor/contorno/posição do PERSONALIZE AQUI, tela 1080×1920."""
 import os
 import re
 
-from . import proc
+from . import encoder, proc
 
 
 def _cor_ass(hexa, padrao):
@@ -81,14 +81,16 @@ def _escapar_filtro(caminho):
     return c
 
 
-def queimar(pasta, entrada, saida, ass=None):
+def queimar(pasta, entrada, saida, ass=None, cfg=None):
     """`queimar-legenda`: com .ass -> reencoda o vídeo com a legenda (áudio copiado);
     sem legenda -> cópia direta dos streams."""
     log = os.path.join(pasta, "comandos.log")
     if ass:
-        proc.rodar(["ffmpeg", "-y", "-v", "error", "-i", entrada,
-                    "-vf", f"ass='{_escapar_filtro(ass)}'", "-c:a", "copy", saida],
-                   log_arquivo=log, timeout=3600)
+        # GameClipOS Etapa 6: antes este passo usava o padrão do ffmpeg (x264 CRF 23) e perdia nitidez
+        encoder.rodar_ffmpeg(cfg, lambda va: ["ffmpeg", "-y", "-v", "error", "-i", entrada,
+                                              "-vf", f"ass='{_escapar_filtro(ass)}'", *va, "-pix_fmt", "yuv420p",
+                                              "-c:a", "copy", "-movflags", "+faststart", saida],
+                             log_arquivo=log, timeout=3600)
     else:
         proc.rodar(["ffmpeg", "-y", "-v", "error", "-i", entrada, "-c", "copy", saida],
                    log_arquivo=log, timeout=600)

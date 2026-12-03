@@ -7,7 +7,7 @@ Dados do yt-dlp passam por ARQUIVO (`--print-to-file`), nunca por stdout."""
 import os
 import shutil
 
-from . import estado, fila, proc, youtube
+from . import encoder, estado, fila, proc, youtube
 
 DURACAO_FAIXA = {"curto": (0, 240), "medio": (240, 1200), "longo": (1200, 10 ** 9)}
 
@@ -145,9 +145,10 @@ def importar_arquivo(pasta, video_id, origem):
         raise
     except Exception:
         estado.log("não deu para converter sem reencodar — reencodando em h264 (demora mais)", "aviso")
-        proc.rodar(["ffmpeg", "-y", "-v", "error", "-i", origem, "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-preset", "fast", "-crf", "18",
-                    "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", destino],
-                   log_arquivo=log, timeout=6 * 3600)
+        encoder.rodar_ffmpeg(None, lambda va: ["ffmpeg", "-y", "-v", "error", "-i", origem, "-map", "0:v:0",
+                                               "-map", "0:a?", *va, "-pix_fmt", "yuv420p",
+                                               "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", destino],
+                             log_arquivo=log, timeout=6 * 3600)
     if not os.path.exists(destino) or os.path.getsize(destino) == 0:
         raise RuntimeError("não consegui importar o arquivo de vídeo")
     return destino

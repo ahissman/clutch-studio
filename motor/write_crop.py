@@ -84,17 +84,75 @@ if n_frames <= 0:
     cap.release()
     erro("trecho vazio (inicio " + str(start_seconds) + "s, fim " + str(end_seconds) + "s).")
 
+class Leitor:
+    """GameClipOS Etapa 6: lê os quadros do vídeo numa thread (o OpenCV solta o GIL ao decodificar),
+    então decodificar o próximo e montar o atual acontecem ao mesmo tempo."""
+    def __init__(self, cap, n):
+        import queue
+        import threading
+        self.fila = queue.Queue(maxsize=24)
+        self.t = threading.Thread(target=self._rodar, args=(cap, n), daemon=True)
+        self.t.start()
+
+    def _rodar(self, cap, n):
+        for _ in range(n):
+            ok, fr = cap.read()
+            if not ok:
+                break
+            self.fila.put(fr)
+        self.fila.put(None)
+
+    def read(self):
+        fr = self.fila.get()
+        return (fr is not None), fr
+
+
+class Escritor:
+    """GameClipOS Etapa 6: escreve no ffmpeg numa thread própria — enquanto o ffmpeg codifica um
+    quadro, o Python já lê e monta o próximo (antes um esperava o outro)."""
+    def __init__(self, destino):
+        import queue
+        import threading
+        self.destino, self.fila, self.falhou = destino, queue.Queue(maxsize=16), False
+        self.t = threading.Thread(target=self._rodar, daemon=True)
+        self.t.start()
+
+    def _rodar(self):
+        while True:
+            b = self.fila.get()
+            if b is None:
+                return
+            if self.falhou:
+                continue
+            try:
+                self.destino.write(b)
+            except (BrokenPipeError, OSError):
+                self.falhou = True
+
+    def escrever(self, b):
+        if self.falhou:
+            raise BrokenPipeError("ffmpeg fechou")
+        self.fila.put(b)
+
+    def fechar(self):
+        self.fila.put(None)
+        self.t.join()
+
+
 # ffmpeg recebe os frames prontos pelo stdin (rawvideo) e poe o audio do
 # trecho junto. stderr do ffmpeg vai para arquivo (evita travamento de pipe
 # cheio e da' diagnostico se falhar).
 fps_txt = str(int(fps)) if abs(fps - round(fps)) < 1e-6 else repr(fps)
 ffmpeg_err_path = os.path.join(base_dir, f'ffmpeg_err_{video_name}.txt')
 cmd = ['ffmpeg', '-y', '-v', 'error',
-       '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', '1080x1920', '-r', fps_txt,
-       '-i', 'pipe:0', '-i', video_path,
+       # GameClipOS Etapa 6: quadros já em yuv420p (convertidos no OpenCV, metade dos bytes no cano) e o
+       # áudio PULANDO direto para o trecho (-ss na entrada; o atrim lia desde o começo do vídeo)
+       '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', '1080x1920', '-r', fps_txt,
+       '-i', 'pipe:0', '-ss', str(start_seconds), '-t', str(end_seconds - start_seconds), '-i', video_path,
        '-map', '0:v', '-map', '1:a?',
-       '-af', f'atrim=start={start_seconds}:end={end_seconds},asetpts=PTS-STARTPTS',
-       '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p',
+       '-af', 'asetpts=PTS-STARTPTS',
+       *(['-vf', os.environ['GAMECLIP_VF']] if os.environ.get('GAMECLIP_VF') else []),
+       *(os.environ.get('GAMECLIP_VCODEC') or '-c:v libx264 -preset slow -crf 18').split(), '-pix_fmt', 'yuv420p',
        '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', '-shortest',
        out_path]
 try:
@@ -106,20 +164,22 @@ except FileNotFoundError:
     erro("ffmpeg nao encontrado no PATH -- rode o instalador (ele instala o ffmpeg) "
          "e abra o n8n pelo atalho 'Iniciar n8n - Cortes'.")
 
+escritor = Escritor(proc.stdin)
 progresso("renderizando 0/" + str(n_frames) + " frames...")
 cap.set(cv2.CAP_PROP_POS_MSEC, start_seconds * 1000)
+leitor = Leitor(cap, n_frames)
 ultimo = len(xs) - 1
 f = 0
 falha_pipe = False
 while f < n_frames:
-    ret, frame = cap.read()
+    ret, frame = leitor.read()
     if not ret:
         break
     x = xs[min(f, ultimo)]
     recorte = frame[:, x:x + crop_w]
     res = cv2.resize(recorte, (1080, 1920), interpolation=cv2.INTER_LANCZOS4)
     try:
-        proc.stdin.write(res.tobytes())
+        escritor.escrever(cv2.cvtColor(res, cv2.COLOR_BGR2YUV_I420).tobytes())
     except (BrokenPipeError, OSError):
         falha_pipe = True
         break
@@ -127,6 +187,8 @@ while f < n_frames:
     if f % 150 == 0:
         progresso("renderizando " + str(f) + "/" + str(n_frames) + " frames...")
 cap.release()
+escritor.fechar()
+falha_pipe = falha_pipe or escritor.falhou
 try:
     proc.stdin.close()
 except OSError:

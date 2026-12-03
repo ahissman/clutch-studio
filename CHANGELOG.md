@@ -3,6 +3,21 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## ⚡ Etapa 6: render rápido
+- **Novo `studio/encoder.py`**: um lugar só decide como o vídeo é codificado. Configurações → Cortes →
+  **Render do vídeo**: "⚡ Velocidade" (padrão: `h264_nvenc` na RTX, preset p5 + AQ, CQ 21) ou "💎 Qualidade
+  máxima" (x264 slow CRF 17). Sem NVENC, ou se ele falhar no meio de um render, refaz sozinho no x264
+  (o aviso aparece no log e o status embaixo da opção diz qual está em uso).
+- O gargalo não era só o encoder. Também mudou:
+  - os quadros vão do Python para o ffmpeg já em yuv420p (metade dos bytes; o ffmpeg convertia num núcleo só);
+  - o áudio do corte **pula direto para o trecho** (antes o ffmpeg decodificava o áudio desde o começo do vídeo);
+  - ler o vídeo e montar o quadro acontecem ao mesmo tempo (threads no `write_layout`/`write_crop`);
+  - **a legenda é queimada no MESMO render** (antes era um 2º render inteiro, que ainda usava o padrão do
+    ffmpeg, x264 CRF 23, e perdia nitidez). A legenda agora é feita antes do render (ela vem do vídeo original).
+    Cortes retomados de um checkpoint antigo continuam queimando a legenda como antes (`legendaNoRender`).
+- Medido (corte de 34 s, 1080p60 → 1080×1920, com legenda): **38 s → 16 s** no ⚡ Velocidade; 38 s → 22 s no 💎.
+  Qualidade (SSIM contra o x264 slow CRF 18): NVENC 0,994 × x264 0,991. Arquivo ~2× maior (o YouTube recodifica).
+
 ## 🎬 Etapa 5: layouts 9:16 para gameplay
 - **Novo `motor/movimento.py`**: acha ONDE está a ação (~10×/s, ~3 s para 50 s de vídeo). Desconta o giro da
   câmera do jogo; em 3ª pessoa o seu personagem fica no meio, então: câmera girando → zoom no centro; câmera parada

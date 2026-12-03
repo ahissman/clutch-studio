@@ -15,7 +15,7 @@ import os
 import shutil
 import subprocess
 
-from . import cortes as mod_cortes, estado, faixas, layouts, legenda, musica, perfis, \
+from . import cortes as mod_cortes, encoder, estado, faixas, layouts, legenda, musica, perfis, \
     pipeline, proc, projeto
 
 PECA_MIN, PECA_MAX, TOTAL_MAX = 8.0, 15.0, 60.0
@@ -245,9 +245,9 @@ def _emendar(cfg, pasta, plano, arquivos, item, saida_final, saida_sem):
     args = ["ffmpeg", "-y", "-v", "error"]
     for a in arquivos:
         args += ["-i", a]
-    args += ["-filter_complex", ";".join(partes), "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "slow",
-             "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", video]
-    proc.rodar(args, log_arquivo=log, timeout=3600)
+    args += ["-filter_complex", ";".join(partes), "-map", "[v]", "-an"]
+    encoder.rodar_ffmpeg(cfg, lambda va: args + va + ["-pix_fmt", "yuv420p", "-movflags", "+faststart", video],
+                         log_arquivo=log, timeout=3600)
     # 2) áudio: voz e jogo separados (faixas do OBS) em todas as peças? senão, o som de cada peça
     fxs = [faixas.ler(x["pasta"], x["vid"]) for x in plano["pecas"]]
     separado = all(f.get("modo") == "separado" and f.get("voz") and f.get("jogo") for f in fxs)
@@ -389,7 +389,7 @@ def montar(cfg, escolha, ordem="comeco", musica_nome="canal", titulo=""):
                 estado.etapa("legendar", "pulado", "legenda desligada")
             peca = os.path.join(pasta, f"peca_{k}.mp4")
             estado.etapa("finalizar", "rodando", f"{rot}: gravando a peça…")
-            legenda.queimar(pasta, bruto, peca, ass)
+            legenda.queimar(pasta, bruto, peca, ass, cfg=cfg)
             for lixo in (bruto, os.path.join(x["pasta"], f"clip_audio_{x['vid']}_{tag}.ass"),
                          os.path.join(x["pasta"], f"clip_audio_{x['vid']}_{tag}.wav"),
                          os.path.join(x["pasta"], f"words_{x['vid']}_{tag}.json")):
