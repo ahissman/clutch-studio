@@ -821,3 +821,16 @@ form [data-cond] { transition: opacity .2s; }
   position: absolute; z-index: 2; border: 2px dashed rgba(167, 139, 250, .9); pointer-events: none;
   background: rgba(139, 92, 246, .08);
 }
+
+/* ═══════════ GameClipOS — Música (parte 1) ═══════════ */
+.aviso-direitos { background: rgba(245, 158, 11, .08); border: 1px solid rgba(245, 158, 11, .35); border-radius: 10px;
+  padding: 10px 12px; font-size: 13px; line-height: 1.45; }
+.musica-cabecalho { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; flex-wrap: wrap; }
+.musica-cabecalho .respiro { flex: 1; }
+.musica-lista { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow: auto; margin-bottom: 12px; }
+.musica-item { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto auto; align-items: center; gap: 10px;
+  padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; }
+.musica-item .nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.musica-item.escolhida { border-color: rgba(139, 92, 246, .7); background: rgba(139, 92, 246, .08); }
+.musica-item button.secundario { padding: 4px 0; }
+h4.musica-saidas { margin-top: 14px; }

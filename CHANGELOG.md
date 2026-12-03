@@ -3,6 +3,20 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Música — parte 1: escolher a música (configuração, pasta do PC, link do YouTube)
+- **Novo** `studio/musica.py`: lista as músicas de uma pasta do PC (vazio = `<pasta de trabalho>/_musicas`);
+  baixa **só o áudio** de um link do YouTube com o yt-dlp que já vem no motor (m4a, até 15 min / 60 MB);
+  `escolher()` sorteia uma música ou usa a fixa (será usada na parte 2).
+- `studio/config.py`: seção nova `musica` — ligada/desligada (padrão **desligada**), fonte, pasta, escolha
+  (sortear | sempre a mesma), volume da música (25 %), abaixar na fala, volume do jogo (100 %),
+  sincronia (**automático** | sempre | só a música) e as 2 saídas (Shorts com música + youtube.txt; TikTok/Reels sem).
+- `app.py`: rotas `GET /api/musicas`, `GET /api/musica/ouvir` (só arquivos da pasta de músicas),
+  `POST /api/musica/baixar`, `POST /api/musica/abrir-pasta`.
+- Interface: Configurações → **🎵 Música** com aviso de direitos autorais, lista com ▶ ouvir e "usar esta",
+  botão "⬇️ Baixar só o áudio", explicação de cada sincronia e aviso sobre a rádio do GTA (vem na mesma faixa
+  do jogo; dá para baixar o volume do jogo ou desligar a rádio no jogo).
+- Ainda **não** mexe no Short: a mixagem entra na parte 2 e a batida na parte 3.
+
 ## Etapa 3d — IA de visão diz o tipo do momento + sparkline em 3 cores
 - **Novo** `studio/visao_momentos.py`: tira 4 fotos de cada candidato (início, meio, pico de ação, fim) e pergunta
   à IA de visão (qwen3-vl no PC; se falhar, Claude) o **tipo** (perseguição, explosão, bug, engraçado, fail, clutch,

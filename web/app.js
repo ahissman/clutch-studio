@@ -839,6 +839,7 @@ function preencherConfig(cfg) {
     else if (el.type === "password") { el.placeholder = v || el.placeholder; el.value = ""; }
     else el.value = v ?? "";
   }
+  carregarMusicas().catch(() => {});   // GameClipOS: lista de músicas segue a pasta salva
   const yt = cfg.youtube || {};
   $("#yt-status").textContent = yt.conectado ? "conectado ✅" : "não conectado";
   $("#yt-status").className = "chip " + (yt.conectado ? "ok" : "");
@@ -1102,7 +1103,17 @@ function atualizarCondicionais() {
     "ia-visao-local": v("ia.visao") === "local",
     "ia-local": v("ia.texto") === "local" || v("ia.visao") === "local",
     "faixas-manual": v("audio.faixas") === "manual",
+    musica: !!v("musica.ativa"),
+    "musica-pasta": v("musica.fonte") === "pasta",
+    "musica-youtube": v("musica.fonte") === "youtube",
   };
+  const dicaSinc = {
+    auto: "O app mede a música: se ela tem batida marcada (eletrônica, funk, trap), o drop cai no maior impacto do clipe; se é calma (lo-fi, piano), fica só de fundo. Você não precisa escolher.",
+    sempre: "Sempre tenta encaixar o drop da música no maior impacto do clipe (explosão, batida, grito), mesmo em música calma.",
+    so_musica: "A música entra do começo, só de fundo, sem tentar casar com a ação.",
+  };
+  if ($("#musica-sincronia-dica")) $("#musica-sincronia-dica").textContent = dicaSinc[v("musica.sincronia")] || dicaSinc.auto;
+  if (window.renderMusicas) renderMusicas();
   f.querySelectorAll("[data-cond]").forEach((el) => { el.hidden = !cond[el.dataset.cond]; });
   const modo = v("publicacao.modo");
   const n = parseInt(v("publicacao.porDia") || "5", 10) || 5;
@@ -2358,4 +2369,67 @@ document.addEventListener("keydown", (e) => {
     c.focus();
     c.select();
   }
+});
+
+/* ═══════════ GameClipOS — Música (parte 1): lista, ouvir, baixar do YouTube ═══════════ */
+let musicasDados = null;
+function _mmssMusica(s) { s = Math.round(s || 0); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }
+async function carregarMusicas() {
+  const r = await getJson("/api/musicas").catch(() => null);
+  if (!r || r.erro) return;
+  musicasDados = r;
+  renderMusicas();
+}
+window.renderMusicas = function () {
+  const el = $("#musica-lista");
+  if (!el || !musicasDados) return;
+  const f = F();
+  const fixa = f.elements["musica.escolha"] && f.elements["musica.escolha"].value === "fixa";
+  const atual = f.elements["musica.arquivo"] ? f.elements["musica.arquivo"].value : "";
+  $("#musica-pasta-atual").textContent = "— " + musicasDados.pasta + (musicasDados.existe ? "" : " (pasta não existe)");
+  if (!musicasDados.musicas.length) {
+    el.innerHTML = `<div class="nav-vazio">Nenhuma música ainda. ${f.elements["musica.fonte"] && f.elements["musica.fonte"].value === "youtube"
+      ? "Cole um link acima e clique em Baixar." : "Coloque arquivos .mp3/.m4a na pasta (📂 abrir a pasta) e clique em ↻ atualizar."}</div>`;
+    return;
+  }
+  el.innerHTML = musicasDados.musicas.map((m) => {
+    const escolhida = fixa && m.nome === atual;
+    return `<div class="musica-item${escolhida ? " escolhida" : ""}">
+      <button type="button" class="secundario" data-ouvir="${escapa(m.nome)}" title="ouvir">▶</button>
+      <span class="nome" title="${escapa(m.nome)}">${escapa(m.nome)}</span>
+      <span class="sublabel">${_mmssMusica(m.duracao)}</span>
+      ${fixa ? `<button type="button" class="link" data-usar="${escapa(m.nome)}">${escolhida ? "✓ esta" : "usar esta"}</button>` : ""}
+    </div>`;
+  }).join("");
+};
+$("#musica-lista").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const player = $("#musica-player");
+  if (b.dataset.ouvir) {
+    const src = "/api/musica/ouvir?nome=" + encodeURIComponent(b.dataset.ouvir);
+    if (!player.paused && player.dataset.nome === b.dataset.ouvir) { player.pause(); b.textContent = "▶"; return; }
+    document.querySelectorAll("#musica-lista [data-ouvir]").forEach((x) => (x.textContent = "▶"));
+    player.src = src; player.dataset.nome = b.dataset.ouvir; player.play().catch(() => toast("não consegui tocar essa música"));
+    b.textContent = "⏸";
+  } else if (b.dataset.usar) {
+    F().elements["musica.arquivo"].value = b.dataset.usar;
+    renderMusicas();
+    toast("Música escolhida — clique em Salvar para guardar.");
+  }
+});
+$("#btn-musica-atualizar").addEventListener("click", () => carregarMusicas());
+$("#btn-musica-pasta").addEventListener("click", () => post("/api/musica/abrir-pasta", {}));
+$("#btn-musica-baixar").addEventListener("click", async (e) => {
+  const link = $("#musica-link").value.trim();
+  if (!link) return toast("Cole o link do YouTube primeiro.");
+  const b = e.currentTarget;
+  b.disabled = true; b.textContent = "⏳ baixando…";
+  const r = await post("/api/musica/baixar", { link }).catch(() => ({ erro: "o app não respondeu" }));
+  b.disabled = false; b.textContent = "⬇️ Baixar só o áudio";
+  if (r.erro) return toast(r.erro);
+  $("#musica-link").value = "";
+  musicasDados = r.lista;
+  renderMusicas();
+  toast(`Baixada: ${r.musica.nome} (${_mmssMusica(r.musica.duracao)})`);
 });

@@ -490,6 +490,77 @@
         </div>
       </div>
 
+      <div class="painel" id="sec-musica">
+        <h3>🎵 Música</h3>
+        <label class="linha-check"><input type="checkbox" name="musica.ativa"> Colocar música de fundo nos Shorts</label>
+        <div data-cond="musica">
+          <p class="aviso-direitos">⚠️ <b>Direitos autorais:</b> música famosa pode levar reivindicação (Content ID). Num Short de
+            <b>mais de 1 minuto</b> isso <b>bloqueia</b> o vídeo. Prefira músicas sem direitos (Biblioteca de áudio do YouTube,
+            NCS…) ou deixe o Short com até 60 s. No TikTok/Reels a música é colocada no próprio app (licenciada).</p>
+          <div class="grade">
+            <label>De onde vem a música
+              <select name="musica.fonte">
+                <option value="pasta">📁 uma pasta do meu PC</option>
+                <option value="youtube">🔗 link do YouTube (baixo só o áudio)</option>
+              </select>
+            </label>
+            <label>Qual música usar
+              <select name="musica.escolha">
+                <option value="aleatoria">sortear uma da lista em cada Short</option>
+                <option value="fixa">sempre a mesma (escolha na lista abaixo)</option>
+              </select>
+            </label>
+          </div>
+          <div class="grade" data-cond="musica-pasta">
+            <label>Pasta das músicas <span class="sublabel">(vazio = a pasta de músicas do app)</span>
+              <input name="musica.pasta" type="text" placeholder="ex.: C:\Users\voce\Music\Shorts">
+            </label>
+          </div>
+          <div data-cond="musica-youtube">
+            <div class="linha-botoes">
+              <input id="musica-link" type="url" placeholder="cole o link do YouTube da música" style="flex:1;min-width:240px">
+              <button type="button" id="btn-musica-baixar" class="secundario">⬇️ Baixar só o áudio</button>
+            </div>
+            <p class="dica">O áudio vai para a pasta de músicas do app e entra na lista abaixo. Limite: vídeos de até 15 min.</p>
+          </div>
+          <input type="hidden" name="musica.arquivo">
+          <div class="musica-cabecalho">
+            <b>Músicas disponíveis</b> <span id="musica-pasta-atual" class="sublabel"></span>
+            <span class="respiro"></span>
+            <button type="button" id="btn-musica-atualizar" class="link">↻ atualizar</button>
+            <button type="button" id="btn-musica-pasta" class="link">📂 abrir a pasta</button>
+          </div>
+          <div id="musica-lista" class="musica-lista"></div>
+          <audio id="musica-player" preload="none"></audio>
+          <div class="grade">
+            <label>Volume da música (%) <span class="sublabel">(por baixo da gameplay; 20–30 % costuma ficar bom)</span>
+              <input name="musica.volume" type="number" min="0" max="100" step="5">
+            </label>
+            <label>Volume do som do jogo (%) <span class="sublabel">(0 = sem som do jogo)</span>
+              <input name="musica.volumeJogo" type="number" min="0" max="100" step="5">
+            </label>
+          </div>
+          <label class="linha-check"><input type="checkbox" name="musica.abaixarNaFala"> Abaixar a música quando eu falo (usa a faixa da sua voz do OBS)</label>
+          <p class="dica">📻 <b>Rádio do GTA:</b> o OBS grava a rádio junto com o som do jogo, na mesma faixa, então não dá para tirar só ela.
+            Com música ligada, o melhor é desligar a rádio no jogo, ou baixar o "Volume do som do jogo" acima.</p>
+          <div class="grade">
+            <label>Sincronia com a batida
+              <select name="musica.sincronia">
+                <option value="auto">automático (recomendado) — o app decide</option>
+                <option value="sempre">sempre sincronizar com a batida</option>
+                <option value="so_musica">só a música de fundo (sem sincronia)</option>
+              </select>
+            </label>
+            <div></div>
+          </div>
+          <p class="dica" id="musica-sincronia-dica"></p>
+          <h4 class="musica-saidas">O que sai de cada corte</h4>
+          <label class="linha-check"><input type="checkbox" name="musica.saidaShorts"> <span>🎬 YouTube Shorts <b>com música</b> + arquivo <code>youtube.txt</code> (título, descrição, hashtags e dicas)</span></label>
+          <label class="linha-check"><input type="checkbox" name="musica.saidaSemMusica"> <span>📱 TikTok / Reels <b>sem música</b> e sem texto (a música você põe no próprio app)</span></label>
+          <p class="dica">A imagem é renderizada uma vez só; as duas versões mudam apenas o áudio.</p>
+        </div>
+      </div>
+
       <div class="painel" id="sec-publicacao">
         <h3>📺 Publicação</h3>
         <div class="grade">

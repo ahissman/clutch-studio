@@ -82,6 +82,20 @@ PADRAO = {
         "faixaVoz": 2,                # padrão do OBS do usuário: 1 = mistura, 2 = microfone, 3 = jogo
         "faixaJogo": 3,
     },
+    "musica": {
+        # GameClipOS (Música, parte 1): música de fundo dos Shorts — desligada por padrão
+        "ativa": False,
+        "fonte": "pasta",             # pasta = músicas de uma pasta do PC | youtube = baixa o áudio de um link
+        "pasta": "",                  # vazio = <pastaBase>/_musicas (onde também caem os downloads)
+        "escolha": "aleatoria",       # aleatoria = sorteia uma por Short | fixa = sempre `arquivo`
+        "arquivo": "",
+        "volume": 25,                 # % do volume da música por baixo da gameplay
+        "abaixarNaFala": True,        # abaixa a música quando você fala (usa a faixa da voz)
+        "volumeJogo": 100,            # % do som do jogo (0 = tira o som do jogo, inclusive a rádio do GTA)
+        "sincronia": "auto",          # auto = o app decide | sempre = sincroniza com a batida | so_musica = só fundo
+        "saidaShorts": True,          # gera a versão YouTube Shorts COM música + youtube.txt
+        "saidaSemMusica": True,       # gera a versão TikTok/Reels SEM música e sem texto
+    },
     "ia": {
         # cada função de IA escolhe onde roda: nuvem (Claude pela assinatura) ou local (Ollama, GPU do usuário)
         "texto": "local",             # GameClipOS: Ollama por padrão (nuvem = Claude, opcional e desligada)
@@ -124,7 +138,7 @@ PADRAO = {
 }
 
 CHAVES_SECRETAS = [("chaves", "openai"), ("youtube", "clientSecret")]
-CAMPOS_CAMINHO = [("motor", "python"), ("avancado", "pastaBase"), ("avancado", "cookies")]
+CAMPOS_CAMINHO = [("motor", "python"), ("avancado", "pastaBase"), ("avancado", "cookies"), ("musica", "pasta")]
 
 
 def _merge(base, extra):
@@ -450,6 +464,17 @@ def atualizar(parcial, canal_id=None):
         au["faixas"] = au.get("faixas") if au.get("faixas") in ("auto", "manual", "misturado") else "auto"
         au["faixaVoz"] = _int(au.get("faixaVoz"), 2, 1, 6)
         au["faixaJogo"] = _int(au.get("faixaJogo"), 3, 1, 6)
+        mu = novo["musica"]
+        mu["ativa"] = bool(mu.get("ativa", False))
+        mu["fonte"] = mu.get("fonte") if mu.get("fonte") in ("pasta", "youtube") else "pasta"
+        mu["escolha"] = mu.get("escolha") if mu.get("escolha") in ("aleatoria", "fixa") else "aleatoria"
+        mu["arquivo"] = os.path.basename(str(mu.get("arquivo") or ""))
+        mu["volume"] = _int(mu.get("volume"), 25, 0, 100)
+        mu["volumeJogo"] = _int(mu.get("volumeJogo"), 100, 0, 100)
+        mu["abaixarNaFala"] = bool(mu.get("abaixarNaFala", True))
+        mu["sincronia"] = mu.get("sincronia") if mu.get("sincronia") in ("auto", "sempre", "so_musica") else "auto"
+        mu["saidaShorts"] = bool(mu.get("saidaShorts", True))
+        mu["saidaSemMusica"] = bool(mu.get("saidaSemMusica", True))
         tr = novo["transcricao"]
         tr["device"] = tr.get("device") if tr.get("device") in ("auto", "cuda", "cpu") else "auto"
         tr["modo"] = "local"     # GameClipOS: não existe mais transcrição na nuvem

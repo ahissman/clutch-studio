@@ -40,7 +40,7 @@ else:
         pass
 
 from studio import (NOME, VERSAO, atualizacoes, config, cortes as mod_cortes, estado, fila, ia,  # noqa: E402
-                    instalar_deps, perfis, pipeline, proc, projeto, ranking, video, youtube)
+                    instalar_deps, musica, perfis, pipeline, proc, projeto, ranking, video, youtube)
 
 PASTA_WEB = os.path.join(RAIZ, "web")
 PORTA_PADRAO = 8480            # GameClipOS (8479 = ClipOS original — nunca usar)
@@ -751,6 +751,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(perfis.carregar((q.get("id") or [""])[0]))
             if rota == "/api/arquivo":
                 return self._servir_arquivo(url)
+            # GameClipOS (Música, parte 1)
+            if rota == "/api/musicas":
+                return self._json(musica.listar(config.carregar()))
+            if rota == "/api/musica/ouvir":
+                q = urllib.parse.parse_qs(url.query)
+                try:
+                    caminho = musica.caminho_seguro(config.carregar(), (q.get("nome") or [""])[0])
+                except RuntimeError:
+                    return self.send_error(404)
+                return self._enviar_arquivo(caminho)
             if rota == "/oauth2/callback":
                 return self._oauth_callback(url)
             self.send_error(404)
@@ -797,6 +807,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         base = config.carregar()["avancado"]["pastaBase"]
         caminho = os.path.join(base, pasta_nome, nome)
+        return self._enviar_arquivo(caminho)
+
+    def _enviar_arquivo(self, caminho):
         if not os.path.isfile(caminho):
             return self.send_error(404)
         tipo = mimetypes.guess_type(caminho)[0] or "application/octet-stream"
@@ -1009,6 +1022,13 @@ class Handler(BaseHTTPRequestHandler):
                 cfg = config.carregar()
                 cfg["youtube"]["tokens"] = None
                 config.salvar(cfg)
+                return self._json({"ok": True})
+            if rota == "/api/musica/baixar":
+                cfg = config.carregar()
+                item = musica.baixar_link(cfg, self._ler_corpo().get("link"))
+                return self._json({"ok": True, "musica": item, "lista": musica.listar(cfg)})
+            if rota == "/api/musica/abrir-pasta":
+                _abrir_no_sistema(musica.pasta_da_fonte(config.carregar()))
                 return self._json({"ok": True})
             if rota == "/api/abrir-pasta":
                 corpo = self._ler_corpo()
