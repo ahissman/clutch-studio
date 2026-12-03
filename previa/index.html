@@ -255,6 +255,35 @@ h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.01em;margin:
 .bolinhas i{width:8px;height:8px;border-radius:50%;background:var(--line);transition:background .2s,width .2s}
 .bolinhas i.on{background:var(--clutch);width:20px;border-radius:9px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:10px 16px;box-shadow:var(--shadow);z-index:60;display:flex;gap:10px;align-items:center;animation:sobe .25s var(--ease)}
+.plats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.plat-op{display:flex;gap:10px;text-align:left;padding:11px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--ground);transition:border-color .15s,background .15s}
+.plat-op:hover:not(:disabled){border-color:#3a414b}
+.plat-op.on{border-color:var(--clutch);background:var(--clutch-soft)}
+.plat-op:disabled{opacity:.38;cursor:not-allowed}
+.plat-op .ck{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--line);display:grid;place-items:center;flex:none;margin-top:2px}
+.plat-op .ck .ico{width:13px;height:13px;opacity:0;stroke-width:2.6}
+.plat-op.on .ck{background:var(--clutch);border-color:var(--clutch);color:var(--clutch-ink)}
+.plat-op.on .ck .ico{opacity:1}
+.plat-op b{display:block;font-size:13.5px}
+.plat-op span span{color:var(--muted);font-size:12px}
+.sug{margin-top:16px;padding:14px;border:1px dashed #3a414b;border-radius:var(--r)}
+.sug .dica{display:block;margin-top:8px}
+.sug-grupo{margin-top:14px}
+.sug-grupo .rot{display:flex;align-items:center;gap:8px}
+.sug-grupo .rot button{font-size:12px;color:var(--clutch);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chipz{border:1px solid var(--line);background:var(--raised);border-radius:99px;padding:4px 11px;font-size:12.5px;color:var(--text);transition:all .15s}
+.chipz:hover{border-color:var(--clutch)}
+.chipz.usado{background:var(--clutch-soft);border-color:rgba(200,240,49,.5);color:var(--clutch)}
+.carregando{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--clutch);border-radius:50%;animation:gira .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes gira{to{transform:rotate(360deg)}}
+.cor-p{width:22px;height:22px}
+.emo-ex{display:grid;gap:4px;margin-top:8px;font-size:12px;color:var(--muted)}
+.emo-ex b{display:inline-block;width:52px;color:var(--text);font-weight:600}
+.emo-ex code{font:900 12px "Arial Black",sans-serif;color:#fff}
+.fundo-leg{padding:.12em .35em;border-radius:8px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.pos-ok{color:#8ff0bf}
+.mus-p{margin-top:10px}
 .faixa-previa{background:var(--flare-soft);color:#ffc4b5;border-bottom:1px solid rgba(255,107,74,.3);font-size:12.5px;text-align:center;padding:5px}
 </style>
 </head>
@@ -422,13 +451,14 @@ h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.01em;margin:
     <!-- 3 cortes -->
     <div class="bloco passo-p" data-p="3" hidden>
       <h2>3 · Cortes</h2>
-      <div class="form-grid">
-        <div class="campo"><span class="rot">Duração de cada Short</span>
-          <div class="intervalo"><input class="inp num" value="25"> até <input class="inp num" value="45"> segundos</div>
-          <p class="dica">Aprendido com você: seus aprovados ficam entre 28 e 35 s.</p></div>
-        <div class="campo"><span class="rot">Formato</span>
-          <div class="seg" data-seg><button class="on">Short 9:16</button><button>Vídeo 16:9</button></div></div>
-      </div>
+      <div class="campo"><span class="rot">Formato</span>
+        <div class="seg" id="formato"><button class="on" data-f="v">Em pé 9:16 (Shorts, TikTok, Reels)</button><button data-f="h">Deitado 16:9 (YouTube normal)</button></div></div>
+      <div class="campo"><span class="rot">Para qual plataforma?</span>
+        <div class="plats" id="plats"></div>
+        <p class="dica" id="plat-nota"></p></div>
+      <div class="campo"><span class="rot">Duração de cada corte</span>
+        <div class="intervalo"><input class="inp num" id="dmin" value="25"> até <input class="inp num" id="dmax" value="45"> segundos <button class="btn btn-sec" id="usar-sug" style="padding:7px 12px">Usar a sugestão</button></div>
+        <p class="dica" id="dur-nota"></p></div>
       <div class="campo"><span class="rot">Layout padrão</span>
         <div class="layouts" id="layouts">
           <button class="lay on"><div class="fig"><i class="j"></i></div>Gameplay com zoom</button>
@@ -451,11 +481,20 @@ h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.01em;margin:
           <p class="dica">Clique num estilo e veja ao lado como fica no celular.</p>
           <div class="presets" id="presets"></div>
           <div class="form-grid">
-            <div class="campo"><span class="rot">Palavras por vez</span><div class="seg" data-seg id="ppv"><button>1</button><button>2</button><button class="on">3</button><button>4</button></div></div>
+            <div class="campo"><span class="rot">Posição</span><div class="seg" id="c-pos"><button data-v="topo">Topo</button><button data-v="centro">Centro</button><button data-v="rodape">Rodapé</button></div>
+              <p class="dica">Topo e rodapé se ajustam sozinhos para não ficar embaixo dos botões do app.</p></div>
+            <div class="campo"><span class="rot">Tamanho da letra <span class="dica num" id="tam-v" style="font-weight:400"></span></span><input type="range" id="c-tam" min="14" max="36" style="width:100%;accent-color:var(--clutch)"></div>
+            <div class="campo"><span class="rot">Palavras por vez</span><div class="seg" id="c-ppv"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
             <div class="campo"><span class="rot">Cor da palavra falada</span><div class="cores" id="cores"></div></div>
-            <div class="campo"><span class="rot">Letras</span><div class="seg" data-seg id="caixa"><button class="on" title="maiúsculas">ABC</button><button title="normal">Abc</button></div></div>
-            <div class="campo"><span class="rot">Emojis</span><div class="seg" data-seg id="emoji"><button>Sem</button><button class="on">Poucos</button></div></div>
+            <div class="campo"><span class="rot">Contorno nas letras</span><div class="seg" id="c-contorno"><button data-v="0">Sem</button><button data-v="1">Fino</button><button data-v="2">Grosso</button></div>
+              <div class="cores" id="cores-contorno" style="margin-top:8px"></div></div>
+            <div class="campo"><span class="rot">Fundo atrás da legenda</span><div class="seg" id="c-fundo"><button data-v="0">Sem</button><button data-v="1">Retângulo</button></div>
+              <div id="op-wrap" style="margin-top:8px"><input type="range" id="c-op" min="20" max="90" style="width:100%;accent-color:var(--clutch)"><span class="dica num" id="op-v"></span></div></div>
+            <div class="campo"><span class="rot">Letras</span><div class="seg" id="c-mai"><button data-v="1" title="maiúsculas">ABC</button><button data-v="0" title="normal">Abc</button></div></div>
+            <div class="campo"><span class="rot">Emojis</span><div class="seg" id="c-emoji"><button data-v="sem">Sem</button><button data-v="poucos">Poucos</button><button data-v="muitos">Muitos</button></div>
+              <div class="emo-ex"><span><b>Sem</b><code>CAIU DE CARA</code></span><span><b>Poucos</b><code>CAIU DE CARA 😂</code></span><span><b>Muitos</b><code>MANO 😳 CAIU 😂 NO CHÃO 💥</code></span></div></div>
           </div>
+          <button class="btn btn-sec" id="salvar-estilo" style="margin-top:14px"><svg class="ico"><use href="#i-save"/></svg>Salvar como meu estilo</button>
           <div class="campo"><label for="topo-in">Texto no topo <span class="dica" style="font-weight:400">(gancho dos 2 primeiros segundos)</span></label>
             <input class="inp" id="topo-in" value="ELE NÃO ESPERAVA ISSO 😳"></div>
           <div class="dica-box"><svg class="ico"><use href="#i-info"/></svg><span>As áreas listradas em vermelho ficam atrás dos botões do app. Deixe a legenda e o texto fora delas.</span></div>
@@ -480,6 +519,16 @@ h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.01em;margin:
     <div class="bloco passo-p" data-p="5" hidden>
       <h2>5 · Música</h2>
       <div class="chave" style="margin-top:6px"><div class="txt"><b>Música de fundo no YouTube Shorts</b><span>O TikTok/Reels recebem a versão sem música, para você pôr a música do próprio app.</span></div><button class="sw on"></button></div>
+      <div class="campo"><span class="rot">De onde vem a música?</span>
+        <div class="seg" id="mus-fonte"><button class="on" data-v="auto">Escolha automática</button><button data-v="arquivo">Arquivo do meu PC</button><button data-v="link">Link da música</button></div>
+        <div class="mus-p" data-m="auto"><p class="dica" style="margin:0">O app escolhe, da sua pasta de músicas, a que combina com o clima de cada corte.</p></div>
+        <div class="mus-p" data-m="arquivo" hidden><div class="ou" style="margin-top:0"><input class="inp" placeholder="C:\Users\…\Música\minha-musica.mp3" aria-label="arquivo da música"><button class="btn btn-sec"><svg class="ico"><use href="#i-folder"/></svg>Procurar</button></div>
+          <div class="seg" style="margin-top:8px" data-seg><button class="on">A mesma em todos os cortes</button><button>Só neste vídeo</button></div>
+          <p class="dica">mp3, wav ou m4a.</p></div>
+        <div class="mus-p" data-m="link" hidden><div class="ou" style="margin-top:0"><input class="inp" placeholder="cole o link (YouTube, SoundCloud…)" aria-label="link da música"><button class="btn btn-sec"><svg class="ico"><use href="#i-link"/></svg>Testar link</button></div>
+          <p class="dica">O app baixa só o áudio e mostra o nome da música para você conferir.</p></div>
+        <div class="dica-box" style="background:rgba(245,184,61,.1);border-color:rgba(245,184,61,.35);color:#f7dca0"><svg class="ico" style="color:var(--warn)"><use href="#i-info"/></svg><span>Música com direitos autorais pode bloquear o Short ou tirar a monetização. Prefira a Biblioteca de Áudio do YouTube ou músicas livres.</span></div>
+      </div>
       <div class="form-grid">
         <div class="campo"><span class="rot">Clima</span><div class="seg" data-seg><button class="on">Combina com o momento</button><button>Tensão</button><button>Engraçado</button><button>Pesado</button></div></div>
         <div class="campo"><span class="rot">Volume</span><input type="range" min="0" max="100" value="22" style="width:100%;accent-color:var(--clutch)"><p class="dica">22% · abaixa sozinha quando você fala</p></div>
@@ -581,12 +630,17 @@ h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.01em;margin:
       <div class="bloco"><h2>Perfil do canal</h2><p class="dica">A IA usa isso para escolher momentos e escrever os títulos.</p>
         <div class="form-grid">
           <div class="campo"><label>Nome</label><input class="inp" value="Yogui"></div>
-          <div class="campo"><label>Jogo principal</label><select class="inp"><option>GTA 6</option><option>Outro…</option></select></div>
-          <div class="campo"><label>Nicho</label><input class="inp" value="gameplay engraçada de GTA"></div>
-          <div class="campo"><label>Tom</label><div class="seg" data-seg><button class="on">Divertido</button><button>Sério</button><button>Caótico</button></div></div>
+          <div class="campo"><label for="jogo">Jogo principal</label><input class="inp" id="jogo" list="jogos" value="GTA 6" placeholder="escreva o nome do jogo"><datalist id="jogos"><option>GTA 6</option><option>Dead by Daylight</option><option>Fortnite</option><option>Minecraft</option><option>Valorant</option><option>EA Sports FC 26</option></datalist></div>
+          <div class="campo"><label for="f-nicho">Nicho</label><input class="inp" id="f-nicho" value="gameplay engraçada de GTA"></div>
+          <div class="campo"><label>Tom</label><div class="seg" data-seg id="f-tom"><button class="on">Divertido</button><button>Sério</button><button>Caótico</button></div></div>
         </div>
-        <div class="campo"><label>Hashtags do canal</label><input class="inp" value="#gta6 #gtavi #gameplaybr"></div>
-        <div class="campo"><label>Palavras que valem ouro no seu jogo</label><textarea class="inp" rows="2">polícia, foge, explodiu, wasted, mano</textarea><p class="dica">Quando você ou o jogo falam isso, o momento ganha pontos.</p></div>
+        <div class="sug" id="sug-box">
+          <button class="btn btn-sec" id="buscar-sug"><svg class="ico"><use href="#i-spark"/></svg>Buscar sugestões na internet para este jogo</button>
+          <span class="dica" id="sug-status">Pesquisa o jogo e sugere nicho, tom, hashtags e palavras que valem ouro. <b>Nada é aplicado sozinho:</b> você clica no que quiser usar.</span>
+          <div id="sug-res"></div>
+        </div>
+        <div class="campo"><label for="f-tags">Hashtags do canal</label><input class="inp" id="f-tags" value="#gta6 #gtavi #gameplaybr"></div>
+        <div class="campo"><label for="f-palavras">Palavras que valem ouro no seu jogo</label><textarea class="inp" id="f-palavras" rows="2">polícia, foge, explodiu, wasted, mano</textarea><p class="dica">Quando você ou o jogo falam isso, o momento ganha pontos.</p></div>
       </div>
       <div class="bloco aprendi"><h2>Aprendido com você</h2><p class="dica">Confirme o que quer aplicar. Dá para voltar atrás a qualquer hora.</p>
         <ul>
@@ -689,36 +743,115 @@ $("#sub-editados").addEventListener("click",e=>{const b=e.target.closest(".op");
 $("#add-ref").onclick=()=>{const d=$("#refs .ref").cloneNode(true); d.querySelector("input").value=""; d.querySelector("input").placeholder="cole outro link"; $("#refs").appendChild(d);};
 
 /* legenda ao vivo */
-const PRESETS={gameplay:{nome:"Gameplay",fonte:"'Arial Black'",cor:"#FFE14A",tam:22,ppv:3},classico:{nome:"Clássico",fonte:"'Arial Black'",cor:"#FFFFFF",tam:26,ppv:1},impacto:{nome:"Impacto",fonte:"Impact",cor:"#59F07A",tam:30,ppv:2},minimo:{nome:"Mínimo",fonte:"Bahnschrift",cor:"#FFFFFF",tam:17,ppv:4}};
-let est={preset:"gameplay",cor:"#FFE14A",ppv:3,mai:true,plat:"shorts"};
-$("#presets").innerHTML=Object.entries(PRESETS).map(([k,p])=>`<button class="preset ${k===est.preset?"on":""}" data-k="${k}"><span style="font-family:${p.fonte};color:${k==="classico"?"#fff":p.cor}">AÍ MANO</span><small>${p.nome}</small></button>`).join("");
-$("#presets").onclick=e=>{const b=e.target.closest(".preset"); if(!b)return; const p=PRESETS[b.dataset.k]; est.preset=b.dataset.k; est.cor=p.cor; est.ppv=p.ppv; $$(".preset").forEach(x=>x.classList.toggle("on",x===b)); [...$("#ppv").children].forEach(x=>x.classList.toggle("on",+x.textContent===p.ppv)); pintarCores(); legenda();};
-const CORES=["#FFE14A","#59F07A","#5AB4FF","#FF6B4A","#FFFFFF"];
-function pintarCores(){$("#cores").innerHTML=CORES.map(c=>`<button class="cor ${c===est.cor?"on":""}" style="background:${c}" data-c="${c}" aria-label="cor ${c}"></button>`).join("");}
-$("#cores").onclick=e=>{const b=e.target.closest(".cor"); if(!b)return; est.cor=b.dataset.c; pintarCores(); legenda();};
-$("#ppv").addEventListener("click",e=>{const b=e.target.closest("button"); if(b){est.ppv=+b.textContent; legenda();}});
-$("#caixa").addEventListener("click",e=>{const b=e.target.closest("button"); if(b){est.mai=b.textContent==="ABC"; legenda();}});
-$("#topo-in").oninput=legenda;
+const PRESETS={
+  gameplay:{nome:"Gameplay",fonte:"'Arial Black'",cor:"#FFE14A",tam:22,ppv:3,contorno:2,corContorno:"#000000",fundo:0,op:60,efeito:"",modo:""},
+  classico:{nome:"Clássico",fonte:"'Arial Black'",cor:"#FFFFFF",tam:26,ppv:1,contorno:2,corContorno:"#000000",fundo:0,op:60,efeito:"",modo:""},
+  impacto:{nome:"Impacto",fonte:"Impact",cor:"#59F07A",tam:30,ppv:2,contorno:2,corContorno:"#000000",fundo:0,op:60,efeito:"",modo:""},
+  caixa:{nome:"Caixa",fonte:"Bahnschrift",cor:"#FFE14A",tam:20,ppv:3,contorno:0,corContorno:"#000000",fundo:1,op:60,efeito:"",modo:""},
+  karaoke:{nome:"Karaokê",fonte:"'Arial Black'",cor:"#5AB4FF",tam:21,ppv:4,contorno:2,corContorno:"#000000",fundo:0,op:60,efeito:"",modo:"karaoke"},
+  neon:{nome:"Neon",fonte:"Impact",cor:"#FF4FD8",tam:28,ppv:2,contorno:1,corContorno:"#2A0030",fundo:0,op:60,efeito:"neon",modo:""},
+  sombra:{nome:"Sombra",fonte:"Bahnschrift",cor:"#FFE14A",tam:23,ppv:3,contorno:0,corContorno:"#000000",fundo:0,op:60,efeito:"sombra",modo:""},
+  minimo:{nome:"Mínimo",fonte:"Bahnschrift",cor:"#FFFFFF",tam:17,ppv:4,contorno:1,corContorno:"#000000",fundo:0,op:60,efeito:"",modo:""}};
+let est=Object.assign({preset:"gameplay",pos:"rodape",mai:1,emoji:"poucos",plat:"todas"},PRESETS.gameplay);
+function sombras(e){const sh=[]; if(+e.contorno){const w=+e.contorno===1?1.5:3; for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]])sh.push(`${(dx*w).toFixed(1)}px ${(dy*w).toFixed(1)}px 0 ${e.corContorno}`);}
+  if(e.efeito==="neon")sh.push(`0 0 8px ${e.cor}`,`0 0 18px ${e.cor}`); if(e.efeito==="sombra")sh.push("0 4px 8px rgba(0,0,0,.95)","0 2px 2px rgba(0,0,0,.8)"); return sh.join(",")||"none";}
+function rgbaFundo(e){return `rgba(0,0,0,${(e.op/100).toFixed(2)})`;}
+$("#presets").innerHTML=Object.entries(PRESETS).map(([k,p])=>{const t=`<span style="font-family:${p.fonte};font-size:14px;color:${p.modo||k==="classico"?"#fff":p.cor};text-shadow:${sombras(p)};${p.fundo?`background:${rgbaFundo(p)};padding:2px 6px;border-radius:5px;`:""}">AÍ MANO</span>`;
+  return `<button class="preset" data-k="${k}"><span style="text-shadow:none">${t}</span><small>${p.nome}</small></button>`;}).join("");
+$("#presets").onclick=e=>{const b=e.target.closest(".preset"); if(!b)return; Object.assign(est,PRESETS[b.dataset.k],{preset:b.dataset.k}); sincronizar(); legenda();};
+const CORES=["#FFE14A","#59F07A","#5AB4FF","#FF6B4A","#FF4FD8","#FFFFFF"], CORES_C=["#000000","#FFFFFF","#2A0030","#0B2A5C"];
+function marcar(id,v){[...$(id).children].forEach(x=>x.classList.toggle("on",x.dataset.v===String(v)));}
+function sincronizar(){
+  $$(".preset").forEach(x=>x.classList.toggle("on",x.dataset.k===est.preset));
+  marcar("#c-pos",est.pos); marcar("#c-ppv",est.ppv); marcar("#c-contorno",est.contorno); marcar("#c-fundo",est.fundo); marcar("#c-mai",est.mai); marcar("#c-emoji",est.emoji);
+  $("#c-tam").value=est.tam; $("#tam-v").textContent=est.tam+" px"; $("#c-op").value=est.op; $("#op-v").textContent=`transparência: ${100-est.op}%`;
+  $("#op-wrap").hidden=!+est.fundo; $("#cores-contorno").hidden=!+est.contorno;
+  $("#cores").innerHTML=CORES.map(c=>`<button class="cor ${c===est.cor?"on":""}" style="background:${c}" data-c="${c}" aria-label="cor ${c}"></button>`).join("");
+  $("#cores-contorno").innerHTML=CORES_C.map(c=>`<button class="cor cor-p ${c===est.corContorno?"on":""}" style="background:${c};outline:1px solid #444" data-c="${c}" aria-label="contorno ${c}"></button>`).join("");}
+function ligarSeg(id,campo,num){$(id).addEventListener("click",e=>{const b=e.target.closest("button"); if(!b)return; est[campo]=num?+b.dataset.v:b.dataset.v; sincronizar(); legenda();});}
+ligarSeg("#c-pos","pos"); ligarSeg("#c-ppv","ppv",1); ligarSeg("#c-contorno","contorno",1); ligarSeg("#c-fundo","fundo",1); ligarSeg("#c-mai","mai",1); ligarSeg("#c-emoji","emoji");
+$("#c-tam").oninput=e=>{est.tam=+e.target.value; sincronizar(); legenda();};
+$("#c-op").oninput=e=>{est.op=+e.target.value; sincronizar(); legenda();};
+$("#cores").onclick=e=>{const b=e.target.closest(".cor"); if(b){est.cor=b.dataset.c; sincronizar(); legenda();}};
+$("#cores-contorno").onclick=e=>{const b=e.target.closest(".cor"); if(b){est.corContorno=b.dataset.c; sincronizar(); legenda();}};
+$("#salvar-estilo").onclick=()=>toast("Prévia: o estilo viraria um preset seu, que aparece junto com os outros.");
+$("#topo-in").oninput=()=>legenda();
 const FALA="aí eu falei mano ele vai cair e ele caiu de cara no chão".split(" ");
+const EMO={mano:"😳",caiu:"😂","chão":"💥"};
 let iw=0;
-function legenda(){
-  const p=PRESETS[est.preset], n=est.ppv, ini=Math.floor(iw/n)*n, grupo=FALA.slice(ini,ini+n);
-  const cap=$("#cap");
-  cap.style.font=`900 ${p.tam}px/1.15 ${p.fonte},sans-serif`;
-  cap.style.textShadow=est.preset==="minimo"?"0 1px 3px rgba(0,0,0,.9)":"0 0 4px #000,0 0 4px #000,0 0 4px #000";
-  cap.innerHTML=grupo.map((w,k)=>{const t=est.mai?w.toUpperCase():w; const fal=ini+k===iw; return `<span class="w ${fal?"dz":""}" style="color:${fal&&n>1?est.cor:(n===1?est.cor:"#fff")}">${t}</span>`;}).join("");
-  $("#topo-txt").textContent=$("#topo-in").value;
-}
-setInterval(()=>{iw=(iw+1)%FALA.length; if(!$('[data-view="novo"]').hidden && passo===4)legenda();},420);
-pintarCores(); legenda();
-const ZONAS={shorts:{t:13,b:24,d:[14,38,60],nome:"YouTube Shorts"},tiktok:{t:9,b:27,d:[13,32,62],nome:"TikTok"},reels:{t:11,b:22,d:[12,40,56],nome:"Instagram Reels"}};
-function zonas(){const z=ZONAS[est.plat];
+const ZONAS={shorts:{t:13,b:24,r:14,rt:38,nome:"Shorts"},tiktok:{t:9,b:27,r:13,rt:32,nome:"TikTok"},reels:{t:11,b:22,r:12,rt:40,nome:"Reels"}};
+function zonaAtual(){const ks=est.plat==="todas"?[...sel].filter(k=>ZONAS[k]):[est.plat]; const z={t:0,b:0,r:0,rt:100,nomes:[]};
+  (ks.length?ks:["shorts"]).forEach(k=>{const a=ZONAS[k]; z.t=Math.max(z.t,a.t); z.b=Math.max(z.b,a.b); z.r=Math.max(z.r,a.r); z.rt=Math.min(z.rt,a.rt); z.nomes.push(a.nome);}); return z;}
+function zonas(){const z=zonaAtual();
   Object.assign($("#sz-top").style,{left:0,right:0,top:0,height:z.t+"%"});
   Object.assign($("#sz-bot").style,{left:0,right:0,bottom:0,height:z.b+"%"});
-  Object.assign($("#sz-dir").style,{right:0,width:z.d[0]+"%",top:z.d[1]+"%",height:(100-z.b-z.d[1])+"%"});
-  $("#nota-seg").innerHTML=`${z.nome}: legenda <b>fora</b> das listras. Medidas aproximadas.`;}
-$("#plat").onclick=e=>{const b=e.target.closest("button"); if(!b)return; est.plat=b.dataset.p; [...$("#plat").children].forEach(x=>x.classList.toggle("on",x===b)); zonas();};
-zonas();
+  Object.assign($("#sz-dir").style,{right:0,width:z.r+"%",top:z.rt+"%",height:(100-z.b-z.rt)+"%"});}
+function legenda(){
+  const n=est.ppv, ini=Math.floor(iw/n)*n, grupo=FALA.slice(ini,ini+n), cap=$("#cap"), tt=$("#topo-txt"), tela=$("#tela-leg");
+  cap.style.font=`900 ${est.tam}px/1.25 ${est.fonte},sans-serif`; cap.style.textShadow=sombras(est);
+  let html=grupo.map((w,k)=>{const idx=ini+k, t=est.mai?w.toUpperCase():w, fal=idx===iw;
+    const cor=est.modo==="karaoke"?(idx<=iw?est.cor:"#fff"):(n===1||fal?est.cor:"#fff");
+    const emo=est.emoji==="muitos"&&EMO[w]?`<span style="text-shadow:none"> ${EMO[w]}</span>`:"";
+    return `<span class="w ${fal?"dz":""}" style="color:${cor}">${t}</span>${emo}`;}).join(" ");
+  if(est.emoji==="poucos"){const k=grupo.find(w=>EMO[w]); if(k)html+=`<span style="text-shadow:none"> ${EMO[k]}</span>`;}
+  cap.innerHTML=+est.fundo?`<span class="fundo-leg" style="background:${rgbaFundo(est)}">${html}</span>`:html;
+  tt.textContent=$("#topo-in").value;
+  const H=tela.clientHeight, z=zonaAtual(), topoY=H*z.t/100+8;
+  tt.style.top=topoY+"px";
+  cap.style.left=cap.style.right="6%";
+  const calc=()=>est.pos==="topo"?topoY+(tt.textContent?tt.offsetHeight+10:0):est.pos==="rodape"?H*(1-z.b/100)-cap.offsetHeight-8:H*.5-cap.offsetHeight/2;
+  let y=calc();
+  if(y+cap.offsetHeight>H*z.rt/100 && y<H*(1-z.b/100)){cap.style.left=cap.style.right=(z.r+2)+"%"; y=calc();}
+  cap.style.top=y+"px";
+  const onde={topo:"logo abaixo do cabeçalho",centro:"no meio, longe dos botões",rodape:"logo acima do título e do nome do canal"}[est.pos];
+  $("#nota-seg").innerHTML=`<span class="pos-ok">✓ Legível em ${z.nomes.join(", ")}</span>: fica ${onde}. Listras = área coberta pelo app (medidas aproximadas).`;
+}
+setInterval(()=>{iw=(iw+1)%FALA.length; if(!$('[data-view="novo"]').hidden && passo===4)legenda();},420);
+$("#plat").onclick=e=>{const b=e.target.closest("button"); if(!b)return; est.plat=b.dataset.p; [...$("#plat").children].forEach(x=>x.classList.toggle("on",x===b)); zonas(); legenda();};
+
+/* formato, plataformas e duração */
+const PLAT={shorts:{nome:"YouTube Shorts",ideal:[20,45],max:"aceita até 3 min"},tiktok:{nome:"TikTok",ideal:[21,34],max:"aceita até 10 min"},reels:{nome:"Instagram Reels",ideal:[15,30],max:"aceita até 3 min"},youtube:{nome:"YouTube (vídeo normal)",ideal:[20,60],max:""}};
+let sel=new Set(["shorts","tiktok","reels"]), formato="v";
+function sugestao(){ if(formato==="h")return[20,60]; let lo=0,hi=999; sel.forEach(k=>{lo=Math.max(lo,PLAT[k].ideal[0]); hi=Math.min(hi,PLAT[k].ideal[1]);}); return lo>hi?[hi,lo]:[lo,hi];}
+function renderPlats(){
+  if(formato==="h")sel=new Set(["youtube"]); else {sel.delete("youtube"); if(!sel.size)sel.add("shorts");}
+  $("#plats").innerHTML=Object.entries(PLAT).map(([k,p])=>{const ok=formato==="h"?k==="youtube":k!=="youtube";
+    const sub=k==="youtube"?(ok?"vídeo deitado, compilado de 8 a 15 min":"só no formato deitado 16:9"):(ok?`melhor: ${p.ideal[0]} a ${p.ideal[1]} s · ${p.max}`:"é em pé: não aceita 16:9");
+    return `<button class="plat-op ${sel.has(k)?"on":""}" data-k="${k}" ${ok?"":"disabled"}><span class="ck"><svg class="ico"><use href="#i-check"/></svg></span><span><b>${p.nome}</b><span>${sub}</span></span></button>`;}).join("");
+  $("#plat-nota").textContent=formato==="h"?"Deitado (16:9) é só para o YouTube normal. TikTok e Reels são em pé.":"Pode marcar mais de uma: o app sugere um tempo que funciona em todas. Os tempos são uma média do que costuma render mais.";
+  const sg=sugestao();
+  $("#dur-nota").innerHTML=formato==="h"?"Cada momento dentro do compilado: <b>20 a 60 s</b>.":`Sugestão para ${[...sel].map(k=>PLAT[k].nome).join(" + ")}: <b>${sg[0]} a ${sg[1]} s</b>. Aprendido com você: seus aprovados ficam entre 28 e 35 s.`;
+  const vs=[...sel].filter(k=>ZONAS[k]), ops=(vs.length>1?[["todas","Todas juntas"]]:[]).concat(vs.map(k=>[k,ZONAS[k].nome]));
+  if(!ops.length)ops.push(["shorts","Shorts"]); if(!ops.some(o=>o[0]===est.plat))est.plat=ops[0][0];
+  $("#plat").innerHTML=ops.map(o=>`<button data-p="${o[0]}" class="${o[0]===est.plat?"on":""}">${o[1]}</button>`).join("");
+  zonas(); legenda();}
+$("#plats").onclick=e=>{const b=e.target.closest(".plat-op"); if(!b||b.disabled)return; const k=b.dataset.k; if(sel.has(k)){if(sel.size>1)sel.delete(k);} else sel.add(k); renderPlats();};
+$("#formato").onclick=e=>{const b=e.target.closest("button"); if(!b)return; formato=b.dataset.f; [...$("#formato").children].forEach(x=>x.classList.toggle("on",x===b)); renderPlats();};
+$("#usar-sug").onclick=()=>{const sg=sugestao(); $("#dmin").value=sg[0]; $("#dmax").value=sg[1]; toast(`Duração: ${sg[0]} a ${sg[1]} s.`);};
+
+/* música */
+$("#mus-fonte").onclick=e=>{const b=e.target.closest("button"); if(!b)return; [...$("#mus-fonte").children].forEach(x=>x.classList.toggle("on",x===b)); $$(".mus-p").forEach(d=>d.hidden=d.dataset.m!==b.dataset.v);};
+
+/* meu canal: sugestões da internet */
+const SUG={
+  "dead by daylight":{nicho:["perseguições e jogadas de survivor","fails e momentos engraçados de killer","dicas rápidas de loop"],tom:["Tenso","Divertido","Caótico"],tags:["#deadbydaylight","#dbd","#dbdclips","#dbdmemes","#dbdkiller","#dbdsurvivor","#jogodeterror","#gameplaybr"],palavras:["gerador","gancho","pallet","loop","tunelou","camperou","portão","escapei","4k","lanterna","mori"]},
+  "gta 6":{nicho:["gameplay engraçada de GTA","perseguições e fugas da polícia","fails e física maluca"],tom:["Divertido","Caótico"],tags:["#gta6","#gtavi","#gta","#vicecity","#gtaclips","#gameplaybr"],palavras:["polícia","foge","explodiu","wasted","perseguição","estrela","capotou","mano"]},
+  "fortnite":{nicho:["jogadas de build e vitórias","fails e momentos engraçados","dicas rápidas de temporada"],tom:["Divertido","Competitivo"],tags:["#fortnite","#fortniteclips","#fortnitebr","#victoryroyale","#gameplaybr"],palavras:["vitória","build","eliminei","tempestade","boss","último","dancinha"]}};
+const CAMPO={nicho:"f-nicho",tags:"f-tags",palavras:"f-palavras"};
+$("#buscar-sug").onclick=()=>{const jogo=$("#jogo").value.trim(); if(!jogo){toast("Escreva o nome do jogo primeiro."); return;}
+  $("#sug-status").innerHTML=`<span class="carregando"></span>Pesquisando "${jogo}" na internet…`; $("#sug-res").innerHTML="";
+  setTimeout(()=>{const d=SUG[jogo.toLowerCase()];
+    if(!d){$("#sug-status").innerHTML=`Na prévia só tenho exemplos de Dead by Daylight, GTA 6 e Fortnite. No app de verdade, funciona com qualquer jogo.`; return;}
+    $("#sug-status").innerHTML=`Sugestões para <b>${jogo}</b> (pesquisa na internet, hoje). Clique para usar; o resto fica de fora.`;
+    const grupo=(k,rot,lista,multi)=>`<div class="sug-grupo" data-g="${k}"><span class="rot">${rot}${multi?` <button data-todas="${k}">usar todas</button>`:""}</span><div class="chips">${lista.map(v=>`<button class="chipz" data-g="${k}" data-v="${v}">+ ${v}</button>`).join("")}</div></div>`;
+    $("#sug-res").innerHTML=grupo("nicho","Nicho (escolha um)",d.nicho)+grupo("tom","Tom",d.tom)+grupo("tags","Hashtags",d.tags,1)+grupo("palavras","Palavras que valem ouro",d.palavras,1);},1300);};
+function usarSug(g,v,b){
+  if(g==="nicho"){$("#f-nicho").value=v; $$('#sug-res .chipz[data-g="nicho"]').forEach(x=>{x.classList.remove("usado"); x.textContent="+ "+x.dataset.v;});}
+  else if(g==="tom"){const seg=$("#f-tom"); let alvo=[...seg.children].find(x=>x.textContent===v); if(!alvo){alvo=document.createElement("button"); alvo.textContent=v; seg.appendChild(alvo);} [...seg.children].forEach(x=>x.classList.toggle("on",x===alvo)); $$('#sug-res .chipz[data-g="tom"]').forEach(x=>{x.classList.remove("usado"); x.textContent="+ "+x.dataset.v;});}
+  else {const el=$("#"+CAMPO[g]), sep=g==="tags"?" ":", ", atual=el.value.split(g==="tags"?/\s+/:/\s*,\s*/).filter(Boolean); if(!atual.includes(v)){atual.push(v); el.value=atual.join(sep);}}
+  b.classList.add("usado"); b.textContent="✓ "+v;}
+$("#sug-res").onclick=e=>{const t=e.target.closest("[data-todas]"); if(t){$$(`#sug-res .chipz[data-g="${t.dataset.todas}"]`).forEach(b=>usarSug(b.dataset.g,b.dataset.v,b)); return;}
+  const b=e.target.closest(".chipz"); if(b&&!b.classList.contains("usado"))usarSug(b.dataset.g,b.dataset.v,b);};
 
 /* revisar */
 const CANDS=[["Supino que virou desastre",87,"34:12 · 31 s"],["Fugi da polícia de esteira",82,"12:40 · 29 s"],["O cara não acreditou",79,"41:05 · 35 s"],["Wasted em 3 segundos",74,"08:22 · 27 s"],["NPC mais forte do mapa",71,"50:10 · 31 s"],["Erro de cálculo na rampa",66,"22:31 · 33 s"],["Risada no vestiário",61,"27:02 · 28 s"],["Briga no estacionamento",58,"45:48 · 30 s"]];
@@ -760,7 +893,7 @@ $("#tut-prox").onclick=()=>{ if(it<TUT.length-1){it++; tut();} else fecharTut();
 $("#tut-pular").onclick=fecharTut;
 function fecharTut(){$("#tutorial").hidden=true;}
 
-passoIr(1);
+sincronizar(); renderPlats(); passoIr(1);
 function toast(t){const d=document.createElement("div"); d.className="toast"; d.innerHTML=`<svg class="ico" style="color:var(--clutch)"><use href="#i-info"/></svg>${t}`; document.body.appendChild(d); setTimeout(()=>d.remove(),2800);}
 </script>
 </body>
