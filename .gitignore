@@ -1,0 +1,11 @@
+# segredos e estado local (chave OpenAI e tokens do YouTube moram aqui)
+canais/
+hub.json
+programado.json
+cookies.txt
+*.bak
+# logs e lixo
+app.log
+__pycache__/
+*.pyc
+dist/

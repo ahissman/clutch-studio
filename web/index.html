@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipOS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='26' fill='none' stroke='%238B5CF6' stroke-width='6' stroke-linecap='round' stroke-dasharray='30 10.85'/><circle cx='32' cy='32' r='16' fill='%238B5CF6' opacity='.22'/><path d='M25 20 L37 38 M39 20 L27 38' stroke='white' stroke-width='3' stroke-linecap='round'/><circle cx='24' cy='42' r='4.5' fill='none' stroke='white' stroke-width='3'/><circle cx='40' cy='42' r='4.5' fill='none' stroke='white' stroke-width='3'/></svg>">
+</head>
+<body>
+
+<!-- ═══════════════════════════ HOME (hub de canais) ═══════════════════════════ -->
+<div id="tela-home" class="tela">
+
+  <header class="hero">
+    <div class="lockup" aria-label="ClipOS">
+      <div class="hero-logo" aria-hidden="true">
+        <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+          <circle class="anel" cx="32" cy="32" r="26" fill="none" stroke="#8B5CF6" stroke-width="6" stroke-linecap="round" stroke-dasharray="30 10.85"/>
+          <circle cx="32" cy="32" r="16" fill="#8B5CF6" opacity=".22"/>
+          <path d="M25 20 L37 38 M39 20 L27 38" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="24" cy="42" r="4.5" fill="none" stroke="#FFFFFF" stroke-width="3"/>
+          <circle cx="40" cy="42" r="4.5" fill="none" stroke="#FFFFFF" stroke-width="3"/>
+        </svg>
+      </div>
+      <span class="wordmark" id="wordmark">ClipOS</span>
+    </div>
+    <h1>Bem-vindo ao <em id="marca-h1">ClipOS</em></h1>
+    <p>Cole o link de um vídeo longo e receba vários Shorts 9:16 prontos — enquadrados no rosto, com legenda e agendamento</p>
+  </header>
+
+  <div id="banner-execucao" class="banner" hidden>
+    <span class="pulso"></span>
+    <div class="banner-textos">
+      <strong id="banner-canal">Cortando…</strong>
+      <span id="banner-etapa" class="apagado"></span>
+    </div>
+    <button id="banner-abrir" class="mini">acompanhar →</button>
+  </div>
+
+  <main class="hero-main">
+    <div class="rotulo">Seus canais</div>
+    <div id="lista-canais" class="canais"></div>
+  </main>
+
+  <footer class="hero-footer">
+    <span id="versao"></span>
+    <button id="btn-sair" class="link">encerrar o app</button>
+  </footer>
+</div>
+
+<!-- ═══════════════════════════ CANAL (área de trabalho) ═══════════════════════ -->
+<div id="tela-canal" class="tela" hidden>
+
+  <header class="topo">
+    <button id="btn-voltar" class="voltar" title="voltar aos canais">←</button>
+    <div class="topo-titulo">
+      <h2 id="canal-nome">…</h2>
+      <span id="canal-sub"></span>
+    </div>
+    <span class="respiro"></span>
+    <span id="status-geral" class="chip">parado</span>
+    <button id="btn-revisar" class="primario" hidden>🎯 Revisar candidatos</button>
+    <button id="btn-retomar" class="primario" hidden title="">▶ Continuar de onde parou</button>
+    <button id="btn-zero" class="secundario" hidden>↻ descartar</button>
+    <button id="btn-cancelar" class="perigo" hidden>■ Cancelar</button>
+  </header>
+
+  <nav class="pills">
+    <button data-aba="cortar" class="ativa">Cortar</button>
+    <button data-aba="candidatos">Candidatos <span id="cand-badge" class="pill-badge" hidden></span></button>
+    <button data-aba="programacao">Programação</button>
+    <button data-aba="config">Configurações</button>
+    <button data-aba="historico">Histórico</button>
+  </nav>
+
+  <main class="conteudo">
+
+  <!-- ────────────────────────────── CORTAR ────────────────────────────── -->
+  <section id="aba-cortar" class="aba visivel">
+    <div id="aviso-atualizacao" class="banner atualizacao" hidden>
+      <span class="pulso"></span>
+      <div class="banner-textos">
+        <strong id="atualizacao-titulo">Saiu versão nova</strong>
+        <span id="atualizacao-sub" class="apagado"></span>
+      </div>
+      <button type="button" id="btn-atualizacao-ir" class="mini">ver e atualizar →</button>
+      <button type="button" id="btn-atualizacao-depois" class="link">agora não</button>
+    </div>
+    <p id="fluxo-aviso" class="dica aviso-fluxo" hidden></p>
+
+    <div id="passos" class="painel passos">
+      <div class="passos-cabecalho">
+        <h3 id="passos-titulo">🚀 Primeiros passos</h3>
+        <button type="button" id="passos-toggle" class="link" hidden>ver detalhes</button>
+      </div>
+      <div id="passos-lista" class="passos-lista"></div>
+      <div id="deps-instalar" class="linha-botoes" hidden>
+        <button type="button" id="btn-deps-instalar" class="primario">⬇️ Instalar automaticamente</button>
+        <label class="linha-check dica" style="margin:0"><input type="checkbox" id="deps-whisper"> incluir a transcrição grátis no PC (Whisper local, +~1 GB)</label>
+        <label class="linha-check dica" style="margin:0"><input type="checkbox" id="deps-whisper-gpu"> usar a placa NVIDIA na transcrição (+~700 MB, ~2× mais rápido)</label>
+        <span id="deps-instalar-status" class="dica"></span>
+      </div>
+      <div id="cookies-ajuda" class="ajuda" hidden>
+        <b>Como gerar o cookies.txt</b> (é a sua sessão logada do YouTube — nunca compartilhe):
+        1) instale a extensão "Get cookies.txt LOCALLY" no Chrome/Edge · 2) abra youtube.com logado ·
+        3) clique na extensão → Export → salve como <code>cookies.txt</code> em
+        <code id="cookies-pasta">C:\Users\Public\CortesStudio</code>. Sem ele, alguns vídeos falham no download ("login required").
+      </div>
+      <details id="passos-detalhes" class="passos-detalhes"><summary>detalhes técnicos</summary><div id="deps" class="deps-lista"></div></details>
+    </div>
+
+    <div class="painel entrada">
+      <h3>✂️ Cortar um vídeo</h3>
+      <div class="segmento" id="fonte-segmento">
+        <button type="button" data-fonte="link" class="ativo">🔗 Link do YouTube</button>
+        <button type="button" data-fonte="arquivo">📁 Arquivo do meu PC</button>
+      </div>
+      <div id="fonte-link" class="entrada-linha">
+        <input id="entrada-url" placeholder="https://www.youtube.com/watch?v=…  (aceita youtu.be, shorts, live)">
+      </div>
+      <div id="fonte-arquivo" class="entrada-linha" hidden>
+        <input id="entrada-arquivo" placeholder="nenhum arquivo escolhido — clique em Escolher" readonly>
+        <button type="button" id="btn-escolher-arquivo" class="secundario">📁 Escolher arquivo…</button>
+      </div>
+      <div class="opcoes-corte">
+        <label>Quantos Shorts
+          <select id="opt-qtd"></select>
+        </label>
+        <label>Depois de cortar
+          <select id="opt-pub"></select>
+        </label>
+        <label>Quando
+          <span class="quando-linha">
+            <select id="opt-quando">
+              <option value="0">agora</option>
+              <option value="900">em 15 minutos</option>
+              <option value="1800">em 30 minutos</option>
+              <option value="3600">em 1 hora</option>
+              <option value="7200">em 2 horas</option>
+              <option value="hora">às…</option>
+            </select>
+            <input id="opt-hora" type="time" hidden>
+          </span>
+        </label>
+      </div>
+      <div class="linha-botoes">
+        <button id="btn-cortar-agora" class="primario">✂️ Cortar</button>
+        <button id="btn-enfileirar" class="secundario">＋ Guardar para depois</button>
+        <span id="entrada-dica" class="dica"></span>
+      </div>
+    </div>
+
+    <div id="aguardando-banner" class="banner contagem" hidden>
+      <span class="pulso"></span>
+      <div class="banner-textos">
+        <strong id="aguardando-titulo">⏸ Candidatos prontos para revisão</strong>
+        <span id="aguardando-sub" class="apagado"></span>
+      </div>
+      <button id="btn-aguardando-revisar" class="mini">revisar candidatos →</button>
+    </div>
+
+    <div id="programado-banner" class="banner contagem" hidden>
+      <span class="pulso"></span>
+      <div class="banner-textos">
+        <strong id="programado-titulo">⏱ Programado</strong>
+        <span id="programado-sub" class="apagado"></span>
+      </div>
+      <button id="btn-programado-cancelar" class="mini">cancelar</button>
+    </div>
+
+    <div class="fluxo-canvas">
+      <svg id="fluxo-linhas" class="fluxo-linhas" aria-hidden="true"></svg>
+      <div id="fluxo" class="fluxo"></div>
+    </div>
+
+    <div class="paineis">
+      <div class="painel">
+        <h3>Execução atual</h3>
+        <div id="video-hoje" class="video-hoje">
+          <p class="apagado">Nenhuma execução ainda. Cole um link acima e clique em <b>Cortar</b>.</p>
+        </div>
+        <div id="cortes-ao-vivo" class="shorts-grade compacta"></div>
+      </div>
+      <div class="painel">
+        <h3>Log ao vivo</h3>
+        <pre id="log" class="log"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────────────────────── CANDIDATOS ───────────────────────────── -->
+  <section id="aba-candidatos" class="aba">
+    <div class="hist-cabecalho">
+      <div>
+        <h3 class="hist-titulo">Candidatos a Short</h3>
+        <p class="dica">A IA local mede energia, risadas, rostos, fala e gancho de cada trecho; o GPT ranqueia e escreve os títulos.
+          Aprove o que vale a pena e renderize só isso.</p>
+      </div>
+      <div class="cand-cabecalho-acoes">
+        <select id="cand-projeto" class="cand-seletor"></select>
+        <button type="button" id="btn-cand-limpar" class="secundario perigo-suave" title="tira este projeto da lista (os Shorts prontos ficam)">🗑 Limpar este</button>
+        <button type="button" id="btn-cand-limpar-todos" class="link" title="tira da lista os projetos que não estão aguardando aprovação">limpar concluídos</button>
+      </div>
+    </div>
+
+    <div id="cand-vazio" class="hist-vazio" hidden>
+      <p>Nenhum projeto com candidatos ainda. Na aba Cortar, escolha <b>"escolher eu mesmo"</b> em "Quantos Shorts" e corte um vídeo.</p>
+    </div>
+
+    <div id="cand-conteudo" hidden>
+      <div class="cand-resumo">
+        <span id="cand-titulo" class="cand-titulo"></span>
+        <span id="cand-chips" class="badges"></span>
+      </div>
+      <div class="cand-toolbar">
+        <div class="segmento" id="cand-filtro">
+          <button type="button" data-f="todos" class="ativo">todos</button>
+          <button type="button" data-f="sugerido">a decidir</button>
+          <button type="button" data-f="aprovado">aprovados</button>
+          <button type="button" data-f="rejeitado">rejeitados</button>
+          <button type="button" data-f="pronto">prontos</button>
+        </div>
+        <label class="cand-ordem">ordenar <select id="cand-ordem"><option value="score">por score</option><option value="tempo">por tempo</option></select></label>
+        <span class="respiro"></span>
+        <label class="cand-ordem">aprovar os <select id="cand-topn"><option>3</option><option>5</option><option>8</option><option>10</option><option>15</option></select> melhores</label>
+        <button type="button" id="btn-cand-top" class="secundario">✓ Aprovar</button>
+        <button type="button" id="btn-cand-reranquear" class="secundario" title="chama o GPT de novo para ranquear e escrever títulos">🧠 Ranquear com IA</button>
+      </div>
+      <div class="cand-render">
+        <label class="cand-ordem">depois de renderizar <select id="cand-pub"></select></label>
+        <button type="button" id="btn-cand-renderizar" class="primario">🎬 Renderizar aprovados</button>
+        <span id="cand-render-dica" class="dica"></span>
+      </div>
+      <div id="cand-grade" class="cand-grade"></div>
+    </div>
+  </section>
+
+  <!-- ─────────────────────────── PROGRAMAÇÃO ──────────────────────────── -->
+  <section id="aba-programacao" class="aba">
+    <div class="prog-topo">
+      <div class="prog-card" id="prog-cota">
+        <span class="prog-rotulo">Cota de hoje</span>
+        <strong id="prog-cota-num">0 / 5</strong>
+        <span id="prog-cota-sub" class="dica"></span>
+      </div>
+      <div class="prog-card" id="prog-programado">
+        <span class="prog-rotulo">Programado</span>
+        <strong id="prog-programado-num">—</strong>
+        <span id="prog-programado-sub" class="dica"></span>
+      </div>
+      <div class="prog-card" id="prog-rotina">
+        <span class="prog-rotulo">Rotina diária</span>
+        <strong id="prog-rotina-num">desligada</strong>
+        <span id="prog-rotina-sub" class="dica"></span>
+      </div>
+    </div>
+
+    <div class="paineis">
+      <div class="painel">
+        <div class="hist-cabecalho">
+          <div>
+            <h3 class="hist-titulo">1 · Vídeos para cortar</h3>
+            <p class="dica">Em ordem de chegada. A rotina diária (ou o botão abaixo) corta o primeiro.</p>
+          </div>
+          <span id="fila-videos-resumo" class="chip" hidden></span>
+        </div>
+        <div id="fila-videos" class="fila-lista"></div>
+        <div class="linha-botoes">
+          <button id="btn-cortar-proximo" class="secundario">▶ Cortar o próximo</button>
+          <span id="fila-videos-dica" class="dica"></span>
+        </div>
+      </div>
+      <div class="painel">
+        <div class="hist-cabecalho">
+          <div>
+            <h3 class="hist-titulo">2 · Shorts para publicar</h3>
+            <p class="dica">Saem em ordem, respeitando a cota do dia. O dia previsto aparece em cada um.</p>
+          </div>
+          <span id="fila-posts-resumo" class="chip" hidden></span>
+        </div>
+        <div id="cota-aviso" class="aviso-cota" hidden></div>
+        <div id="fila-posts" class="fila-lista"></div>
+        <div class="linha-botoes">
+          <button id="btn-publicar-lote" class="secundario">📤 Publicar o lote de hoje</button>
+          <span id="fila-posts-dica" class="dica"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────────────────────── CONFIGURAÇÕES ────────────────────────── -->
+  <section id="aba-config" class="aba">
+    <form id="form-config" autocomplete="off">
+
+      <div class="painel" id="sec-perfil">
+        <h3>👤 Perfil do canal <span class="sublabel">— a IA usa isso para escolher os trechos e escrever títulos</span></h3>
+        <div class="grade">
+          <label>Nome do canal
+            <input name="canal.nome" placeholder="Meu canal">
+          </label>
+          <label>Idioma da fala <span class="sublabel">(transcrição e legenda)</span>
+            <select name="canal.idioma">
+              <option value="pt">Português</option>
+              <option value="en">Inglês</option>
+              <option value="es">Espanhol</option>
+            </select>
+          </label>
+        </div>
+        <div class="grade">
+          <label>Nicho
+            <input name="canal.nicho" placeholder="educação financeira">
+          </label>
+          <label>Público
+            <input name="canal.publico" placeholder="iniciantes e intermediários brasileiros">
+          </label>
+        </div>
+        <div class="grade">
+          <label>Tom
+            <input name="canal.tom" placeholder="direto, descontraído, sem enrolação">
+          </label>
+          <label>Linguagem
+            <input name="canal.linguagem" placeholder="acessível, sem jargão, bem-humorado">
+          </label>
+        </div>
+        <div class="grade">
+          <label>Temas recorrentes
+            <input name="canal.temas" placeholder="renda extra, investimentos, produtividade">
+          </label>
+          <label>Hashtags das descrições
+            <input name="canal.hashtags" placeholder="#shorts #financas">
+          </label>
+        </div>
+        <div class="grade">
+          <label>Acompanhar o canal automaticamente <span class="sublabel">(opcional — ID do canal, UC…)</span>
+            <input name="canal.channelId" placeholder="UCxxxxxxxxxxxxxxxxxxxxxx">
+          </label>
+          <label data-cond="channelId">Que vídeos do canal considerar
+            <select name="canal.tipoVideoCanal">
+              <option value="qualquer">qualquer</option>
+              <option value="curto">curtos (menos de 4 min)</option>
+              <option value="medio">médios (4 a 20 min)</option>
+              <option value="longo">longos (mais de 20 min — podcasts)</option>
+            </select>
+          </label>
+        </div>
+        <p class="dica">Com o ID do canal, a rotina diária pega sozinha o vídeo mais recente que ainda não foi cortado
+          (YouTube Studio › Configurações › Canal › Configurações avançadas › ID do canal).</p>
+      </div>
+
+      <div class="painel" id="sec-selecao">
+        <h3>🎯 Seleção dos trechos <span class="sublabel">— o "Real Vision" local</span></h3>
+        <div class="grade">
+          <label>Quem escolhe os cortes
+            <select name="selecao.modo">
+              <option value="aprovar">eu reviso os candidatos antes de renderizar (recomendado)</option>
+              <option value="automatico">automático: renderiza os melhores direto (rotina diária sempre usa este)</option>
+            </select>
+          </label>
+          <label>Candidatos por hora de vídeo <span class="sublabel">(15–30)</span>
+            <input name="selecao.candidatosPorHora" type="number" min="5" max="60">
+          </label>
+        </div>
+        <div class="grade">
+          <label>Duração mínima do trecho (s)
+            <input name="selecao.duracaoMin" type="number" min="15" max="170">
+          </label>
+          <label>Duração máxima do trecho (s)
+            <input name="selecao.duracaoMax" type="number" min="20" max="180">
+          </label>
+        </div>
+        <div class="grade">
+          <label class="linha-check"><input type="checkbox" name="selecao.usarIa"> Usar o GPT para ranquear e escrever títulos (centavos por vídeo)</label>
+          <label>Peso da IA no score final <span class="sublabel">(0 = só sinais locais · 1 = só GPT)</span>
+            <input name="selecao.pesoIa" type="number" min="0" max="1" step="0.1">
+          </label>
+        </div>
+        <div class="grade grade-4">
+          <label>Peso: texto e gancho <input name="selecao.pesos.texto" type="number" min="0" max="2" step="0.1"></label>
+          <label>Peso: energia e risadas <input name="selecao.pesos.audio" type="number" min="0" max="2" step="0.1"></label>
+          <label>Peso: rostos e expressão <input name="selecao.pesos.rosto" type="number" min="0" max="2" step="0.1"></label>
+          <label>Peso: cortes de cena <input name="selecao.pesos.cena" type="number" min="0" max="2" step="0.1"></label>
+        </div>
+        <p class="dica">Sinais medidos no seu PC (grátis): energia da voz, risadas, ritmo, pausas, entonação, palavras-gatilho,
+          gancho dos 3 primeiros segundos, rostos em close, sorriso, conversa, gestos e cortes de câmera.</p>
+      </div>
+
+      <div class="painel" id="sec-cortes">
+        <h3>✂️ Cortes</h3>
+        <div class="grade">
+          <label>Quantos Shorts por vídeo
+            <select name="cortes.modo">
+              <option value="fixo">um número fixo</option>
+              <option value="auto">automático pela duração (bom para podcasts)</option>
+            </select>
+          </label>
+          <label data-cond="cortes-fixo">Número por vídeo
+            <input name="cortes.porVideo" type="number" min="1" max="40">
+          </label>
+          <label data-cond="cortes-auto">Shorts a cada 10 minutos de vídeo <span class="sublabel">(máx. 40 no total)</span>
+            <input name="cortes.por10min" type="number" min="1" max="10">
+          </label>
+        </div>
+        <label class="linha-check"><input type="checkbox" name="cortes.rosto"> Enquadrar seguindo o rosto de quem fala (desligado = corte fixo no centro, mais rápido)</label>
+        <div class="grade">
+          <label>Formato padrão dos cortes
+            <select name="canal.formato">
+              <option value="9:16">9:16 — Shorts, Reels, TikTok (1080×1920)</option>
+              <option value="4:5">4:5 — feed (1080×1350)</option>
+              <option value="1:1">1:1 — quadrado (1080×1080)</option>
+              <option value="16:9">16:9 — sem recorte, só aparar (1920×1080)</option>
+            </select>
+          </label>
+          <label class="linha-check"><input type="checkbox" name="selecao.layoutAuto"> Layout inteligente da cena (2 pessoas empilhadas, gameplay + webcam, tela + apresentador) — desligado = sempre foco no rosto</label>
+        </div>
+        <p class="dica">O app analisa a cena de cada trecho ao longo do tempo e sugere o layout; você pode trocar por candidato
+          (✎ Ajustar) ou aplicar um layout a todos antes de renderizar.</p>
+        <p class="dica">Cada Short leva de 1 a 3 minutos para ficar pronto: a análise do enquadramento e o render em alta
+          qualidade são feitos de propósito (qualidade acima de velocidade).</p>
+      </div>
+
+      <div class="painel" id="sec-legenda">
+        <h3>💬 Legenda</h3>
+        <label class="linha-check"><input type="checkbox" name="legenda.ativa"> Legenda palavra por palavra (estilo karaokê) no Short</label>
+        <div class="grade" data-cond="legenda">
+          <label>Cor da letra
+            <input name="legenda.cor" type="color">
+          </label>
+          <label>Tamanho (px na tela 1080×1920)
+            <input name="legenda.tamanho" type="number" min="24" max="200">
+          </label>
+        </div>
+        <div class="grade" data-cond="legenda">
+          <label>Cor do contorno
+            <input name="legenda.corContorno" type="color">
+          </label>
+          <label>Espessura do contorno (px)
+            <input name="legenda.contorno" type="number" min="0" max="30">
+          </label>
+        </div>
+        <div class="grade" data-cond="legenda">
+          <label>Posição
+            <select name="legenda.posicao">
+              <option value="baixo">embaixo</option>
+              <option value="centro">bem no centro</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="painel" id="sec-publicacao">
+        <h3>📺 Publicação</h3>
+        <div class="grade">
+          <label>O que fazer com os Shorts prontos
+            <select name="publicacao.modo">
+              <option value="nenhuma">só gerar — eu publico na mão (fica na pasta com título/descrição prontos)</option>
+              <option value="agora">publicar no YouTube assim que cortar (privado, agendado)</option>
+              <option value="fila">guardar e publicar aos poucos, X por dia</option>
+            </select>
+          </label>
+          <label data-cond="publicacao">Publicar até quantos por dia <span class="sublabel">(a API dá para ~6/dia)</span>
+            <input name="publicacao.porDia" type="number" min="1" max="6">
+          </label>
+        </div>
+        <p id="publicacao-dica" class="dica"></p>
+        <div class="grade" data-cond="publicacao">
+          <label>Horário do 1º Short do lote <span class="sublabel">(amanhã)</span>
+            <input name="publicacao.horaPrimeiroPost" type="time">
+          </label>
+          <label>Intervalo entre os Shorts (horas)
+            <input name="publicacao.intervaloHoras" type="number" min="1" max="12">
+          </label>
+        </div>
+        <div class="grade" data-cond="publicacao">
+          <label>Categoria no YouTube
+            <select name="publicacao.categoria">
+              <option value="27">Educação</option>
+              <option value="22">Pessoas e blogs</option>
+              <option value="24">Entretenimento</option>
+              <option value="28">Ciência e tecnologia</option>
+              <option value="26">Guias e estilo</option>
+            </select>
+          </label>
+        </div>
+        <div class="subsecao" data-cond="publicacao">
+          <h4>Conta do YouTube</h4>
+          <div class="grade">
+            <label>Client ID <span class="sublabel">(Google Cloud, app Desktop — passo a passo no README)</span>
+              <input name="youtube.clientId" placeholder="….apps.googleusercontent.com">
+            </label>
+            <label>Client Secret
+              <input name="youtube.clientSecret" type="password" placeholder="GOCSPX-…">
+            </label>
+          </div>
+          <div class="linha-botoes">
+            <button type="button" id="btn-yt-conectar" class="secundario">Conectar YouTube</button>
+            <button type="button" id="btn-yt-desconectar" class="secundario" hidden>Desconectar</button>
+            <span id="yt-status" class="chip">não conectado</span>
+          </div>
+          <p class="dica">Salve antes de conectar. Canal como Conta de Marca: na tela do Google escolha a conta do CANAL,
+            não o Gmail (senão dá 403 accountDelegationForbidden). Uploads nunca são repetidos automaticamente (evita Short duplicado).</p>
+        </div>
+      </div>
+
+      <div class="painel" id="sec-rotina">
+        <h3>⏰ Rotina diária</h3>
+        <div class="grade">
+          <label class="linha-check"><input type="checkbox" name="rotina.ativa"> Rodar sozinho todo dia (com o app aberto)</label>
+          <label>Horário
+            <input name="rotina.hora" type="time">
+          </label>
+        </div>
+        <p id="rotina-dica" class="dica"></p>
+      </div>
+
+      <div class="painel" id="sec-ia">
+        <h3>🧠 Transcrição e IA</h3>
+        <p class="dica">Cada função escolhe onde roda: <b>na nuvem</b> (OpenAI — rápida, paga por uso) ou
+          <b>no seu PC</b> (grátis, usa a sua placa de vídeo). O que estiver no PC só vai para a nuvem se o
+          computador não responder na hora.</p>
+        <div class="grade">
+          <label>Chave OpenAI <span class="sublabel">(usada por tudo que estiver "na nuvem")</span>
+            <input name="chaves.openai" type="password" placeholder="sk-…">
+          </label>
+          <label>Modelo da nuvem
+            <select name="ia.modelo">
+              <option value="gpt-4o">gpt-4o (padrão)</option>
+              <option value="gpt-4o-mini">gpt-4o-mini (conta OpenAI nova ou episódio muito longo)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="subsecao">
+          <h4>Escolher e ranquear os trechos</h4>
+          <div class="grade">
+            <label>Onde roda
+              <select name="ia.texto">
+                <option value="nuvem">na nuvem (OpenAI)</option>
+                <option value="local">no meu PC (Ollama)</option>
+              </select>
+            </label>
+            <label data-cond="ia-texto-local">Modelo de texto no Ollama
+              <select name="ia.modeloLocal" id="ia-texto-modelo"></select>
+            </label>
+          </div>
+        </div>
+
+        <div class="subsecao">
+          <h4>Ler a cena (sugerir o layout)</h4>
+          <div class="grade">
+            <label>Onde roda
+              <select name="ia.visao">
+                <option value="nuvem">na nuvem (OpenAI)</option>
+                <option value="local">no meu PC (Ollama)</option>
+              </select>
+            </label>
+            <label data-cond="ia-visao-local">Modelo de visão no Ollama
+              <select name="ia.visaoModeloLocal" id="ia-visao-modelo"></select>
+            </label>
+          </div>
+        </div>
+
+        <div class="subsecao">
+          <h4>Transcrição</h4>
+          <div class="grade">
+            <label>Onde roda
+              <select name="transcricao.modo">
+                <option value="nuvem">na nuvem (OpenAI — rápida, paga por minuto)</option>
+                <option value="local">no meu PC (Whisper — grátis)</option>
+              </select>
+            </label>
+            <label data-cond="transcricao-local">Modelo do Whisper local
+              <select name="transcricao.modeloLocal">
+                <option value="tiny">tiny</option>
+                <option value="base">base</option>
+                <option value="small">small (padrão)</option>
+                <option value="medium">medium (mais preciso, bem mais lento)</option>
+              </select>
+            </label>
+          </div>
+          <div class="grade" data-cond="transcricao-local">
+            <label>Processador do Whisper local
+              <select name="transcricao.device">
+                <option value="auto">automático — placa NVIDIA se der, senão CPU</option>
+                <option value="cuda">forçar placa NVIDIA (erro claro se não houver)</option>
+                <option value="cpu">forçar CPU</option>
+              </select>
+            </label>
+          </div>
+          <p class="dica" data-cond="transcricao-local" id="whisper-gpu-dica"></p>
+        </div>
+
+        <div class="subsecao" data-cond="ia-local">
+          <h4>Ollama <span class="sublabel">— a IA que roda no seu PC</span></h4>
+          <div class="linha-botoes">
+            <button type="button" id="btn-ollama" class="secundario">Verificar / ligar o Ollama</button>
+            <span id="ollama-status" class="chip">verificando…</span>
+          </div>
+          <p class="dica" id="ollama-detalhe"></p>
+        </div>
+
+        <div class="linha-botoes">
+          <button type="button" id="btn-testar" class="secundario">Testar chave</button>
+          <span id="teste-resultado" class="dica"></span>
+        </div>
+        <p class="dica">Custo típico na nuvem: US$ 0,25 a 0,45 por vídeo (Whisper + GPT). Conta OpenAI nova (Tier 1)
+          pode dar "too many requests" em episódio longo — troque para gpt-4o-mini ou passe para o PC.</p>
+      </div>
+
+      <div class="painel" id="sec-avancado">
+        <h3>🛠️ Avançado</h3>
+        <div class="grade">
+          <label>Pasta onde os Shorts ficam
+            <input name="avancado.pastaBase">
+          </label>
+          <label>cookies.txt do YouTube <span class="sublabel">(vazio = procura na pasta de trabalho)</span>
+            <input name="avancado.cookies" placeholder="C:\...\cookies.txt">
+          </label>
+        </div>
+        <div class="grade">
+          <label>Apagar execuções antigas após (dias) <span class="sublabel">— 0 = manter tudo</span>
+            <input name="avancado.retencaoDias" type="number" min="0" max="3650">
+          </label>
+          <label>python.exe do motor <span class="sublabel">(vazio = detecção automática)</span>
+            <input name="motor.python" placeholder="C:\Users\Public\CortesStudio\venv-cortes\Scripts\python.exe">
+          </label>
+        </div>
+        <div class="subsecao" id="sub-atualizacoes">
+          <h4>Atualizações das ferramentas</h4>
+          <p class="dica">O yt-dlp quebra sozinho quando o YouTube muda alguma coisa: o app confere uma vez por dia
+            e avisa aqui. Se uma atualização estragar alguma coisa, dá para voltar para a versão anterior.</p>
+          <label class="linha-check"><input type="checkbox" name="avancado.verificarAtualizacoes"> Verificar atualizações ao abrir o app</label>
+          <div id="atualizacoes-lista" class="atualiza-lista"></div>
+          <div class="linha-botoes">
+            <button type="button" id="btn-atualizacoes-checar" class="secundario">Verificar agora</button>
+            <span id="atualizacoes-status" class="dica"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="rodape-form">
+        <button type="submit" class="primario">💾 Salvar configurações</button>
+        <span id="salvo-aviso" class="dica"></span>
+        <span class="respiro"></span>
+        <button type="button" id="btn-excluir-canal" class="link perigo-link">excluir este canal</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- ───────────────────────────── HISTÓRICO ──────────────────────────── -->
+  <section id="aba-historico" class="aba">
+    <div class="hist-cabecalho">
+      <div>
+        <h3 class="hist-titulo">Shorts gerados neste canal</h3>
+        <p class="dica">Cada card é um vídeo de origem com a grade dos Shorts que saíram dele. Shorts ainda não publicados têm os botões Publicar / Fila.</p>
+      </div>
+      <span id="hist-resumo" class="chip" hidden></span>
+    </div>
+    <div id="hist-lista" class="hist-lista"></div>
+  </section>
+
+  </main>
+</div>
+
+<!-- ═════════════════════ player de revisão (assistir → aprovar/rejeitar) ═══════════ -->
+<div id="modal-player" class="modal" hidden>
+  <div class="modal-caixa player">
+    <div class="modal-topo">
+      <div class="player-cab">
+        <span id="player-score" class="score alto">0</span>
+        <div class="player-titulos">
+          <h3 id="player-titulo">…</h3>
+          <span id="player-sub" class="apagado"></span>
+        </div>
+      </div>
+      <button type="button" class="voltar" id="player-fechar" title="fechar (Esc)">✕</button>
+    </div>
+    <div class="player-video">
+      <video id="player-video" controls playsinline preload="auto"></video>
+      <div id="player-vazio" class="player-vazio" hidden>
+        <span id="player-vazio-texto" class="dica">gerando a prévia…</span>
+      </div>
+    </div>
+    <div class="player-info">
+      <span id="player-motivos" class="badges"></span>
+      <p id="player-porque" class="dica"></p>
+    </div>
+    <div class="player-acoes">
+      <button type="button" id="player-ant" class="secundario" title="anterior (←)">◀</button>
+      <button type="button" id="player-aprovar" class="primario" title="aprovar (A)">✓ Aprovar</button>
+      <button type="button" id="player-rejeitar" class="perigo" title="rejeitar (R)">✕ Rejeitar</button>
+      <button type="button" id="player-ajustar" class="secundario" title="ajustar início/fim e textos (E)">✎ Ajustar</button>
+      <button type="button" id="player-prox" class="secundario" title="próximo (→)">▶</button>
+      <span id="player-pos" class="dica"></span>
+    </div>
+    <p class="dica player-dicas">Atalhos: <b>A</b> aprova · <b>R</b> rejeita · <b>E</b> ajusta · <b>←</b> <b>→</b> navegam · <b>espaço</b> pausa · <b>Esc</b> fecha. Depois de decidir, pula para o próximo a decidir.</p>
+  </div>
+</div>
+
+<!-- ═════════════════════ ajustar candidato (início/fim + textos) ═══════════════ -->
+<div id="modal-ajustar" class="modal" hidden>
+  <div class="modal-caixa ajustar">
+    <div class="modal-topo">
+      <h3 id="ajustar-titulo">✎ Ajustar candidato</h3>
+      <button type="button" class="voltar" id="ajustar-fechar" title="fechar">✕</button>
+    </div>
+    <div class="ajustar-corpo">
+      <div class="ajustar-previa" id="ajustar-previa-caixa">
+        <video id="ajustar-video" controls playsinline preload="metadata"></video>
+        <div id="marcador" class="marcador" hidden>
+          <div id="marcador-retangulo" class="marcador-retangulo" hidden></div>
+          <span class="marcador-dica">arraste sobre o conteúdo (o vídeo/print que ele está comentando)</span>
+        </div>
+        <div id="ajustar-previa-vazia" class="ajustar-previa-vazia">
+          <button type="button" id="btn-ajustar-previa" class="secundario">▶ Gerar prévia (480p, ~5 s)</button>
+          <span class="dica" id="ajustar-previa-dica"></span>
+        </div>
+      </div>
+      <div class="ajustar-campos">
+        <div class="grade">
+          <label>Início (s) <input id="ajustar-inicio" type="number" step="0.1" min="0"></label>
+          <label>Fim (s) <input id="ajustar-fim" type="number" step="0.1" min="0"></label>
+        </div>
+        <div class="linha-botoes">
+          <button type="button" class="mini" id="btn-frase-ini-ant">◀ frase anterior</button>
+          <button type="button" class="mini" id="btn-frase-ini-prox">início: próxima ▶</button>
+          <button type="button" class="mini" id="btn-frase-fim-ant">◀ fim: anterior</button>
+          <button type="button" class="mini" id="btn-frase-fim-prox">próxima frase ▶</button>
+          <span id="ajustar-duracao" class="dica"></span>
+        </div>
+        <div class="grade">
+          <label>Layout da cena <span class="sublabel" id="ajustar-layout-sug"></span>
+            <select id="ajustar-layout">
+              <option value="auto">automático (sugestão da análise)</option>
+              <option value="foco">foco no rosto</option>
+              <option value="duplo">2 pessoas · empilhado</option>
+              <option value="jogo">gameplay + webcam</option>
+              <option value="react">react · conteúdo em cima, pessoa embaixo</option>
+              <option value="tela">tela + apresentador</option>
+            </select>
+          </label>
+          <label>Formato
+            <select id="ajustar-formato">
+              <option value="">padrão do canal</option>
+              <option value="9:16">9:16 (Shorts/Reels/TikTok)</option>
+              <option value="4:5">4:5 (feed)</option>
+              <option value="1:1">1:1 (quadrado)</option>
+              <option value="16:9">16:9 (sem recorte)</option>
+            </select>
+          </label>
+        </div>
+        <div class="linha-botoes">
+          <button type="button" id="btn-marcar-caixa" class="secundario">🔲 Marcar a janela do conteúdo</button>
+          <button type="button" id="btn-limpar-caixa" class="mini" hidden>✕ tirar a marcação</button>
+          <span id="caixa-status" class="dica"></span>
+        </div>
+        <div class="linha-botoes">
+          <button type="button" id="btn-layout-todos" class="mini">aplicar layout, formato e janela a todos os candidatos</button>
+        </div>
+        <label>Título <input id="ajustar-title" maxlength="100"></label>
+        <label>Gancho (1ª frase da descrição) <input id="ajustar-hook" maxlength="200"></label>
+        <label>Descrição <textarea id="ajustar-description" rows="3" maxlength="500"></textarea></label>
+        <p id="ajustar-texto" class="ajustar-texto"></p>
+        <div class="linha-botoes">
+          <button type="button" id="btn-ajustar-salvar" class="primario">💾 Salvar ajuste</button>
+          <span id="ajustar-status" class="dica"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═════════════════════ navegador de arquivos (Arquivo do meu PC) ═══════════════ -->
+<div id="modal-arquivos" class="modal" hidden>
+  <div class="modal-caixa">
+    <div class="modal-topo">
+      <h3>📁 Escolher um vídeo do PC</h3>
+      <button type="button" class="voltar" id="modal-fechar" title="fechar">✕</button>
+    </div>
+    <div id="nav-atalhos" class="nav-atalhos"></div>
+    <div class="nav-caminho">
+      <button type="button" id="nav-subir" class="mini">↑ pasta acima</button>
+      <span id="nav-pasta" class="apagado"></span>
+    </div>
+    <div id="nav-lista" class="nav-lista"></div>
+    <p class="dica">Formatos: mp4, mkv, mov, webm, m4v, avi. Arquivos que não são mp4 são convertidos na hora.</p>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

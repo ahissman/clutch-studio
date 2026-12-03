@@ -1,0 +1,617 @@
+# -*- coding: utf-8 -*-
+"""Projeto de candidatos (fase A — "Real Vision" local): a partir da transcrição e
+dos sinais de áudio/vídeo do motor, gera janelas de 45–75 s alinhadas a frases,
+pontua cada uma (score 0–100 explicável), tira sobreposições e guarda tudo em
+`candidatos_<id>.json` na pasta da execução. Também guarda as decisões do usuário
+(aprovar/rejeitar/ajustar) e monta o `plano` do checkpoint com os aprovados.
+
+Só stdlib: os arrays vêm prontos dos scripts do motor; aqui é agregação."""
+import datetime as dt
+import json
+import math
+import os
+import statistics
+import threading
+
+from . import cortes as mod_cortes
+from . import layouts, lexico
+
+_lock = threading.RLock()
+VERSAO_CANDIDATOS = 1
+STATUS = ("sugerido", "aprovado", "rejeitado", "renderizando", "pronto", "erro")
+
+ROTULOS = {
+    "energia": "pico de energia", "risadas": "risadas", "ritmo": "fala acelerada", "pausas": "sem enrolação",
+    "entonacao": "tom de voz expressivo", "texto": "tensão / números no texto", "gancho": "gancho forte",
+    "rostos": "rosto em close", "expressao": "sorriso", "fala": "conversa animada", "movimento": "gestos",
+    "cenas": "cortes rápidos", "completude": "trecho completo", "posicao": "miolo do vídeo",
+}
+# peso individual × peso do grupo (config `selecao.pesos`)
+PESOS = {
+    "texto": ("texto", 1.0), "gancho": ("texto", 1.5), "ritmo": ("texto", 0.6), "pausas": ("texto", 0.6),
+    "completude": ("texto", 0.3), "posicao": ("texto", 0.5),
+    "energia": ("audio", 1.0), "risadas": ("audio", 0.8), "entonacao": ("audio", 0.7),
+    "rostos": ("rosto", 0.8), "expressao": ("rosto", 0.6), "fala": ("rosto", 0.8), "movimento": ("rosto", 0.4),
+    "cenas": ("cena", 1.0),
+}
+RELATIVOS = ("energia", "risadas", "ritmo", "entonacao", "texto", "rostos", "expressao", "fala", "movimento", "cenas")
+
+
+# ------------------------------------------------------------------ arquivo
+def caminho(pasta, vid):
+    return os.path.join(pasta, f"candidatos_{vid}.json")
+
+
+def carregar(pasta, vid):
+    with _lock:
+        try:
+            with open(caminho(pasta, vid), encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, json.JSONDecodeError):
+            return {}
+
+
+def salvar(pasta, vid, dados):
+    with _lock:
+        tmp = caminho(pasta, vid) + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(dados, f, ensure_ascii=False)
+        os.replace(tmp, caminho(pasta, vid))
+
+
+# ------------------------------------------------------------------ frases e palavras
+def frases_de(trans):
+    """Frases = segmentos do Whisper fechados em pontuação final; sem pontuação, junta até 12 s."""
+    frases = []
+    atual = None
+    for s in trans.get("segments") or []:
+        texto = str(s.get("text") or "").strip()
+        if not texto:
+            continue
+        try:
+            ini, fim = float(s.get("start") or 0), float(s.get("end") or 0)
+        except (TypeError, ValueError):
+            continue
+        if atual is None:
+            atual = {"start": ini, "end": fim, "texto": texto}
+        else:
+            atual["end"] = fim
+            atual["texto"] += " " + texto
+        if texto[-1] in ".!?…" or (atual["end"] - atual["start"]) >= 12:
+            frases.append(atual)
+            atual = None
+    if atual:
+        frases.append(atual)
+    return [f for f in frases if f["end"] > f["start"]]
+
+
+def palavras_de(trans):
+    """words do Whisper; sem elas, distribui as palavras de cada segmento uniformemente."""
+    ws = trans.get("words") or []
+    saida = []
+    for w in ws:
+        try:
+            saida.append({"start": float(w.get("start") or 0), "end": float(w.get("end") or 0),
+                          "word": str(w.get("word") or "")})
+        except (TypeError, ValueError):
+            continue
+    if saida:
+        return saida
+    for s in trans.get("segments") or []:
+        toks = str(s.get("text") or "").split()
+        if not toks:
+            continue
+        ini, fim = float(s.get("start") or 0), float(s.get("end") or 0)
+        passo = (fim - ini) / len(toks) if fim > ini else 0
+        for k, tk in enumerate(toks):
+            saida.append({"start": ini + k * passo, "end": ini + (k + 1) * passo, "word": tk})
+    return saida
+
+
+# ------------------------------------------------------------------ janelas
+def gerar_janelas(frases, dmin, dmax, passo_min=15.0):
+    """(i, j) de frases: começa em início de frase (a cada ≥ passo_min s) e termina
+    em fim de frase com duração dentro de [dmin, dmax]."""
+    janelas = []
+    ultimo = -1e9
+    for i, f in enumerate(frases):
+        if f["start"] - ultimo < passo_min:
+            continue
+        ultimo = f["start"]
+        for j in range(i, len(frases)):
+            dur = frases[j]["end"] - f["start"]
+            if dur < dmin:
+                continue
+            if dur > dmax:
+                break
+            janelas.append((i, j))
+    return janelas
+
+
+def _fatia(arr, hop, ini, fim):
+    if not arr:
+        return []
+    i0 = max(0, int(ini / hop))
+    i1 = min(len(arr), max(i0 + 1, int(math.ceil(fim / hop))))
+    return arr[i0:i1]
+
+
+def _media(v):
+    return (sum(v) / len(v)) if v else 0.0
+
+
+def _percentil(vals, p):
+    if not vals:
+        return 0.0
+    s = sorted(vals)
+    k = min(len(s) - 1, max(0, int(round((len(s) - 1) * p))))
+    return s[k]
+
+
+def sinais_brutos(ini, fim, frases_janela, palavras, sa, sv, globais, dur_total):
+    """Valores brutos dos 14 sinais para uma janela [ini, fim]."""
+    dur = max(1.0, fim - ini)
+    texto = " ".join(f["texto"] for f in frases_janela)
+    st = lexico.sinais_texto(texto)
+    ws = [w for w in palavras if w["start"] >= ini - 0.01 and w["end"] <= fim + 0.01]
+    # pausas: soma de gaps > 0,7 s entre palavras
+    gaps = 0.0
+    for a, b in zip(ws, ws[1:]):
+        g = b["start"] - a["end"]
+        if g > 0.7:
+            gaps += g
+    frac_pausas = gaps / dur
+    texto_ini = " ".join(w["word"] for w in ws if w["start"] < ini + 3.0) or (frases_janela[0]["texto"][:80] if frases_janela else "")
+    s = {
+        "texto": (st["humor"] + st["tensao"] + st["numeros"] + st["pessoal"] + st["contraste"] + st["dica"]) / st["palavras"] * 100.0,
+        "ritmo": len(ws) / dur,
+        "pausas": 1.0 - min(1.0, frac_pausas / 0.4),
+        "completude": 1.0,
+        "posicao": 0.2 if (dur_total and (ini < 0.03 * dur_total or fim > 0.97 * dur_total)) else 1.0,
+        "humorTokens": st["humor"],
+    }
+    if sa:
+        hop = float(sa.get("hop") or 0.5)
+        rms = _fatia(sa.get("rms") or [], hop, ini, fim)
+        riso = _fatia(sa.get("riso") or [], hop, ini, fim)
+        pitch = [p for p in _fatia(sa.get("pitch") or [], hop, ini, fim) if p]
+        med = globais.get("rmsMediana") or 1e-6
+        p85 = globais.get("rmsP85") or 1e-6
+        s["energia"] = 0.7 * (_media(rms) / med) + 0.3 * (sum(1 for r in rms if r > p85) / dur * 60.0 / 10.0)
+        s["risadas"] = _media(riso) + 0.15 * st["humor"]
+        s["entonacao"] = (statistics.pstdev(pitch) / (globais.get("pitchMediana") or 1.0)) if len(pitch) >= 4 else 0.0
+        rms_ini = _fatia(sa.get("rms") or [], hop, ini, ini + 2.0)
+        energia_ini = min(1.5, _media(rms_ini) / med) / 1.5
+        s["gancho"] = 0.7 * lexico.forca_gancho(texto_ini) + 0.3 * energia_ini
+    else:
+        s["gancho"] = lexico.forca_gancho(texto_ini)
+    if sv:
+        hop = 1.0 / float(sv.get("fps") or 2.0)
+        rostos = _fatia(sv.get("rostos") or [], hop, ini, fim)
+        rmax = _fatia(sv.get("rostoMax") or [], hop, ini, fim)
+        sorr = _fatia(sv.get("sorriso") or [], hop, ini, fim)
+        boca = _fatia(sv.get("boca") or [], hop, ini, fim)
+        mov = _fatia(sv.get("movimento") or [], hop, ini, fim)
+        cortes = _fatia(sv.get("corte") or [], hop, ini, fim)
+        fal = _fatia(sv.get("falante") or [], hop, ini, fim)
+        com_rosto = [k for k, r in enumerate(rostos) if r > 0]
+        frac = len(com_rosto) / len(rostos) if rostos else 0.0
+        close = _media([rmax[k] for k in com_rosto]) if com_rosto else 0.0
+        s["rostos"] = frac * (0.5 + 0.5 * min(1.0, close * 3.0))
+        s["expressao"] = (_media([sorr[k] for k in com_rosto]) / (globais.get("sorrisoMediana") or 1.0)) if com_rosto else 0.0
+        trocas = sum(1 for a, b in zip(fal, fal[1:]) if a >= 0 and b >= 0 and a != b)
+        s["fala"] = (_media([boca[k] for k in com_rosto]) / (globais.get("bocaMediana") or 1.0) if com_rosto else 0.0) + 0.2 * (trocas / dur * 60.0)
+        s["movimento"] = _media(mov)
+        s["cenas"] = sum(cortes) / dur * 60.0
+    return s
+
+
+def _globais(sa, sv):
+    g = {}
+    if sa:
+        rms = [r for r in (sa.get("rms") or []) if r > 0]
+        g["rmsMediana"] = statistics.median(rms) if rms else 1e-6
+        g["rmsP85"] = _percentil(rms, 0.85) if rms else 1e-6
+        pitch = [p for p in (sa.get("pitch") or []) if p]
+        g["pitchMediana"] = statistics.median(pitch) if pitch else 1.0
+    if sv:
+        sorr = [x for x, r in zip(sv.get("sorriso") or [], sv.get("rostos") or []) if r > 0 and x > 0]
+        g["sorrisoMediana"] = statistics.median(sorr) if sorr else 1.0
+        boca = [x for x, r in zip(sv.get("boca") or [], sv.get("rostos") or []) if r > 0]
+        g["bocaMediana"] = (statistics.median(boca) or 1.0) if boca else 1.0
+    return g
+
+
+def _normalizar(cands):
+    """Sinais relativos viram percentil dentro do vídeo (0–1); absolutos ficam."""
+    for nome in RELATIVOS:
+        vals = [c["_bruto"].get(nome) for c in cands if nome in c["_bruto"]]
+        if not vals:
+            continue
+        ordenado = sorted(vals)
+        n = len(ordenado)
+        for c in cands:
+            if nome not in c["_bruto"]:
+                continue
+            v = c["_bruto"][nome]
+            # rank médio (empates) → 0..1
+            lo = _bisect_left(ordenado, v)
+            hi = _bisect_right(ordenado, v)
+            c["sinais"][nome] = round(((lo + hi - 1) / 2.0) / max(1, n - 1), 3) if n > 1 else 0.5
+    for c in cands:
+        for nome in ("pausas", "gancho", "completude", "posicao"):
+            if nome in c["_bruto"]:
+                c["sinais"][nome] = round(max(0.0, min(1.0, float(c["_bruto"][nome]))), 3)
+
+
+def _bisect_left(a, x):
+    lo, hi = 0, len(a)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if a[mid] < x:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo
+
+
+def _bisect_right(a, x):
+    lo, hi = 0, len(a)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if x < a[mid]:
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo
+
+
+def pontuar(cand, pesos_grupo):
+    """scoreLocal 0–100 + motivos (3 maiores contribuições com sinal ≥ 0,6)."""
+    soma = peso_total = 0.0
+    contrib = []
+    for nome, (grupo, w) in PESOS.items():
+        if nome not in cand["sinais"]:
+            continue
+        peso = w * float(pesos_grupo.get(grupo, 1.0))
+        val = cand["sinais"][nome]
+        soma += peso * val
+        peso_total += peso
+        contrib.append((peso * val, val, nome))
+    score = round(100.0 * soma / peso_total) if peso_total else 0
+    contrib.sort(reverse=True)
+    motivos = [ROTULOS[n] for _, v, n in contrib if v >= 0.6][:3]
+    return int(max(0, min(100, score))), motivos
+
+
+def _sobreposicao(a, b):
+    inter = max(0.0, min(a["end"], b["end"]) - max(a["start"], b["start"]))
+    return inter / max(1.0, min(a["end"] - a["start"], b["end"] - b["start"]))
+
+
+def gerar(cfg, trans, sa, sv, duracao_total):
+    """Candidatos pontuados, sem sobreposição (> 40 %), distribuídos pelo vídeo."""
+    sel = cfg.get("selecao") or {}
+    dmin = float(sel.get("duracaoMin") or 45)
+    dmax = float(sel.get("duracaoMax") or 75)
+    por_hora = float(sel.get("candidatosPorHora") or 22)
+    pesos_grupo = sel.get("pesos") or {}
+    frases = frases_de(trans)
+    palavras = palavras_de(trans)
+    if not frases:
+        raise RuntimeError("transcrição sem frases — nada para analisar")
+    dur_total = float(duracao_total or frases[-1]["end"])
+    globais = _globais(sa, sv)
+    janelas = gerar_janelas(frases, dmin, dmax)
+    if not janelas:   # vídeo muito curto: uma janela com tudo
+        janelas = [(0, len(frases) - 1)]
+    cands = []
+    for i, j in janelas:
+        ini, fim = frases[i]["start"], frases[j]["end"]
+        bruto = sinais_brutos(ini, fim, frases[i:j + 1], palavras, sa, sv, globais, dur_total)
+        cands.append({"start": round(ini, 2), "end": round(fim, 2), "fi": i, "fj": j,
+                      "texto": " ".join(f["texto"] for f in frases[i:j + 1]), "_bruto": bruto, "sinais": {}})
+    _normalizar(cands)
+    for c in cands:
+        c["scoreLocal"], c["motivos"] = pontuar(c, pesos_grupo)
+        c["score"] = c["scoreLocal"]
+        c["scoreIa"] = None
+    cands.sort(key=lambda c: (-c["score"], c["start"]))
+    # NMS + teto por bloco de 10 min + alvo
+    horas = dur_total / 3600.0
+    alvo = int(max(min(8, len(cands)), min(60, round(horas * por_hora))))
+    blocos = max(1, int(math.ceil(dur_total / 600.0)))
+    teto_bloco = alvo if blocos <= 1 else max(2, int(math.ceil(0.4 * alvo)))
+    por_bloco = {}
+    escolhidos = []
+    for c in cands:
+        if len(escolhidos) >= alvo:
+            break
+        if any(_sobreposicao(c, e) > 0.4 for e in escolhidos):
+            continue
+        b = int(c["start"] // 600)
+        if por_bloco.get(b, 0) >= teto_bloco:
+            continue
+        por_bloco[b] = por_bloco.get(b, 0) + 1
+        escolhidos.append(c)
+    escolhidos.sort(key=lambda c: (-c["score"], c["start"]))
+    saida = []
+    for k, c in enumerate(escolhidos):
+        texto = c["texto"]
+        primeira = frases[c["fi"]]["texto"]
+        saida.append({
+            "id": f"c{k + 1:02d}", "start": c["start"], "end": c["end"],
+            "startOriginal": c["start"], "endOriginal": c["end"],
+            "texto": texto[:1200], "scoreLocal": c["scoreLocal"], "scoreIa": None, "score": c["score"],
+            "sinais": c["sinais"], "motivos": c["motivos"], "motivoIa": "",
+            "title": primeira[:60].strip(), "hook": primeira[:120].strip(), "description": "",
+            "status": "sugerido", "index": None, "ajustado": False, "decididoEm": None,
+            "serie": _serie_energia(sa, c["start"], c["end"]),
+            "marcas": _marcas(sa, sv, c["start"], c["end"]),
+            **_campos_layout(sv, c["start"], c["end"]),
+        })
+    return {
+        "versao": VERSAO_CANDIDATOS, "geradoEm": dt.datetime.now().isoformat(timespec="seconds"),
+        "alvo": alvo, "janela": {"min": dmin, "max": dmax}, "pesos": pesos_grupo, "duracao": dur_total,
+        "temAudio": bool(sa), "temVideo": bool(sv), "ranqueado": False, "promptVersao": None,
+        "frases": [[round(f["start"], 2), round(f["end"], 2)] for f in frases],
+        "candidatos": saida,
+    }
+
+
+def _campos_layout(sv, ini, fim):
+    """Sugestão de layout "Prisma" (fase E) para a janela — tolerante (sem sinais = foco)."""
+    try:
+        s = layouts.sugerir(sv, ini, fim)
+    except Exception:
+        s = None
+    if not s:
+        return {"layout": "auto", "formato": None, "layoutSugerido": "foco", "layoutConfianca": 0.0, "layoutMotivo": ""}
+    return {"layout": "auto", "formato": None, "layoutSugerido": s["layout"], "layoutConfianca": s["confianca"],
+            "layoutMotivo": s.get("motivo") or ""}
+
+
+def _serie_energia(sa, ini, fim, n=40):
+    """40 pontos 0–1 da energia dentro da janela (sparkline da UI)."""
+    if not sa:
+        return []
+    hop = float(sa.get("hop") or 0.5)
+    rms = _fatia(sa.get("rms") or [], hop, ini, fim)
+    if not rms:
+        return []
+    topo = max(rms) or 1e-6
+    saida = []
+    for k in range(n):
+        a = int(k * len(rms) / n)
+        b = max(a + 1, int((k + 1) * len(rms) / n))
+        saida.append(round(_media(rms[a:b]) / topo, 2))
+    return saida
+
+
+def _marcas(sa, sv, ini, fim):
+    """Posições (0–1) de risadas e cortes de cena dentro da janela."""
+    dur = max(1.0, fim - ini)
+    m = {"riso": [], "corte": []}
+    if sa:
+        hop = float(sa.get("hop") or 0.5)
+        riso = sa.get("riso") or []
+        i0 = int(ini / hop)
+        for k, v in enumerate(_fatia(riso, hop, ini, fim)):
+            if v >= 0.5:
+                m["riso"].append(round(((i0 + k) * hop - ini) / dur, 2))
+    if sv:
+        hop = 1.0 / float(sv.get("fps") or 2.0)
+        cortes = sv.get("corte") or []
+        i0 = int(ini / hop)
+        for k, v in enumerate(_fatia(cortes, hop, ini, fim)):
+            if v:
+                m["corte"].append(round(((i0 + k) * hop - ini) / dur, 2))
+    m["riso"] = sorted(set(m["riso"]))[:12]
+    m["corte"] = sorted(set(m["corte"]))[:20]
+    return m
+
+
+# ------------------------------------------------------------------ decisões
+def _achar(dados, cid):
+    for c in dados.get("candidatos") or []:
+        if c.get("id") == cid:
+            return c
+    return None
+
+
+def decidir(pasta, vid, ids, status):
+    if status not in ("sugerido", "aprovado", "rejeitado"):
+        raise RuntimeError("status inválido")
+    with _lock:
+        dados = carregar(pasta, vid)
+        n = 0
+        for cid in ids or []:
+            c = _achar(dados, cid)
+            if not c or c.get("status") in ("renderizando", "pronto"):
+                continue
+            c["status"] = status
+            c["decididoEm"] = dt.datetime.now().isoformat(timespec="seconds")
+            n += 1
+        salvar(pasta, vid, dados)
+        return n
+
+
+def aprovar_top(pasta, vid, n):
+    """Aprova os N melhores por score (os já aprovados/renderizados contam no N)."""
+    with _lock:
+        dados = carregar(pasta, vid)
+        cands = sorted([c for c in dados.get("candidatos") or [] if c.get("status") != "rejeitado"],
+                       key=lambda c: (-int(c.get("score") or 0), c["start"]))
+        ids = [c["id"] for c in cands[:max(0, int(n))] if c.get("status") == "sugerido"]
+    return decidir(pasta, vid, ids, "aprovado")
+
+
+def rejeitar_abaixo(pasta, vid, minimo):
+    with _lock:
+        dados = carregar(pasta, vid)
+        ids = [c["id"] for c in dados.get("candidatos") or []
+               if c.get("status") == "sugerido" and int(c.get("score") or 0) < int(minimo)]
+    return decidir(pasta, vid, ids, "rejeitado")
+
+
+def _validar_caixa(caixa):
+    """[x, y, w, h] normalizados, com tamanho mínimo. None = limpar/sem caixa."""
+    if caixa in (None, "", [], {}):
+        return None
+    try:
+        v = [float(x) for x in caixa]
+    except (TypeError, ValueError):
+        raise RuntimeError("caixa inválida")
+    if len(v) != 4:
+        raise RuntimeError("a caixa precisa de 4 números (x, y, largura, altura)")
+    x, y = max(0.0, min(0.98, v[0])), max(0.0, min(0.98, v[1]))
+    w, h = max(0.02, min(1.0 - x, v[2])), max(0.02, min(1.0 - y, v[3]))
+    if w < 0.08 or h < 0.08:
+        raise RuntimeError("a janela marcada ficou pequena demais")
+    return [round(x, 4), round(y, 4), round(w, 4), round(h, 4)]
+
+
+def definir_layout_todos(pasta, vid, layout=None, formato=None, caixa=None, usar_caixa=False):
+    """Aplica layout/formato (e opcionalmente a caixa) a todos os candidatos ainda
+    não renderizados — a janela costuma estar no mesmo lugar no vídeo inteiro."""
+    with _lock:
+        dados = carregar(pasta, vid)
+        cx = _validar_caixa(caixa) if usar_caixa else None
+        n = 0
+        for c in dados.get("candidatos") or []:
+            if c.get("status") in ("renderizando", "pronto"):
+                continue
+            if layout is not None:
+                c["layout"] = layout if layout in layouts.LAYOUTS else "auto"
+            if formato is not None:
+                c["formato"] = formato if formato in layouts.FORMATOS else None
+            if usar_caixa:
+                c["caixaConteudo"] = cx
+            n += 1
+        salvar(pasta, vid, dados)
+        return n
+
+
+def ajustar(pasta, vid, cid, start=None, end=None, title=None, hook=None, description=None,
+            trans=None, sa=None, sv=None, cfg=None, layout=None, formato=None,
+            caixa=None, usar_caixa=False):
+    """Ajuste manual: início/fim (5–180 s), metadados e layout/formato. Re-pontua localmente na hora."""
+    with _lock:
+        dados = carregar(pasta, vid)
+        c = _achar(dados, cid)
+        if not c:
+            raise RuntimeError("candidato não encontrado")
+        if c.get("status") in ("renderizando", "pronto"):
+            raise RuntimeError("esse candidato já foi renderizado — edite no Histórico")
+        if start is not None and end is not None:
+            ini, fim = float(start), float(end)
+            if fim - ini < 5 or fim - ini > 180:
+                raise RuntimeError("a duração precisa ficar entre 5 s e 180 s")
+            if ini < 0:
+                ini = 0.0
+            # trecho inalterado (salvou só textos/layout/janela): não re-pontua nem
+            # descarta a nota da IA
+            if abs(round(ini, 2) - float(c["start"])) < 0.01 and abs(round(fim, 2) - float(c["end"])) < 0.01:
+                start = end = None
+        if start is not None and end is not None:
+            c["start"], c["end"], c["ajustado"] = round(ini, 2), round(fim, 2), True
+            if trans is not None:
+                frases = frases_de(trans)
+                dentro = [f for f in frases if f["end"] > ini and f["start"] < fim]
+                pal = palavras_de(trans)
+                bruto = sinais_brutos(ini, fim, dentro or frases[:1], pal, sa, sv, _globais(sa, sv), dados.get("duracao"))
+                c["texto"] = " ".join(f["texto"] for f in dentro)[:1200]
+                c["_bruto"] = bruto
+                # normaliza contra os demais (mantém os percentis deles)
+                for nome in RELATIVOS:
+                    if nome in bruto:
+                        outros = [x["_bruto"][nome] for x in dados["candidatos"] if x.get("_bruto") and nome in x["_bruto"]]
+                        outros = outros or [bruto[nome]]
+                        s = sorted(outros)
+                        c["sinais"][nome] = round(_bisect_left(s, bruto[nome]) / max(1, len(s) - 1), 3) if len(s) > 1 else 0.5
+                for nome in ("pausas", "gancho", "completude", "posicao"):
+                    c["sinais"][nome] = round(max(0.0, min(1.0, float(bruto[nome]))), 3)
+                c["scoreLocal"], c["motivos"] = pontuar(c, (cfg or {}).get("selecao", {}).get("pesos") or {})
+                c["scoreIa"] = None
+                c["score"] = c["scoreLocal"]
+                c["serie"] = _serie_energia(sa, ini, fim)
+                c["marcas"] = _marcas(sa, sv, ini, fim)
+                c.update({k: v for k, v in _campos_layout(sv, ini, fim).items() if k not in ("layout", "formato")})
+        if usar_caixa:
+            c["caixaConteudo"] = _validar_caixa(caixa)
+            # marcar a janela já significa "este corte é react" (a menos que o
+            # usuário tenha escolhido outro layout na mesma ação)
+            if c["caixaConteudo"] and layout in (None, "auto"):
+                c["layout"] = "react"
+            elif not c["caixaConteudo"] and (c.get("layout") in layouts.PRECISA_CAIXA) and layout is None:
+                c["layout"] = "auto"
+        if layout is not None:
+            c["layout"] = layout if layout in layouts.LAYOUTS else "auto"
+        if formato is not None:
+            c["formato"] = formato if formato in layouts.FORMATOS else None
+        for campo, val in (("title", title), ("hook", hook), ("description", description)):
+            if val is not None:
+                c[campo] = str(val).strip()[:500 if campo == "description" else 120]
+        salvar(pasta, vid, dados)
+        return c
+
+
+def marcar_render(pasta, vid, index, status):
+    """Loop de render avisa o projeto: renderizando → pronto | erro (liga pelo `index`)."""
+    with _lock:
+        dados = carregar(pasta, vid)
+        if not dados:
+            return
+        for c in dados.get("candidatos") or []:
+            if c.get("index") == index:
+                c["status"] = status
+        salvar(pasta, vid, dados)
+
+
+def montar_plano(cfg, cp, dados):
+    """Aprovados ainda sem `index` entram no `plano` do checkpoint, por score
+    decrescente, com índices contínuos após os existentes. Devolve quantos entraram."""
+    plano = cp.setdefault("plano", [])
+    existentes = [int(p.get("index") or 0) for p in plano]
+    prox = (max(existentes) + 1) if existentes else 1
+    novos = sorted([c for c in dados.get("candidatos") or [] if c.get("status") == "aprovado" and c.get("index") is None],
+                   key=lambda c: (-int(c.get("score") or 0), c["start"]))
+    if not novos:
+        return 0
+    horarios = mod_cortes.horarios_publicacao(cfg, len(novos))
+    for k, c in enumerate(novos):
+        idx = prox + k
+        c["index"] = idx
+        c["status"] = "renderizando"
+        plano.append({"index": idx, "start_seconds": float(c["start"]), "end_seconds": float(c["end"]),
+                      "title": c.get("title") or f"Corte {idx}", "description": c.get("description") or "",
+                      "hook": c.get("hook") or "", "publishAt": horarios[k],
+                      "candidatoId": c["id"], "score": int(c.get("score") or 0),
+                      "layout": c.get("layout") or "auto", "formato": c.get("formato") or None,
+                      "caixaConteudo": c.get("caixaConteudo") or None,
+                      "layoutSugerido": c.get("layoutSugerido") or "foco",
+                      "layoutConfianca": c.get("layoutConfianca") or 0.0})
+    cp.setdefault("cortes", {})
+    return len(novos)
+
+
+def top(dados, n):
+    cands = sorted([c for c in dados.get("candidatos") or [] if c.get("status") != "rejeitado"],
+                   key=lambda c: (-int(c.get("score") or 0), c["start"]))
+    return cands[:max(0, int(n))]
+
+
+def resumo(dados):
+    cands = dados.get("candidatos") or []
+    conta = {s: 0 for s in STATUS}
+    for c in cands:
+        conta[c.get("status") or "sugerido"] = conta.get(c.get("status") or "sugerido", 0) + 1
+    return {"total": len(cands), **conta, "ranqueado": bool(dados.get("ranqueado")),
+            "melhor": max([int(c.get("score") or 0) for c in cands] or [0])}
+
+
+def para_ui(dados):
+    saida = json.loads(json.dumps({k: v for k, v in dados.items() if k != "candidatos"}))
+    saida["candidatos"] = [{k: v for k, v in c.items() if not k.startswith("_")} for c in dados.get("candidatos") or []]
+    saida["resumo"] = resumo(dados)
+    return saida

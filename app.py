@@ -1,0 +1,1191 @@
+# -*- coding: utf-8 -*-
+"""ClipOS — versão app (sem n8n) do "Cortes Automáticos YT Shorts".
+
+Servidor local + interface web. Rode com o launcher `ClipOS.bat`
+ou direto: python app.py [--no-browser] [--porta 8479]
+"""
+import datetime as dt
+import json
+import mimetypes
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+import urllib.request
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+RAIZ = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, RAIZ)
+
+# Rodando via pythonw (sem console), sys.stdout/stderr são None e qualquer
+# print() explodiria — vai tudo para app.log (que também vira log de suporte).
+if sys.stdout is None or sys.stderr is None:
+    _arq_log = os.path.join(RAIZ, "app.log")
+    try:
+        if os.path.exists(_arq_log) and os.path.getsize(_arq_log) > 1_000_000:
+            os.remove(_arq_log)
+    except OSError:
+        pass
+    _log = open(_arq_log, "a", buffering=1, encoding="utf-8", errors="replace")
+    sys.stdout = sys.stdout or _log
+    sys.stderr = sys.stderr or _log
+else:
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except (AttributeError, ValueError):
+        pass
+
+from studio import (NOME, VERSAO, atualizacoes, config, cortes as mod_cortes, estado, fila, ia,  # noqa: E402
+                    instalar_deps, pipeline, proc, projeto, ranking, video, youtube)
+
+PASTA_WEB = os.path.join(RAIZ, "web")
+PORTA_PADRAO = 8479            # 8477 = FacelessOS · 8478 = Split Shorts Studio
+SERVER_ID = NOME.replace(" ", "")   # Server header — é o que o takeover procura
+porta_ativa = [PORTA_PADRAO]
+_canal_oauth = [None]
+ARQ_PROGRAMADO = os.path.join(RAIZ, "programado.json")
+
+# arquivos da pasta da execução que a UI pode ver (evita servir caminho arbitrário)
+RE_ARQUIVO_PERMITIDO = re.compile(r"^(thumb_\d+\.jpg|thumb_cand_c\d+\.jpg|previa_cand_c\d+\.mp4|"
+                                  r"final_short_[A-Za-z0-9_-]+_\d+\.mp4|publicacao\.txt|"
+                                  r"meta\.json|execucao\.log|comandos\.log|checkpoint\.json)$")
+EXT_VIDEO = (".mp4", ".mkv", ".mov", ".webm", ".m4v", ".avi", ".mpg", ".mpeg", ".ts")
+
+
+def _iniciar_pipeline(retomar=None, canal_id=None, entrada=None):
+    if estado.rodando():
+        return False
+    threading.Thread(target=pipeline.executar,
+                     kwargs={"retomar": retomar, "canal_id": canal_id, "entrada": entrada},
+                     daemon=True).start()
+    return True
+
+
+def _cancelar_pipeline():
+    estado.cancelar_evento.set()
+    p = estado.processo_atual[0]
+    if p is not None:
+        try:
+            p.kill()
+        except OSError:
+            pass
+
+
+# ------------------------------------------------------------------ programado ("Quando: daqui a X")
+_lock_prog = threading.Lock()
+_programados = {}      # canal_id -> {"quando": epoch, "entrada": {...}, "rotulo": str, "criadoEm": iso}
+
+
+def _carregar_programados():
+    global _programados
+    try:
+        with open(ARQ_PROGRAMADO, encoding="utf-8") as f:
+            dados = json.load(f)
+        _programados = {k: v for k, v in dados.items() if isinstance(v, dict) and v.get("quando")}
+    except (OSError, json.JSONDecodeError):
+        _programados = {}
+
+
+def _salvar_programados():
+    try:
+        tmp = ARQ_PROGRAMADO + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(_programados, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, ARQ_PROGRAMADO)
+    except OSError as e:
+        print("programado.json:", e)
+
+
+def _programar(canal_id, quando, entrada, rotulo):
+    with _lock_prog:
+        _programados[canal_id] = {"quando": float(quando), "entrada": entrada, "rotulo": rotulo,
+                                  "criadoEm": dt.datetime.now().isoformat(timespec="seconds")}
+        _salvar_programados()
+        return dict(_programados[canal_id])
+
+
+def _cancelar_programado(canal_id):
+    with _lock_prog:
+        existia = _programados.pop(canal_id, None) is not None
+        _salvar_programados()
+        return existia
+
+
+def _programados_ui():
+    with _lock_prog:
+        return {k: {"quando": v["quando"], "rotulo": v.get("rotulo") or "", "entrada": v.get("entrada") or {}}
+                for k, v in _programados.items()}
+
+
+def _quando_de(corpo):
+    """'atraso' (segundos) ou 'horario' ("HH:MM", hoje ou amanhã se já passou) -> epoch."""
+    atraso = corpo.get("atraso")
+    horario = str(corpo.get("horario") or "").strip()
+    if atraso not in (None, "", 0, "0"):
+        seg = max(30, min(7 * 86400, int(float(atraso))))
+        return time.time() + seg
+    m = re.match(r"^(\d{1,2}):(\d{2})$", horario)
+    if m:
+        h, mi = int(m.group(1)), int(m.group(2))
+        if 0 <= h <= 23 and 0 <= mi <= 59:
+            alvo = dt.datetime.now().replace(hour=h, minute=mi, second=0, microsecond=0)
+            if alvo <= dt.datetime.now():
+                alvo += dt.timedelta(days=1)
+            return alvo.timestamp()
+        raise RuntimeError("horário inválido")
+    return None
+
+
+fila_agendada = []      # canais aguardando vez (2 canais no mesmo minuto = um após o outro)
+
+
+def _rotina():
+    """Tique de 5 s: (a) execuções PROGRAMADAS ("daqui a X min") por canal;
+    (b) rotina DIÁRIA por canal (o cron 19h do template) — publica os pendentes
+    até a cota e corta o próximo vídeo. Canais no mesmo minuto entram em fila."""
+    while True:
+        time.sleep(5)
+        try:
+            agora_ts = time.time()
+            with _lock_prog:
+                vencidos = [(cid, dict(v)) for cid, v in _programados.items() if float(v.get("quando") or 0) <= agora_ts]
+            for cid, item in vencidos:
+                if estado.rodando():
+                    break   # espera a execução atual terminar; o programado continua pendente
+                if cid not in [c["id"] for c in config.listar()]:
+                    _cancelar_programado(cid)
+                    continue
+                print(f"programado: iniciando o canal '{cid}' ({item.get('rotulo')})")
+                entrada = dict(item.get("entrada") or {})
+                entrada.setdefault("origem", "programado")
+                if _iniciar_pipeline(canal_id=cid, entrada=entrada):
+                    _cancelar_programado(cid)
+
+            agora = dt.datetime.now().strftime("%H:%M")
+            hoje = dt.date.today().isoformat()
+            for resumo_canal in config.listar():
+                cfg = config.carregar(resumo_canal["id"])
+                rot = cfg["rotina"]
+                if not rot.get("ativa") or rot.get("_ultimoDia") == hoje:
+                    continue
+                if agora >= str(rot.get("hora") or "19:00"):
+                    rot["_ultimoDia"] = hoje
+                    config.salvar(cfg)
+                    fila_agendada.append(cfg["_id"])
+                    print(f"rotina: canal '{resumo_canal['nome']}' entrou na fila")
+            if fila_agendada and not estado.rodando():
+                canal_id = fila_agendada.pop(0)
+                print(f"rotina: iniciando o canal '{canal_id}'")
+                _iniciar_pipeline(canal_id=canal_id, entrada={"origem": "rotina"})
+        except Exception as e:
+            print("rotina:", e)
+
+
+def _resolver_titulo_fila(base, item):
+    """Título do vídeo da fila em segundo plano (yt-dlp por arquivo, sem travar a UI)."""
+    def _t():
+        try:
+            cfg = config.carregar()
+            tmp = os.path.join(base, "_tmp")
+            os.makedirs(tmp, exist_ok=True)
+            titulo = video.titulo_youtube(cfg, item["videoId"], tmp)
+            if titulo and titulo != item["videoId"]:
+                fila.atualizar_titulo(base, item["id"], titulo)
+        except Exception as e:
+            print("título da fila:", e)
+    threading.Thread(target=_t, daemon=True).start()
+
+
+def _tamanho_pasta_mb(caminho):
+    total = 0
+    try:
+        for nome in os.listdir(caminho):
+            arq = os.path.join(caminho, nome)
+            if os.path.isfile(arq):
+                total += os.path.getsize(arq)
+    except OSError:
+        pass
+    return round(total / 1e6)
+
+
+def _tem_brutos(caminho):
+    try:
+        return any(n.startswith(pipeline.PADROES_BRUTOS) and not n.startswith("final_short_")
+                   for n in os.listdir(caminho))
+    except OSError:
+        return False
+
+
+def _historico(cfg):
+    base = cfg["avancado"]["pastaBase"]
+    pendentes = {(p.get("exec"), p.get("clipIndex")): p.get("id") for p in fila.pendentes(base)}
+    itens = []
+    try:
+        for nome in sorted(os.listdir(base), reverse=True):
+            caminho = os.path.join(base, nome)
+            if not os.path.isdir(caminho) or nome.lower() in pipeline.WHITELIST_LIMPEZA or nome.startswith("_"):
+                continue
+            cp = pipeline._ler_cp(caminho)
+            if not cp:
+                continue
+            cortes = []
+            for c in cp.get("plano") or []:
+                st = (cp.get("cortes") or {}).get(str(c["index"])) or {}
+                final = st.get("final") if st.get("final") and os.path.exists(os.path.join(caminho, st["final"])) else None
+                cortes.append({"index": c["index"], "titulo": c.get("title"), "status": "ok" if final else "pendente",
+                               "final": final, "thumb": st.get("thumb") if final else None,
+                               "duracao": st.get("duracao") or (c["end_seconds"] - c["start_seconds"]),
+                               "videoId": st.get("videoId"), "publishAt": st.get("publishAt"),
+                               "layout": st.get("layout"), "formato": st.get("formato"),
+                               "naFila": (nome, c["index"]) in pendentes, "t": 0})
+            proj = cp.get("projeto") or {}
+            itens.append({
+                "pasta": nome,
+                "titulo": cp.get("videoTitle") or cp.get("videoId") or "(inacabada)",
+                "videoId": cp.get("videoId"), "tipo": cp.get("tipo"),
+                "publicacao": cp.get("publicacao"),
+                "projeto": {"status": proj.get("status"), "candidatos": proj.get("candidatos") or 0,
+                            "modo": proj.get("modo")} if proj else None,
+                "concluido": bool(cp.get("concluido")),
+                "cortes": cortes,
+                "publicados": sum(1 for c in cortes if c.get("videoId")),
+                "estoque": sum(1 for c in cortes if c.get("naFila")),
+                "tamanhoMB": _tamanho_pasta_mb(caminho),
+                "liberavel": _tem_brutos(caminho),
+            })
+    except OSError:
+        pass
+    return itens[:60]
+
+
+def _pasta_execucao(cfg, pasta_nome):
+    base = cfg["avancado"]["pastaBase"]
+    alvo = os.path.join(base, os.path.basename(pasta_nome))
+    if not os.path.isdir(alvo) or os.path.basename(alvo).lower() in pipeline.WHITELIST_LIMPEZA:
+        raise RuntimeError("pasta inválida")
+    return alvo
+
+
+def _excluir_execucao(cfg, pasta_nome):
+    import shutil
+    alvo = _pasta_execucao(cfg, pasta_nome)
+    if estado.rodando() and (estado.estado.get("pasta") or "").lower() == alvo.lower():
+        raise RuntimeError("essa execução está rodando agora — cancele antes de excluir")
+    base = cfg["avancado"]["pastaBase"]
+    for p in fila.posts(base):
+        if p.get("exec") == os.path.basename(alvo):
+            fila.remover_post(base, p["id"])
+    shutil.rmtree(alvo, ignore_errors=True)
+
+
+def _excluir_corte(cfg, pasta_nome, indice):
+    alvo = _pasta_execucao(cfg, pasta_nome)
+    if estado.rodando() and (estado.estado.get("pasta") or "").lower() == alvo.lower():
+        raise RuntimeError("essa execução está rodando agora")
+    cp = pipeline._ler_cp(alvo)
+    st = (cp.get("cortes") or {}).get(str(indice)) or {}
+    for nome in (st.get("final"), st.get("thumb")):
+        if nome:
+            try:
+                os.remove(os.path.join(alvo, nome))
+            except OSError:
+                pass
+    st["final"] = None
+    st["thumb"] = None
+    st["excluido"] = True
+    cp.setdefault("cortes", {})[str(indice)] = st
+    pipeline._salvar_cp(alvo, cp)
+    base = cfg["avancado"]["pastaBase"]
+    for p in fila.posts(base):
+        if p.get("exec") == os.path.basename(alvo) and p.get("clipIndex") == indice:
+            fila.remover_post(base, p["id"])
+
+
+def _publicar_corte(cfg, pasta_nome, indice, modo):
+    """Histórico → "Publicar agora" / "Guardar na fila" para um Short já gerado."""
+    alvo = _pasta_execucao(cfg, pasta_nome)
+    base = cfg["avancado"]["pastaBase"]
+    cp = pipeline._ler_cp(alvo)
+    c = next((x for x in (cp.get("plano") or []) if x.get("index") == indice), None)
+    st = (cp.get("cortes") or {}).get(str(indice)) or {}
+    if not c or not st.get("final") or not os.path.exists(os.path.join(alvo, st["final"])):
+        raise RuntimeError("esse Short não está renderizado")
+    if st.get("videoId"):
+        raise RuntimeError("esse Short já foi publicado")
+    item = {"exec": os.path.basename(alvo), "clipIndex": indice, "finalFile": os.path.join(alvo, st["final"]),
+            "title": c.get("title"), "hook": c.get("hook") or "", "description": c.get("description") or "",
+            "tags": mod_cortes.tags_de(cfg), "videoOrigem": cp.get("videoTitle")}
+    fila.enfileirar_posts(base, [item])
+    st["enfileirado"] = True
+    cp.setdefault("cortes", {})[str(indice)] = st
+    pipeline._salvar_cp(alvo, cp)
+    post_id = fila.id_do_post(base, item["exec"], indice)
+    if modo == "agora":
+        if not youtube.conectado(cfg):
+            raise RuntimeError("guardei na fila, mas o YouTube não está conectado — conecte em Configurações → Publicação")
+        if not _iniciar_pipeline(canal_id=cfg["_id"], entrada={"origem": "publicar", "ids": [post_id]}):
+            raise RuntimeError("já existe uma execução rodando — o Short ficou na fila e sai na próxima publicação")
+        return {"ok": True, "iniciado": True}
+    return {"ok": True, "iniciado": False}
+
+
+# ------------------------------------------------------------------ projeto de candidatos
+def _projeto(cfg, pasta_nome):
+    alvo = _pasta_execucao(cfg, pasta_nome)
+    cp = pipeline._ler_cp(alvo)
+    vid = cp.get("videoId") or ""
+    dados = projeto.carregar(alvo, vid)
+    return alvo, cp, vid, dados
+
+
+def _projeto_ui(cfg, pasta_nome):
+    alvo, cp, vid, dados = _projeto(cfg, pasta_nome)
+    if not dados:
+        raise RuntimeError("esta execução não tem candidatos (foi feita antes da v1.2 ou ainda está analisando)")
+    ui = projeto.para_ui(dados)
+    for c, bruto in zip(ui["candidatos"], dados.get("candidatos") or []):
+        nome = f"previa_cand_{c['id']}.mp4"
+        atual = bruto.get("_previa") == f"{c['start']}-{c['end']}"
+        c["previa"] = nome if (atual and os.path.exists(os.path.join(alvo, nome))) else None
+    ui["pasta"] = os.path.basename(alvo)
+    ui["videoId"] = vid
+    ui["videoTitle"] = cp.get("videoTitle")
+    ui["tipo"] = cp.get("tipo")
+    ui["projeto"] = cp.get("projeto") or {}
+    ui["publicacao"] = cp.get("publicacao")
+    ui["videoDisponivel"] = os.path.exists(os.path.join(alvo, f"video_{vid}.mp4"))
+    ui["formatoCanal"] = cfg["canal"].get("formato") or "9:16"
+    ui["layoutAuto"] = bool((cfg.get("selecao") or {}).get("layoutAuto", True))
+    ui["rodandoAqui"] = estado.rodando() and (estado.estado.get("pasta") or "").lower() == alvo.lower()
+    return ui
+
+
+def _projetos(cfg):
+    """Execuções com candidatos (mais recentes primeiro) para o seletor da aba."""
+    base = cfg["avancado"]["pastaBase"]
+    saida = []
+    try:
+        for nome in sorted(os.listdir(base), reverse=True):
+            caminho = os.path.join(base, nome)
+            if not os.path.isdir(caminho) or nome.startswith("_"):
+                continue
+            cp = pipeline._ler_cp(caminho)
+            if not cp or not cp.get("projeto"):
+                continue
+            dados = projeto.carregar(caminho, cp.get("videoId") or "")
+            if not dados:
+                continue
+            r = projeto.resumo(dados)
+            saida.append({"pasta": nome, "titulo": cp.get("videoTitle") or cp.get("videoId"),
+                          "status": (cp.get("projeto") or {}).get("status"), "candidatos": r["total"],
+                          "aprovados": r["aprovado"], "prontos": r["pronto"], "melhor": r["melhor"]})
+    except OSError:
+        pass
+    return saida[:40]
+
+
+def _projeto_renderizar(cfg, pasta_nome, publicacao):
+    alvo, cp, vid, dados = _projeto(cfg, pasta_nome)
+    if not dados:
+        raise RuntimeError("sem candidatos nesta execução")
+    if estado.rodando():
+        raise RuntimeError("já existe uma execução rodando — espere terminar")
+    n = projeto.montar_plano(cfg, cp, dados)
+    if n == 0:
+        raise RuntimeError("aprove pelo menos um candidato antes de renderizar")
+    projeto.salvar(alvo, vid, dados)
+    cp.setdefault("projeto", {})["status"] = "renderizando"
+    cp["concluido"] = False
+    if publicacao in config.MODOS_PUBLICACAO:
+        cp["publicacao"] = publicacao
+    pipeline._salvar_cp(alvo, cp)
+    if not _iniciar_pipeline(retomar=os.path.basename(alvo), canal_id=cfg["_id"], entrada={"origem": "renderizar"}):
+        raise RuntimeError("já existe uma execução rodando")
+    return n
+
+
+def _projeto_previa(cfg, pasta_nome, cid):
+    alvo, cp, vid, dados = _projeto(cfg, pasta_nome)
+    c = projeto._achar(dados, cid)
+    if not c:
+        raise RuntimeError("candidato não encontrado")
+    nome = pipeline.previa_candidato(alvo, vid, c)
+    projeto.salvar(alvo, vid, dados)
+    return nome
+
+
+def _projeto_reranquear(cfg, pasta_nome):
+    alvo, cp, vid, dados = _projeto(cfg, pasta_nome)
+    if not dados:
+        raise RuntimeError("sem candidatos nesta execução")
+    trans_path = os.path.join(alvo, f"transcricao_{vid}.json")
+    with open(trans_path, encoding="utf-8") as f:
+        trans = json.load(f)
+    n, cache = ranking.ranquear(cfg, alvo, vid, cp.get("videoTitle") or vid, dados, projeto.frases_de(trans))
+    projeto.salvar(alvo, vid, dados)
+    return {"avaliados": n, "cache": cache}
+
+
+def _projeto_ajustar(cfg, pasta_nome, corpo):
+    alvo, cp, vid, dados = _projeto(cfg, pasta_nome)
+    trans = None
+    try:
+        with open(os.path.join(alvo, f"transcricao_{vid}.json"), encoding="utf-8") as f:
+            trans = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        pass
+    sa, sv = pipeline._sinais(alvo, vid)
+    start = corpo.get("start")
+    end = corpo.get("end")
+    c = projeto.ajustar(alvo, vid, str(corpo.get("id") or ""),
+                        start=float(start) if start not in (None, "") else None,
+                        end=float(end) if end not in (None, "") else None,
+                        title=corpo.get("title"), hook=corpo.get("hook"), description=corpo.get("description"),
+                        trans=trans, sa=sa, sv=sv, cfg=cfg,
+                        layout=corpo.get("layout") if "layout" in corpo else None,
+                        formato=(corpo.get("formato") or None) if "formato" in corpo else None,
+                        caixa=corpo.get("caixa"), usar_caixa=("caixa" in corpo))
+    return {k: v for k, v in c.items() if not k.startswith("_")}
+
+
+def _projeto_limpar(cfg, pasta_nome=None, concluidos=False):
+    """Tira projetos da aba Candidatos: apaga candidatos/ranking/prévias/miniaturas/layouts.
+    Os Shorts renderizados, o checkpoint, o histórico e a fila NÃO são tocados."""
+    base = cfg["avancado"]["pastaBase"]
+    if concluidos:
+        alvos = [p["pasta"] for p in _projetos(cfg) if p.get("status") != "aguardando_aprovacao"]
+    else:
+        alvos = [os.path.basename(str(pasta_nome or ""))] if pasta_nome else []
+    if not alvos:
+        raise RuntimeError("nenhum projeto para limpar")
+    limpos = apagados = 0
+    for nome in alvos:
+        caminho = os.path.join(base, nome)
+        if not os.path.isdir(caminho) or nome.lower() in pipeline.WHITELIST_LIMPEZA:
+            continue
+        if estado.rodando() and (estado.estado.get("pasta") or "").lower() == caminho.lower():
+            raise RuntimeError("esse projeto está rodando agora — cancele antes de limpar")
+        for arq in os.listdir(caminho):
+            if arq.startswith(("candidatos_", "ranking_", "previa_cand_", "thumb_cand_", "layout_")):
+                try:
+                    os.remove(os.path.join(caminho, arq))
+                    apagados += 1
+                except OSError:
+                    pass
+        cp = pipeline._ler_cp(caminho)
+        if cp.get("projeto"):
+            cp["projeto"]["status"] = "limpo"
+            cp["projeto"]["candidatos"] = 0
+            pipeline._salvar_cp(caminho, cp)
+        limpos += 1
+    return {"projetos": limpos, "arquivos": apagados}
+
+
+def _projetos_pendentes(cfg):
+    if not cfg.get("_id"):
+        return 0
+    return sum(1 for p in _projetos(cfg) if p.get("status") == "aguardando_aprovacao")
+
+
+def _liberar_espaco(cfg, pasta_nome):
+    alvo = _pasta_execucao(cfg, pasta_nome)
+    if estado.rodando() and (estado.estado.get("pasta") or "").lower() == alvo.lower():
+        raise RuntimeError("essa execução está rodando agora")
+    return pipeline._limpar_brutos(alvo, pipeline._ler_cp(alvo))
+
+
+def _texto_meta(cfg, pasta_nome, corte=None):
+    alvo = _pasta_execucao(cfg, pasta_nome)
+    cp = pipeline._ler_cp(alvo)
+    plano = cp.get("plano") or []
+    if not plano:
+        raise RuntimeError("esta execução ainda não tem trechos escolhidos")
+    tags = ", ".join(mod_cortes.tags_de(cfg))
+    blocos = []
+    for c in plano:
+        if corte and c["index"] != corte:
+            continue
+        blocos.append(f"TÍTULO:\n{c.get('title') or ''}\n\nDESCRIÇÃO:\n{(c.get('hook') or '')}{(c.get('description') or '')}\n\nTAGS:\n{tags}")
+    if not blocos:
+        raise RuntimeError("corte não encontrado")
+    return "\n\n==========\n\n".join(blocos)
+
+
+def _ia_status(cfg):
+    """Retrato das duas opcoes de IA (nuvem e local) para as Configuracoes."""
+    modelos = ia.ollama_modelos(cfg)
+    saida = {"ollama": {"url": ia.url_ollama(cfg), "vivo": bool(modelos) or ia.ollama_vivo(cfg),
+                        "instalado": bool(ia._exe_ollama()), "modelos": modelos},
+             "nuvem": {"chave": bool(str(cfg["chaves"].get("openai") or "").strip()),
+                       "modelo": str(cfg["ia"].get("modelo") or "gpt-4o")},
+             "funcoes": {}}
+    for f in ia.FUNCOES:
+        ok, motivo = ia.disponivel(cfg, f)
+        saida["funcoes"][f] = {"provedor": ia.provedor(cfg, f), "modelo": ia.modelo_em_uso(cfg, f),
+                               "ok": ok, "motivo": motivo}
+    tr = cfg.get("transcricao") or {}
+    saida["funcoes"]["transcricao"] = {
+        "provedor": "local" if (tr.get("modo") == "local") else "nuvem",
+        "modelo": str(tr.get("modeloLocal") or "small") if tr.get("modo") == "local" else "whisper-1",
+        "ok": bool(instalar_deps.tem_whisper_local(cfg)) if tr.get("modo") == "local"
+              else bool(str(cfg["chaves"].get("openai") or "").strip()),
+        "motivo": "" if tr.get("modo") != "local" or instalar_deps.tem_whisper_local(cfg)
+                  else "o faster-whisper ainda nao esta instalado (botao Instalar dependencias)",
+    }
+    return saida
+
+
+def _testar_chaves(cfg):
+    from studio.apis import ErroApi, http_json
+    resultados = {}
+    ch = cfg["chaves"]
+    if str(ch.get("openai") or "").strip():
+        try:
+            http_json("https://api.openai.com/v1/models?limit=1",
+                      headers={"Authorization": f"Bearer {ch['openai']}"}, timeout=30, tentativas=1)
+            resultados["openai"] = "ok"
+        except (ErroApi, Exception) as e:
+            resultados["openai"] = f"erro: {str(e)[:140]}"
+    py = proc.python_motor(cfg)
+    if py:
+        try:
+            r = subprocess.run([py, "-c", "import cv2,sys; sys.exit(0 if hasattr(cv2,'FaceDetectorYN_create') else 3)"],
+                               capture_output=True, timeout=60, creationflags=proc.FLAGS_SEM_JANELA)
+            resultados["opencv"] = "ok (YuNet disponível)" if r.returncode == 0 else f"erro: OpenCV sem FaceDetectorYN (exit {r.returncode})"
+        except Exception as e:
+            resultados["opencv"] = f"erro: {str(e)[:120]}"
+    return resultados
+
+
+# ------------------------------------------------------------------ navegador de arquivos (Arquivo do PC)
+def _atalhos_arquivos():
+    home = os.path.expanduser("~")
+    nomes = [("Vídeos", "Videos"), ("Downloads", "Downloads"), ("Área de Trabalho", "Desktop"),
+             ("Documentos", "Documents"), ("OneDrive", "OneDrive")]
+    saida = []
+    for rotulo, sub in nomes:
+        p = os.path.join(home, sub)
+        if os.path.isdir(p):
+            saida.append({"nome": rotulo, "caminho": p})
+    if os.name == "nt":
+        import string
+        for letra in string.ascii_uppercase:
+            d = f"{letra}:\\"
+            if os.path.isdir(d):
+                saida.append({"nome": f"Disco {letra}:", "caminho": d})
+    else:
+        saida.append({"nome": "/", "caminho": "/"})
+    return saida
+
+
+def _listar_arquivos(pasta):
+    pasta = str(pasta or "").strip().strip('"')
+    if not pasta:
+        pasta = os.path.join(os.path.expanduser("~"), "Videos")
+        if not os.path.isdir(pasta):
+            pasta = os.path.expanduser("~")
+    pasta = os.path.abspath(pasta)
+    if not os.path.isdir(pasta):
+        raise RuntimeError("pasta não encontrada: " + pasta)
+    pastas, arquivos = [], []
+    try:
+        for nome in sorted(os.listdir(pasta), key=str.lower):
+            if nome.startswith((".", "$")) or nome.lower() in ("system volume information",):
+                continue
+            cam = os.path.join(pasta, nome)
+            try:
+                if os.path.isdir(cam):
+                    pastas.append({"nome": nome, "caminho": cam})
+                elif nome.lower().endswith(EXT_VIDEO):
+                    arquivos.append({"nome": nome, "caminho": cam, "tamanhoMB": round(os.path.getsize(cam) / 1e6)})
+            except OSError:
+                continue
+    except PermissionError:
+        raise RuntimeError("sem permissão para abrir essa pasta")
+    pai = os.path.dirname(pasta.rstrip("\\/"))
+    if pai == pasta or not pai:
+        pai = None
+    return {"pasta": pasta, "pai": pai, "atalhos": _atalhos_arquivos(), "pastas": pastas[:400], "arquivos": arquivos[:400]}
+
+
+class Servidor(ThreadingHTTPServer):
+    # No Windows, SO_REUSEADDR permite DUAS instâncias na MESMA porta (tráfego
+    # caindo ora numa ora noutra). Desligado: porta ocupada = erro.
+    allow_reuse_address = False
+    daemon_threads = True
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = SERVER_ID + "/" + VERSAO
+
+    def log_message(self, formato, *args):
+        try:
+            linha = str(args[0]) if args else ""
+            if linha.startswith("POST"):
+                print(f"[{time.strftime('%H:%M:%S')}] {linha}")
+        except Exception:
+            pass
+
+    # ------------------------------------------------------------ helpers
+    def _json(self, obj, status=200):
+        corpo = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(corpo)))
+        self.end_headers()
+        self.wfile.write(corpo)
+
+    def _ler_corpo(self):
+        tamanho = int(self.headers.get("Content-Length") or 0)
+        if tamanho <= 0 or tamanho > 2_000_000:
+            return {}
+        try:
+            return json.loads(self.rfile.read(tamanho).decode("utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return {}
+
+    def _arquivo_estatico(self, rel):
+        caminho = os.path.normpath(os.path.join(PASTA_WEB, rel.lstrip("/")))
+        if not caminho.startswith(PASTA_WEB) or not os.path.isfile(caminho):
+            self.send_error(404)
+            return
+        tipo = mimetypes.guess_type(caminho)[0] or "application/octet-stream"
+        with open(caminho, "rb") as f:
+            dados = f.read()
+        self.send_response(200)
+        self.send_header("Content-Type", tipo + ("; charset=utf-8" if tipo.startswith("text/") or tipo.endswith("javascript") else ""))
+        self.send_header("Content-Length", str(len(dados)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(dados)
+
+    # ------------------------------------------------------------ GET
+    def do_GET(self):
+        url = urllib.parse.urlparse(self.path)
+        rota = url.path
+        try:
+            if rota == "/":
+                return self._arquivo_estatico("index.html")
+            if rota.startswith("/static/"):
+                return self._arquivo_estatico(rota[len("/static/"):])
+
+            if rota == "/api/estado":
+                cfg = config.carregar()
+                retomavel = None
+                if cfg.get("_id") and not estado.rodando():
+                    retomavel = pipeline.execucao_retomavel(cfg["avancado"]["pastaBase"])
+                deps = proc.dependencias(cfg)
+                deps["whisperLocal"] = instalar_deps.tem_whisper_local(cfg)
+                deps["whisperGpu"] = instalar_deps.tem_whisper_gpu(cfg)
+                deps["ollama"] = ia.ollama_vivo(cfg)
+                progs = _programados_ui()
+                return self._json({
+                    "nome": NOME,
+                    "versao": VERSAO,
+                    "agora": time.time(),
+                    "config": config.para_ui(cfg),
+                    "execucao": estado.estado,
+                    "deps": deps,
+                    "retomavel": retomavel,
+                    "canais": config.listar(),
+                    "canalAtivo": config.canal_ativo(),
+                    "filaAgendada": list(fila_agendada),
+                    "instalacaoDeps": dict(instalar_deps.estado_deps),
+                    "programado": progs.get(cfg.get("_id") or ""),
+                    "programados": progs,
+                    "pendentes": len(fila.pendentes(cfg["avancado"]["pastaBase"])) if cfg.get("_id") else 0,
+                    "usadosHoje": fila.usados_hoje(cfg["avancado"]["pastaBase"]) if cfg.get("_id") else 0,
+                    "projetosPendentes": _projetos_pendentes(cfg),
+                    "atualizacoes": atualizacoes.resumo(),
+                })
+            if rota == "/api/projetos":
+                return self._json({"itens": _projetos(config.carregar())})
+            if rota == "/api/projeto":
+                q = urllib.parse.parse_qs(url.query)
+                return self._json(_projeto_ui(config.carregar(), (q.get("pasta") or [""])[0]))
+            if rota == "/api/eventos":
+                return self._sse()
+            if rota == "/api/historico":
+                return self._json({"itens": _historico(config.carregar())})
+            if rota == "/api/fila":
+                cfg = config.carregar()
+                base = cfg["avancado"]["pastaBase"]
+                previsao = fila.previsao_dias(cfg, base)
+                posts = []
+                for p in fila.posts(base):
+                    q = dict(p)
+                    q["agendadoDia"] = previsao.get(p.get("id"))
+                    posts.append(q)
+                return self._json({
+                    "videos": fila.videos(base),
+                    "posts": posts,
+                    "cota": {"porDia": int(cfg["publicacao"].get("porDia") or 5),
+                             "usadosHoje": fila.usados_hoje(base),
+                             "modo": cfg["publicacao"].get("modo") or "nenhuma",
+                             "conectado": youtube.conectado(cfg)},
+                    "rotina": {"ativa": bool(cfg["rotina"].get("ativa")), "hora": cfg["rotina"].get("hora") or "19:00",
+                               "channelId": bool(str(cfg["canal"].get("channelId") or "").strip())},
+                    "programado": _programados_ui().get(cfg.get("_id") or ""),
+                    "agora": time.time(),
+                })
+            if rota == "/api/arquivos":
+                q = urllib.parse.parse_qs(url.query)
+                return self._json(_listar_arquivos((q.get("pasta") or [""])[0]))
+            if rota == "/api/execucao/meta":
+                q = urllib.parse.parse_qs(url.query)
+                pasta_nome = (q.get("pasta") or [""])[0]
+                corte = int((q.get("corte") or ["0"])[0] or 0)
+                return self._json({"texto": _texto_meta(config.carregar(), pasta_nome, corte or None)})
+            if rota == "/api/atualizacoes":
+                q = urllib.parse.parse_qs(url.query)
+                forcar = (q.get("forcar") or ["0"])[0] in ("1", "true", "sim")
+                return self._json(atualizacoes.verificar(config.carregar(), forcar=forcar))
+            if rota == "/api/ia/status":
+                return self._json(_ia_status(config.carregar()))
+            if rota == "/api/arquivo":
+                return self._servir_arquivo(url)
+            if rota == "/oauth2/callback":
+                return self._oauth_callback(url)
+            self.send_error(404)
+        except (ConnectionAbortedError, BrokenPipeError):
+            pass
+        except RuntimeError as e:
+            try:
+                self._json({"erro": str(e)}, 400)
+            except (ConnectionAbortedError, BrokenPipeError):
+                pass
+        except Exception as e:
+            try:
+                self._json({"erro": str(e)}, 500)
+            except (ConnectionAbortedError, BrokenPipeError):
+                pass
+
+    def _sse(self):
+        fila_sse = estado.assinar()
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            while True:
+                try:
+                    snap = fila_sse.get(timeout=15)
+                    dados = json.dumps(snap, ensure_ascii=False)
+                    self.wfile.write(f"data: {dados}\n\n".encode("utf-8"))
+                except Exception as e:
+                    if isinstance(e, (ConnectionAbortedError, BrokenPipeError, OSError)):
+                        raise
+                    self.wfile.write(b": keepalive\n\n")
+                self.wfile.flush()
+        except (ConnectionAbortedError, BrokenPipeError, OSError):
+            pass
+        finally:
+            estado.desassinar(fila_sse)
+
+    def _servir_arquivo(self, url):
+        q = urllib.parse.parse_qs(url.query)
+        pasta_nome = os.path.basename((q.get("exec") or [""])[0])
+        nome = (q.get("nome") or [""])[0]
+        if not RE_ARQUIVO_PERMITIDO.match(nome):
+            return self.send_error(403)
+        base = config.carregar()["avancado"]["pastaBase"]
+        caminho = os.path.join(base, pasta_nome, nome)
+        if not os.path.isfile(caminho):
+            return self.send_error(404)
+        tipo = mimetypes.guess_type(caminho)[0] or "application/octet-stream"
+        tamanho = os.path.getsize(caminho)
+        # Range (206): o <video> da prévia/editor precisa buscar (seek) dentro do arquivo
+        inicio, fim = 0, tamanho - 1
+        faixa = self.headers.get("Range") or ""
+        m = re.match(r"bytes=(\d*)-(\d*)$", faixa.strip())
+        parcial = False
+        if m and tamanho > 0:
+            a, b = m.group(1), m.group(2)
+            if a:
+                inicio = min(int(a), tamanho - 1)
+                fim = min(int(b), tamanho - 1) if b else tamanho - 1
+            elif b:
+                inicio = max(0, tamanho - int(b))
+            parcial = True
+        self.send_response(206 if parcial else 200)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(fim - inicio + 1))
+        if parcial:
+            self.send_header("Content-Range", f"bytes {inicio}-{fim}/{tamanho}")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        with open(caminho, "rb") as f:
+            f.seek(inicio)
+            restante = fim - inicio + 1
+            while restante > 0:
+                bloco = f.read(min(256 * 1024, restante))
+                if not bloco:
+                    break
+                self.wfile.write(bloco)
+                restante -= len(bloco)
+
+    def _oauth_callback(self, url):
+        q = urllib.parse.parse_qs(url.query)
+        code = (q.get("code") or [None])[0]
+        state = (q.get("state") or [None])[0]
+        erro = (q.get("error") or [None])[0]
+        if erro or not code:
+            corpo = f"<h2>Conexão cancelada ({erro or 'sem code'})</h2><p>Volte ao {NOME}.</p>"
+        else:
+            try:
+                cfg_alvo = config.carregar(_canal_oauth[0])
+                youtube.trocar_code(cfg_alvo, code, state, porta_ativa[0])
+                corpo = (f"<h2>✅ YouTube conectado ao canal "
+                         f"\"{cfg_alvo['canal'].get('nome')}\"!</h2>"
+                         f"<p>Pode fechar esta aba e voltar ao {NOME}.</p>")
+            except Exception as e:
+                corpo = f"<h2>Falhou: {e}</h2>"
+        dados = ("<html><body style='font-family:sans-serif;background:#0B0E14;color:#F8FAFC;"
+                 "display:grid;place-items:center;height:100vh'><div>" + corpo
+                 + "</div></body></html>").encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(dados)))
+        self.end_headers()
+        self.wfile.write(dados)
+
+    # ------------------------------------------------------------ POST
+    def do_POST(self):
+        rota = urllib.parse.urlparse(self.path).path
+        try:
+            if rota == "/api/config":
+                novo = config.atualizar(self._ler_corpo())
+                return self._json({"ok": True, "config": config.para_ui(novo)})
+            if rota == "/api/rodar":
+                return self._rodar(self._ler_corpo())
+            if rota == "/api/projeto/decidir":
+                corpo = self._ler_corpo()
+                cfg = config.carregar()
+                alvo, cp, vid, dados = _projeto(cfg, str(corpo.get("pasta") or ""))
+                n = projeto.decidir(alvo, vid, [str(i) for i in (corpo.get("ids") or [])], str(corpo.get("status") or ""))
+                return self._json({"ok": True, "alterados": n})
+            if rota == "/api/projeto/aprovar-top":
+                corpo = self._ler_corpo()
+                alvo, cp, vid, dados = _projeto(config.carregar(), str(corpo.get("pasta") or ""))
+                return self._json({"ok": True, "alterados": projeto.aprovar_top(alvo, vid, int(corpo.get("n") or 5))})
+            if rota == "/api/projeto/rejeitar-abaixo":
+                corpo = self._ler_corpo()
+                alvo, cp, vid, dados = _projeto(config.carregar(), str(corpo.get("pasta") or ""))
+                return self._json({"ok": True, "alterados": projeto.rejeitar_abaixo(alvo, vid, int(corpo.get("minimo") or 50))})
+            if rota == "/api/projeto/ajustar":
+                corpo = self._ler_corpo()
+                return self._json({"ok": True, "candidato": _projeto_ajustar(config.carregar(), str(corpo.get("pasta") or ""), corpo)})
+            if rota == "/api/projeto/renderizar":
+                corpo = self._ler_corpo()
+                n = _projeto_renderizar(config.carregar(), str(corpo.get("pasta") or ""), str(corpo.get("publicacao") or ""))
+                return self._json({"ok": True, "cortes": n})
+            if rota == "/api/projeto/previa":
+                corpo = self._ler_corpo()
+                nome = _projeto_previa(config.carregar(), str(corpo.get("pasta") or ""), str(corpo.get("id") or ""))
+                return self._json({"ok": True, "nome": nome})
+            if rota == "/api/projeto/layout-todos":
+                corpo = self._ler_corpo()
+                alvo, cp, vid, dados = _projeto(config.carregar(), str(corpo.get("pasta") or ""))
+                n = projeto.definir_layout_todos(alvo, vid, layout=corpo.get("layout"),
+                                                 formato=(corpo.get("formato") or None),
+                                                 caixa=corpo.get("caixa"), usar_caixa=("caixa" in corpo))
+                return self._json({"ok": True, "alterados": n})
+            if rota == "/api/projeto/limpar":
+                corpo = self._ler_corpo()
+                return self._json({"ok": True, **_projeto_limpar(config.carregar(), corpo.get("pasta"),
+                                                                 bool(corpo.get("concluidos")))})
+            if rota == "/api/projeto/reranquear":
+                corpo = self._ler_corpo()
+                return self._json({"ok": True, **_projeto_reranquear(config.carregar(), str(corpo.get("pasta") or ""))})
+            if rota == "/api/atualizacoes/aplicar":
+                corpo = self._ler_corpo()
+                atualizacoes.aplicar(config.carregar(), str(corpo.get("pacote") or ""))
+                return self._json({"ok": True})
+            if rota == "/api/atualizacoes/reverter":
+                corpo = self._ler_corpo()
+                v = atualizacoes.reverter(config.carregar(), str(corpo.get("pacote") or ""))
+                return self._json({"ok": True, "versao": v})
+            if rota == "/api/ia/ollama":
+                cfg = config.carregar()
+                vivo = ia.ollama_iniciar(cfg)
+                return self._json({"ok": vivo, **_ia_status(cfg)})
+            if rota == "/api/programado/cancelar":
+                cid = config.canal_ativo()
+                return self._json({"ok": True, "cancelado": _cancelar_programado(cid) if cid else False})
+            if rota == "/api/cancelar":
+                _cancelar_pipeline()
+                return self._json({"ok": True})
+            if rota == "/api/fila/adicionar":
+                corpo = self._ler_corpo()
+                cfg = config.carregar()
+                if not cfg.get("_id"):
+                    return self._json({"erro": "crie um canal primeiro"}, 400)
+                base = cfg["avancado"]["pastaBase"]
+                item, pos = fila.adicionar_video(base, url=corpo.get("url"), arquivo=corpo.get("arquivo"))
+                if item.get("tipo") == "youtube":
+                    _resolver_titulo_fila(base, item)
+                return self._json({"ok": True, "posicao": pos, "item": item})
+            if rota == "/api/fila/remover":
+                cfg = config.carregar()
+                fila.remover_video(cfg["avancado"]["pastaBase"], str(self._ler_corpo().get("id") or ""))
+                return self._json({"ok": True})
+            if rota == "/api/fila/posts/remover":
+                cfg = config.carregar()
+                fila.remover_post(cfg["avancado"]["pastaBase"], str(self._ler_corpo().get("id") or ""))
+                return self._json({"ok": True})
+            if rota == "/api/fila/publicar":
+                cfg = config.carregar()
+                if not cfg.get("_id"):
+                    return self._json({"erro": "crie um canal primeiro"}, 400)
+                if not fila.pendentes(cfg["avancado"]["pastaBase"]):
+                    return self._json({"erro": "não há Shorts aguardando publicação"}, 400)
+                if not youtube.conectado(cfg):
+                    return self._json({"erro": "conecte o YouTube em Configurações → Publicação antes de publicar"}, 400)
+                if not _iniciar_pipeline(canal_id=cfg["_id"], entrada={"origem": "publicar"}):
+                    return self._json({"erro": "já existe uma execução rodando"}, 409)
+                return self._json({"ok": True})
+            if rota == "/api/testar-chaves":
+                return self._json({"resultados": _testar_chaves(config.carregar())})
+            if rota == "/api/deps/instalar":
+                corpo = self._ler_corpo()
+                if not instalar_deps.iniciar(com_whisper=bool(corpo.get("whisper")),
+                                             com_gpu=bool(corpo.get("gpu"))):
+                    return self._json({"erro": "a instalação já está em andamento"})
+                return self._json({"ok": True})
+            if rota == "/api/canal/criar":
+                corpo = self._ler_corpo()
+                cid = config.criar(str(corpo.get("nome") or "").strip() or "Novo canal")
+                return self._json({"ok": True, "id": cid})
+            if rota == "/api/canal/selecionar":
+                config.selecionar(str(self._ler_corpo().get("id") or ""))
+                return self._json({"ok": True})
+            if rota == "/api/canal/excluir":
+                cid = str(self._ler_corpo().get("id") or "")
+                config.excluir(cid)
+                _cancelar_programado(cid)
+                return self._json({"ok": True})
+            if rota == "/api/execucao/excluir":
+                _excluir_execucao(config.carregar(), str(self._ler_corpo().get("pasta") or ""))
+                return self._json({"ok": True})
+            if rota == "/api/execucao/excluir-corte":
+                corpo = self._ler_corpo()
+                _excluir_corte(config.carregar(), str(corpo.get("pasta") or ""), int(corpo.get("index") or 0))
+                return self._json({"ok": True})
+            if rota == "/api/execucao/publicar-corte":
+                corpo = self._ler_corpo()
+                modo = "agora" if str(corpo.get("modo") or "") == "agora" else "fila"
+                return self._json(_publicar_corte(config.carregar(), str(corpo.get("pasta") or ""),
+                                                  int(corpo.get("index") or 0), modo))
+            if rota == "/api/execucao/liberar":
+                n = _liberar_espaco(config.carregar(), str(self._ler_corpo().get("pasta") or ""))
+                return self._json({"ok": True, "apagados": n})
+            if rota == "/api/youtube/conectar":
+                cfg = config.carregar()
+                url_auth = youtube.url_autorizacao(cfg, porta_ativa[0])
+                _canal_oauth[0] = cfg["_id"]
+                webbrowser.open(url_auth)
+                return self._json({"ok": True, "url": url_auth})
+            if rota == "/api/youtube/desconectar":
+                cfg = config.carregar()
+                cfg["youtube"]["tokens"] = None
+                config.salvar(cfg)
+                return self._json({"ok": True})
+            if rota == "/api/abrir-pasta":
+                corpo = self._ler_corpo()
+                base = config.carregar()["avancado"]["pastaBase"]
+                alvo = os.path.join(base, os.path.basename(str(corpo.get("pasta") or "")))
+                alvo = alvo if os.path.isdir(alvo) else base
+                os.makedirs(alvo, exist_ok=True)
+                _abrir_no_sistema(alvo)
+                return self._json({"ok": True})
+            if rota == "/api/abrir-arquivo":
+                corpo = self._ler_corpo()
+                nome = str(corpo.get("nome") or "")
+                if not RE_ARQUIVO_PERMITIDO.match(nome):
+                    return self._json({"erro": "arquivo não permitido"}, 403)
+                base = config.carregar()["avancado"]["pastaBase"]
+                alvo = os.path.join(base, os.path.basename(str(corpo.get("pasta") or "")), nome)
+                if not os.path.isfile(alvo):
+                    return self._json({"erro": "arquivo não encontrado"}, 404)
+                _abrir_no_sistema(alvo)
+                return self._json({"ok": True})
+            if rota == "/api/sair":
+                self._json({"ok": True})
+                threading.Thread(target=lambda: (time.sleep(0.3), os._exit(0)), daemon=True).start()
+                return
+            self.send_error(404)
+        except (ConnectionAbortedError, BrokenPipeError):
+            pass
+        except RuntimeError as e:      # erro de validação/regra: 400 (sem "500" no console do front)
+            try:
+                self._json({"erro": str(e)}, 400)
+            except (ConnectionAbortedError, BrokenPipeError):
+                pass
+        except Exception as e:
+            try:
+                self._json({"erro": str(e)}, 500)
+            except (ConnectionAbortedError, BrokenPipeError):
+                pass
+
+    def _rodar(self, corpo):
+        """Cortar agora / programado / rotina manual / retomada / do zero."""
+        cid = config.canal_ativo()
+        if not cid:
+            return self._json({"erro": "crie um canal primeiro"}, 400)
+        cfg = config.carregar()
+        retomar = os.path.basename(str(corpo.get("retomar") or "")) or None
+        if corpo.get("zero"):
+            r = pipeline.execucao_retomavel(cfg["avancado"]["pastaBase"])
+            if r:   # "do zero" descarta a inacabada: marca como concluída sem apagar os Shorts prontos
+                alvo = os.path.join(cfg["avancado"]["pastaBase"], r["pasta"])
+                cp = pipeline._ler_cp(alvo)
+                cp["concluido"] = True
+                cp["abandonada"] = True
+                pipeline._salvar_cp(alvo, cp)
+            return self._json({"ok": True, "descartada": bool(r)})
+        entrada = {"origem": str(corpo.get("origem") or "manual"),
+                   "url": str(corpo.get("url") or "").strip(),
+                   "arquivo": str(corpo.get("arquivo") or "").strip().strip('"'),
+                   "filaId": str(corpo.get("filaId") or "").strip(),
+                   "forcarCorte": bool(corpo.get("forcarCorte"))}
+        qtd = str(corpo.get("qtd") or "").strip()
+        if qtd == "aprovar":                      # "escolher eu mesmo": para na aba Candidatos
+            entrada["selecao"] = "aprovar"
+        elif qtd and qtd != "padrao":
+            entrada["qtd"] = "auto" if qtd == "auto" else max(1, min(40, int(qtd)))
+            entrada["selecao"] = "automatico"
+        pub = str(corpo.get("publicacao") or "").strip()
+        if pub in config.MODOS_PUBLICACAO:
+            entrada["publicacao"] = pub
+        if entrada["url"]:
+            fila.extrair_id(entrada["url"])   # valida ANTES de iniciar (erro claro na hora)
+        if entrada["arquivo"] and not os.path.isfile(entrada["arquivo"]):
+            return self._json({"erro": "arquivo não encontrado: " + entrada["arquivo"]}, 400)
+        if entrada["arquivo"] and not entrada["arquivo"].lower().endswith(EXT_VIDEO):
+            return self._json({"erro": "escolha um arquivo de vídeo (mp4, mkv, mov, webm…)"}, 400)
+        quando = None if retomar else _quando_de(corpo)
+        if quando:
+            rotulo = (entrada["url"] or os.path.basename(entrada["arquivo"]) or
+                      ("próximo da fila" if not entrada["filaId"] else "vídeo da fila"))
+            prog = _programar(cid, quando, entrada, rotulo)
+            return self._json({"ok": True, "programado": prog})
+        if not _iniciar_pipeline(retomar=retomar, canal_id=cid, entrada=entrada):
+            return self._json({"erro": "já existe uma execução rodando"}, 409)
+        return self._json({"ok": True})
+
+
+def _abrir_no_sistema(alvo):
+    if os.name == "nt":
+        os.startfile(alvo)  # noqa: S606 — abre pasta no Explorer ou o .mp4 no player padrão
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", alvo])
+    else:
+        subprocess.Popen(["xdg-open", alvo])
+
+
+def _abrir_janela(porta):
+    url = f"http://127.0.0.1:{porta}"
+    if os.name == "nt":
+        for navegador in ("msedge", "chrome"):
+            try:
+                subprocess.Popen(["cmd", "/c", "start", "", navegador, f"--app={url}"],
+                                 creationflags=proc.FLAGS_SEM_JANELA)
+                return
+            except OSError:
+                continue
+    else:
+        import shutil
+        nomes = ["google-chrome", "chromium", "chromium-browser", "microsoft-edge", "brave-browser"]
+        caminhos = [shutil.which(n) for n in nomes]
+        if sys.platform == "darwin":    # no Mac os navegadores ficam dentro do .app, fora do PATH
+            caminhos = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+                        "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"] + caminhos
+        for caminho in caminhos:
+            if caminho and os.path.exists(caminho):
+                try:
+                    subprocess.Popen([caminho, f"--app={url}"])
+                    return
+                except OSError:
+                    continue
+    webbrowser.open(url)
+
+
+def _instancia_existente(porta):
+    """Se já houver um ClipOS nesta porta, retorna o /api/estado dele.
+    Outro app da família (Server header diferente) NÃO é tocado."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{porta}/api/estado", timeout=2) as r:
+            if not (r.headers.get("Server") or "").startswith(SERVER_ID + "/"):
+                return None
+            return json.loads(r.read().decode("utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _assumir_porta(porta):
+    """Instância antiga parada = código possivelmente desatualizado em memória:
+    pede para ela sair e assume a porta. Se ela estiver cortando, não mata."""
+    info = _instancia_existente(porta)
+    if not info:
+        return True
+    if (info.get("execucao") or {}).get("status") == "rodando":
+        print("já existe uma execução EM ANDAMENTO nessa porta — abrindo a janela dela")
+        _abrir_janela(porta)
+        return False
+    try:
+        urllib.request.urlopen(urllib.request.Request(
+            f"http://127.0.0.1:{porta}/api/sair", data=b"{}", method="POST"), timeout=3)
+    except OSError:
+        pass
+    for _ in range(20):
+        time.sleep(0.4)
+        if _instancia_existente(porta) is None:
+            print("instância anterior encerrada (o app abre sempre com o código atual)")
+            return True
+    print("aviso: a instância anterior não saiu — vou usar a próxima porta livre")
+    return True
+
+
+def main():
+    porta = PORTA_PADRAO
+    if "--porta" in sys.argv:
+        porta = int(sys.argv[sys.argv.index("--porta") + 1])
+    if not _assumir_porta(porta):
+        return
+    servidor = None
+    for tentativa in range(10):
+        try:
+            servidor = Servidor(("127.0.0.1", porta + tentativa), Handler)
+            porta = porta + tentativa
+            break
+        except OSError:
+            continue
+    if servidor is None:
+        sys.exit(f"nenhuma porta livre entre {PORTA_PADRAO}-{PORTA_PADRAO + 9}")
+    porta_ativa[0] = porta
+    proc.garantir_path()
+    _carregar_programados()
+    try:
+        _cfg0 = config.carregar()
+        if _cfg0.get("_id") and _cfg0["avancado"].get("verificarAtualizacoes", True):
+            atualizacoes.verificar_em_segundo_plano(_cfg0)
+    except Exception as e:      # abrir o app nunca pode depender disso
+        print(f"aviso: verificacao de atualizacoes nao iniciou ({e})")
+    threading.Thread(target=_rotina, daemon=True).start()
+    print(f"{NOME} v{VERSAO} — http://127.0.0.1:{porta}")
+    if "--no-browser" not in sys.argv:
+        threading.Thread(target=lambda: (time.sleep(0.6), _abrir_janela(porta)), daemon=True).start()
+    try:
+        servidor.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

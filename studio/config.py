@@ -1,0 +1,498 @@
+# -*- coding: utf-8 -*-
+"""Configuração do ClipOS — HUB multi-canal (mesma arquitetura do FacelessOS).
+
+Cada canal é um arquivo completo em `canais/<id>.json`. `hub.json` guarda o canal
+ativo. Desde a v1.1 o modelo é o do CLIENTE (não o do nó PERSONALIZE AQUI):
+"quantos Shorts" e "publicação" são escolhas separadas e nomeadas; o config v1.0
+(modoPodcast/quantidadeCortes/uploadsPorDia/agendador) migra sozinho na carga.
+"""
+import json
+import os
+import re
+import shutil
+import threading
+import unicodedata
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PASTA_CANAIS = os.path.join(RAIZ, "canais")
+ARQ_HUB = os.path.join(RAIZ, "hub.json")
+
+# pasta de trabalho padrão — NUNCA a CortesAuto do produto n8n (regra do brief)
+if os.name == "nt":
+    TRABALHO_PADRAO = "C:\\Users\\Public\\CortesStudio"
+    PASTA_PRODUTO_N8N = "C:\\Users\\Public\\CortesAuto"   # só leitura: reaproveita cookies/python
+else:
+    TRABALHO_PADRAO = os.path.join(os.path.expanduser("~"), "CortesStudio")
+    PASTA_PRODUTO_N8N = ""
+
+_lock = threading.RLock()
+
+MODOS_PUBLICACAO = ("nenhuma", "agora", "fila")
+MODOS_CORTES = ("fixo", "auto")
+
+PADRAO = {
+    "canal": {
+        "nome": "Meu canal",
+        "channelId": "",              # opcional: "acompanhar o canal" (busca o vídeo mais recente)
+        "nicho": "",
+        "publico": "",
+        "tom": "",
+        "linguagem": "",
+        "temas": "",
+        "hashtags": "#shorts",
+        "idioma": "pt",               # idioma da fala (Whisper)
+        "tipoVideoCanal": "qualquer", # qualquer | curto | medio | longo — só com channelId
+        "formato": "9:16",            # 9:16 | 1:1 | 4:5 | 16:9 — formato padrão dos cortes (fase E)
+    },
+    "cortes": {
+        "modo": "fixo",               # fixo = porVideo por vídeo | auto = por10min × blocos (máx. 40)
+        "porVideo": 5,
+        "por10min": 2,
+        "rosto": True,                # False = corte fixo no centro (rápido)
+    },
+    "legenda": {
+        "ativa": True,
+        "cor": "#FFFFFF",
+        "tamanho": 96,
+        "corContorno": "#000000",
+        "contorno": 8,
+        "posicao": "baixo",           # baixo | centro
+    },
+    "transcricao": {
+        "modo": "nuvem",              # nuvem (whisper-1 da OpenAI) | local (faster-whisper, grátis)
+        "modeloLocal": "small",
+        "device": "auto",             # auto (GPU NVIDIA se der, senão CPU) | cuda | cpu — só no local
+    },
+    "selecao": {
+        "modo": "aprovar",            # aprovar = eu reviso os candidatos | automatico = renderiza os melhores direto
+        "candidatosPorHora": 22,      # 15–30 (Real Oficial: ~15 por 30 min)
+        "duracaoMin": 45,             # s — critério do prompt do produto (45–73 s)
+        "duracaoMax": 75,
+        "usarIa": True,               # GPT ranqueia e escreve títulos (False = 100 % local e grátis)
+        "pesoIa": 0.5,                # score = pesoIa × IA + (1 − pesoIa) × local
+        "pesos": {"texto": 1.0, "audio": 1.0, "rosto": 0.7, "cena": 0.4},
+        "layoutAuto": True,           # fase E: usar o layout sugerido pela análise da cena (False = sempre foco)
+    },
+    "ia": {
+        # cada função de IA escolhe onde roda: nuvem (OpenAI) ou local (Ollama, GPU do usuário)
+        "texto": "nuvem",             # escolha dos trechos, ranking e títulos
+        "visao": "local",             # leitura da cena (layout) — barato de rodar local
+        "modelo": "gpt-4o",           # nuvem: gpt-4o-mini resolve o teto TPM do Tier 1 (known-issues)
+        "modeloLocal": "gemma4:12b",  # local: modelo de texto no Ollama
+        "visaoModeloLocal": "qwen3-vl:8b",
+        "ollamaUrl": "http://127.0.0.1:11434",
+    },
+    "chaves": {
+        "openai": "",
+    },
+    "motor": {
+        "python": "",                 # python.exe do venv com OpenCV (vazio = detecção automática)
+    },
+    "publicacao": {
+        "modo": "nenhuma",            # nenhuma = só gerar | agora = sobe ao cortar (até a cota) | fila = aos poucos
+        "porDia": 5,                  # publica até N por dia (1 upload = 1.600 de 10.000 unidades → máx. 6)
+        "horaPrimeiroPost": "06:00",  # publishAt do 1º Short do lote (amanhã)
+        "intervaloHoras": 3,
+        "categoria": "27",            # 27 = Educação (padrão do template)
+    },
+    "youtube": {
+        "clientId": "",
+        "clientSecret": "",
+        "tokens": None,
+    },
+    "rotina": {
+        "ativa": False,               # roda sozinho todo dia (com o app aberto)
+        "hora": "19:00",              # cron do template = 19h
+        "_ultimoDia": "",
+    },
+    "avancado": {
+        "pastaBase": TRABALHO_PADRAO,
+        "cookies": "",                # cookies.txt do yt-dlp (vazio = procura na pasta de trabalho / CortesAuto)
+        "retencaoDias": 0,
+        # o yt-dlp quebra sozinho quando o YouTube muda: o app olha 1x por dia se saiu versao nova
+        "verificarAtualizacoes": True,
+    },
+}
+
+CHAVES_SECRETAS = [("chaves", "openai"), ("youtube", "clientSecret")]
+CAMPOS_CAMINHO = [("motor", "python"), ("avancado", "pastaBase"), ("avancado", "cookies")]
+
+
+def _merge(base, extra):
+    saida = dict(base)
+    for k, v in (extra or {}).items():
+        if isinstance(v, dict) and isinstance(saida.get(k), dict):
+            saida[k] = _merge(saida[k], v)
+        else:
+            saida[k] = v
+    return saida
+
+
+def _normalizar(valor):
+    if isinstance(valor, str):
+        return valor.strip()
+    if isinstance(valor, dict):
+        return {k: _normalizar(v) for k, v in valor.items()}
+    if isinstance(valor, list):
+        return [_normalizar(v) for v in valor]
+    return valor
+
+
+def _slug(nome):
+    t = unicodedata.normalize("NFD", str(nome or ""))
+    t = "".join(c for c in t if not unicodedata.combining(c)).lower()
+    t = re.sub(r"[^a-z0-9]+", "-", t).strip("-")[:30]
+    return t or "canal"
+
+
+def _escrever_json(caminho, dados):
+    import time
+    tmp = caminho + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(dados, f, ensure_ascii=False, indent=2)
+    for tentativa in range(5):   # Windows: replace falha se outro processo está lendo o arquivo
+        try:
+            os.replace(tmp, caminho)
+            return
+        except PermissionError:
+            if tentativa == 4:
+                raise
+            time.sleep(0.05 * (tentativa + 1))
+
+
+def _ler_canal(cid):
+    """(dados, leitura_ok). Arquivo inexistente = ({}, True); falha de leitura = ({}, False)."""
+    import time
+    caminho = _arquivo_canal(cid)
+    if not os.path.exists(caminho):
+        return {}, True
+    ultimo = None
+    for tentativa in range(4):
+        try:
+            with open(caminho, encoding="utf-8") as f:
+                dados = json.load(f)
+            return (dados if isinstance(dados, dict) else {}), isinstance(dados, dict)
+        except (OSError, json.JSONDecodeError) as e:
+            ultimo = e
+            time.sleep(0.05 * (tentativa + 1))
+    print(f"config: não consegui ler {os.path.basename(caminho)} ({ultimo}) — usando padrão SEM gravar")
+    return {}, False
+
+
+def _arquivo_canal(canal_id):
+    return os.path.join(PASTA_CANAIS, canal_id + ".json")
+
+
+def _ids():
+    try:
+        return sorted(n[:-5] for n in os.listdir(PASTA_CANAIS) if n.endswith(".json"))
+    except OSError:
+        return []
+
+
+def _garantir_pasta():
+    os.makedirs(PASTA_CANAIS, exist_ok=True)
+
+
+def _hub():
+    try:
+        with open(ARQ_HUB, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def canal_ativo():
+    """Id do canal ativo; None quando o hub está vazio (home sem canais)."""
+    with _lock:
+        _garantir_pasta()
+        ids = _ids()
+        if not ids:
+            return None
+        ativo = _hub().get("canalAtivo")
+        if ativo in ids:
+            return ativo
+        _escrever_json(ARQ_HUB, {"canalAtivo": ids[0]})
+        return ids[0]
+
+
+# ------------------------------------------------------------ migração v1.0 → v1.1
+def _migrar_v1(s):
+    """Config da v1.0 (espelho do PERSONALIZE AQUI) → modelo do cliente. Sem perder nada."""
+    canal = s.get("canal") or {}
+    yt = s.get("youtube") or {}
+    av = s.get("avancado") or {}
+    antigo = any(k in canal for k in ("modoPodcast", "quantidadeCortes", "cortesPorBloco", "detectarRosto", "duracaoVideo")) \
+        or any(k in yt for k in ("ativo", "uploadsPorDia", "horaPrimeiroPost", "intervaloHoras", "categoria")) \
+        or any(k in av for k in ("agendador", "horaExecucao", "_ultimoDiaAgendado"))
+    if not antigo:
+        return False
+    podcast = bool(canal.get("modoPodcast"))
+    qtd = int(canal.get("quantidadeCortes") or 5)
+    cortes = s.setdefault("cortes", {})
+    cortes.setdefault("modo", "auto" if podcast else "fixo")
+    cortes.setdefault("porVideo", 5 if podcast else qtd)
+    cortes.setdefault("por10min", int(canal.get("cortesPorBloco") or 2))
+    cortes.setdefault("rosto", bool(canal.get("detectarRosto", True)))
+    pub = s.setdefault("publicacao", {})
+    pub.setdefault("modo", "fila" if podcast else ("agora" if yt.get("ativo") else "nenhuma"))
+    pub.setdefault("porDia", qtd if podcast else int(yt.get("uploadsPorDia") or 5))
+    for k in ("horaPrimeiroPost", "intervaloHoras", "categoria"):
+        if k in yt:
+            pub.setdefault(k, yt[k])
+    rot = s.setdefault("rotina", {})
+    rot.setdefault("ativa", bool(av.get("agendador")))
+    rot.setdefault("hora", av.get("horaExecucao") or "19:00")
+    rot.setdefault("_ultimoDia", av.get("_ultimoDiaAgendado") or "")
+    canal.setdefault("tipoVideoCanal", canal.get("duracaoVideo") or "qualquer")
+    for k in ("modoPodcast", "quantidadeCortes", "cortesPorBloco", "detectarRosto", "duracaoVideo"):
+        canal.pop(k, None)
+    for k in ("ativo", "uploadsPorDia", "horaPrimeiroPost", "intervaloHoras", "categoria"):
+        yt.pop(k, None)
+    for k in ("agendador", "horaExecucao", "_ultimoDiaAgendado"):
+        av.pop(k, None)
+    return True
+
+
+def _migrar_v2(s):
+    """v1.1 → v1.2: canal com rotina ligada não pode parar esperando aprovação."""
+    if int(s.get("_versaoConfig") or 0) >= 2:
+        return False
+    if "selecao" not in s:
+        s["selecao"] = {}
+        if (s.get("rotina") or {}).get("ativa"):
+            s["selecao"]["modo"] = "automatico"
+    s["_versaoConfig"] = 2
+    return True
+
+
+def _ler_json_lista(caminho):
+    try:
+        with open(caminho, encoding="utf-8") as f:
+            dados = json.load(f)
+        return dados if isinstance(dados, list) else []
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+def resumo_pasta(base):
+    """(Shorts prontos, execuções, vídeos na fila de entrada, Shorts no estoque)."""
+    shorts = execucoes = 0
+    try:
+        for nome in os.listdir(base):
+            pasta = os.path.join(base, nome)
+            if os.path.isdir(pasta) and os.path.exists(os.path.join(pasta, "checkpoint.json")):
+                execucoes += 1
+                shorts += sum(1 for a in os.listdir(pasta)
+                              if a.startswith("final_short_") and a.endswith(".mp4"))
+    except OSError:
+        pass
+    fila = len(_ler_json_lista(os.path.join(base, "fila_videos.json")))
+    estoque = sum(1 for p in _ler_json_lista(os.path.join(base, "fila_posts.json"))
+                  if (p or {}).get("status", "aguardando") == "aguardando")
+    return shorts, execucoes, fila, estoque
+
+
+def precisa_nuvem(cfg):
+    """A chave da OpenAI só é OBRIGATÓRIA se alguma função de IA estiver na nuvem.
+    Com tudo no PC (Ollama + Whisper local) o app roda sem chave nenhuma."""
+    ia = cfg.get("ia") or {}
+    if str((cfg.get("transcricao") or {}).get("modo") or "nuvem") != "local":
+        return True
+    if str(ia.get("texto") or "nuvem") != "local" and (cfg.get("selecao") or {}).get("usarIa", True):
+        return True
+    return str(ia.get("visao") or "local") != "local"
+
+
+def pronto(cfg):
+    """Checklist dos "Primeiros passos" que só depende da config (o app junta com as deps)."""
+    return {
+        "perfil": bool(str(cfg["canal"].get("nicho") or "").strip()),
+        "chave": bool(str(cfg["chaves"].get("openai") or "").strip()),
+        "precisaNuvem": precisa_nuvem(cfg),
+        "youtube": bool(((cfg.get("youtube") or {}).get("tokens") or {}).get("refresh_token")),
+    }
+
+
+def listar():
+    """Resumo leve de cada canal (para os cards do hub)."""
+    with _lock:
+        _garantir_pasta()
+        saida = []
+        for cid in _ids():
+            cfg = carregar(cid)
+            shorts, execucoes, fila, estoque = resumo_pasta(cfg["avancado"].get("pastaBase") or "")
+            p = pronto(cfg)
+            saida.append({
+                "id": cid,
+                "nome": cfg["canal"].get("nome") or cid,
+                "nicho": cfg["canal"].get("nicho") or "",
+                "idioma": cfg["canal"].get("idioma") or "pt",
+                "publicacao": cfg["publicacao"].get("modo") or "nenhuma",
+                "cortesModo": cfg["cortes"].get("modo") or "fixo",
+                "porVideo": int(cfg["cortes"].get("porVideo") or 5),
+                "rotina": bool(cfg["rotina"].get("ativa")),
+                "hora": cfg["rotina"].get("hora") or "19:00",
+                "youtube": p["youtube"],
+                "pronto": p["perfil"] and p["chave"],
+                "shorts": shorts,
+                "execucoes": execucoes,
+                "fila": fila,
+                "estoque": estoque,
+            })
+        return saida
+
+
+def carregar(canal_id=None):
+    with _lock:
+        _garantir_pasta()
+        cid = canal_id or canal_ativo()
+        if not cid:
+            cfg = _normalizar(json.loads(json.dumps(PADRAO)))
+            cfg["_id"] = ""
+            return cfg
+        salvo, leitura_ok = _ler_canal(cid)
+        # REGRA: só migra/persiste quando a leitura deu certo — uma leitura falha
+        # (arquivo sendo trocado por outra instância, disco ocupado) NUNCA pode
+        # virar um config vazio gravado por cima do real.
+        if leitura_ok and salvo:
+            migrou1 = _migrar_v1(salvo)
+            migrou2 = _migrar_v2(salvo)
+            if migrou1 or migrou2:
+                try:
+                    shutil.copyfile(_arquivo_canal(cid), _arquivo_canal(cid) + (".v1.bak" if migrou1 else ".v11.bak"))
+                except OSError:
+                    pass
+                _escrever_json(_arquivo_canal(cid), salvo)
+        cfg = _normalizar(_merge(PADRAO, salvo))
+        cfg["_id"] = cid
+        return cfg
+
+
+def salvar(cfg):
+    with _lock:
+        cid = cfg.get("_id") or canal_ativo()
+        if not cid:
+            raise RuntimeError("nenhum canal para salvar — crie um canal primeiro")
+        dados = {k: v for k, v in cfg.items() if not str(k).startswith("_")}
+        dados["_versaoConfig"] = 2
+        _escrever_json(_arquivo_canal(cid), dados)
+
+
+def _int(v, padrao, minimo, maximo):
+    try:
+        return max(minimo, min(maximo, int(v)))
+    except (TypeError, ValueError):
+        return padrao
+
+
+def atualizar(parcial, canal_id=None):
+    """Merge do que veio da UI por cima do salvo. Campos secretos vazios ("")
+    significam 'manter o atual' (a UI nunca recebe o valor real de volta)."""
+    with _lock:
+        atual = carregar(canal_id)
+        if not atual.get("_id"):
+            raise RuntimeError("nenhum canal selecionado")
+        parcial = _normalizar(parcial)
+        novo = _merge(atual, parcial)
+        for secao, campo in CAMPOS_CAMINHO:
+            v = str(novo.get(secao, {}).get(campo) or "")
+            novo[secao][campo] = v.strip("\"'")
+        for secao, campo in CHAVES_SECRETAS:
+            enviado = (parcial.get(secao) or {}).get(campo)
+            if enviado is not None and str(enviado).strip() == "":
+                novo[secao][campo] = atual[secao][campo]
+        if "youtube" in parcial:   # tokens nunca vêm da UI
+            novo["youtube"]["tokens"] = atual["youtube"]["tokens"]
+        c = novo["cortes"]
+        c["modo"] = c.get("modo") if c.get("modo") in MODOS_CORTES else "fixo"
+        c["porVideo"] = _int(c.get("porVideo"), 5, 1, 40)
+        c["por10min"] = _int(c.get("por10min"), 2, 1, 10)
+        c["rosto"] = bool(c.get("rosto", True))
+        p = novo["publicacao"]
+        p["modo"] = p.get("modo") if p.get("modo") in MODOS_PUBLICACAO else "nenhuma"
+        p["porDia"] = _int(p.get("porDia"), 5, 1, 6)
+        p["intervaloHoras"] = _int(p.get("intervaloHoras"), 3, 1, 12)
+        lg = novo["legenda"]
+        lg["tamanho"] = _int(lg.get("tamanho"), 96, 24, 200)
+        lg["contorno"] = _int(lg.get("contorno"), 8, 0, 30)
+        se = novo["selecao"]
+        se["modo"] = se.get("modo") if se.get("modo") in ("aprovar", "automatico") else "aprovar"
+        se["candidatosPorHora"] = _int(se.get("candidatosPorHora"), 22, 5, 60)
+        se["duracaoMin"] = _int(se.get("duracaoMin"), 45, 15, 170)
+        se["duracaoMax"] = max(se["duracaoMin"] + 10, _int(se.get("duracaoMax"), 75, 20, 180))
+        se["usarIa"] = bool(se.get("usarIa", True))
+        try:
+            se["pesoIa"] = max(0.0, min(1.0, float(se.get("pesoIa", 0.5))))
+        except (TypeError, ValueError):
+            se["pesoIa"] = 0.5
+        pesos = se.get("pesos") if isinstance(se.get("pesos"), dict) else {}
+        se["pesos"] = {g: (max(0.0, min(2.0, float(pesos.get(g, d)))) if str(pesos.get(g, d)).replace(".", "", 1).isdigit() else d)
+                       for g, d in (("texto", 1.0), ("audio", 1.0), ("rosto", 0.7), ("cena", 0.4))}
+        tr = novo["transcricao"]
+        tr["device"] = tr.get("device") if tr.get("device") in ("auto", "cuda", "cpu") else "auto"
+        ia = novo["ia"]
+        for f in ("texto", "visao"):
+            ia[f] = ia.get(f) if ia.get(f) in ("nuvem", "local") else PADRAO["ia"][f]
+        if not str(ia.get("ollamaUrl") or "").strip():
+            ia["ollamaUrl"] = PADRAO["ia"]["ollamaUrl"]
+        av = novo["avancado"]
+        av["verificarAtualizacoes"] = bool(av.get("verificarAtualizacoes", True))
+        se["layoutAuto"] = bool(se.get("layoutAuto", True))
+        c2 = novo["canal"]
+        c2["formato"] = c2.get("formato") if c2.get("formato") in ("9:16", "1:1", "4:5", "16:9") else "9:16"
+        novo["avancado"]["retencaoDias"] = _int(novo["avancado"].get("retencaoDias"), 0, 0, 3650)
+        if not str(novo["avancado"].get("pastaBase") or "").strip():
+            novo["avancado"]["pastaBase"] = os.path.join(TRABALHO_PADRAO, novo["_id"])
+        salvar(novo)
+        return novo
+
+
+def criar(nome):
+    """Canal novo com config padrão e pasta de trabalho própria. Vira o ativo."""
+    with _lock:
+        _garantir_pasta()
+        base = _slug(nome)
+        cid = base
+        n = 2
+        while cid in _ids():
+            cid = f"{base}-{n}"
+            n += 1
+        cfg = json.loads(json.dumps(PADRAO))
+        cfg["canal"]["nome"] = str(nome or "").strip() or cid
+        cfg["avancado"]["pastaBase"] = os.path.join(TRABALHO_PADRAO, cid)
+        _escrever_json(_arquivo_canal(cid), cfg)
+        _escrever_json(ARQ_HUB, {"canalAtivo": cid})
+        return cid
+
+
+def selecionar(canal_id):
+    with _lock:
+        if canal_id not in _ids():
+            raise RuntimeError("canal não existe: " + str(canal_id))
+        _escrever_json(ARQ_HUB, {"canalAtivo": canal_id})
+
+
+def excluir(canal_id):
+    """Remove só a CONFIG do canal (a pasta de Shorts fica no disco)."""
+    with _lock:
+        ids = _ids()
+        if canal_id not in ids:
+            raise RuntimeError("canal não existe: " + str(canal_id))
+        os.remove(_arquivo_canal(canal_id))
+        restantes = [i for i in ids if i != canal_id]
+        _escrever_json(ARQ_HUB, {"canalAtivo": restantes[0] if restantes else ""})
+
+
+def para_ui(cfg):
+    """Cópia sem segredos: chaves viram máscara '•••1234' (ou '')."""
+    copia = json.loads(json.dumps({k: v for k, v in cfg.items() if not str(k).startswith("_")}))
+    for secao, campo in CHAVES_SECRETAS:
+        valor = str(copia.get(secao, {}).get(campo) or "")
+        copia[secao][campo] = ("•••" + valor[-4:]) if valor else ""
+    yt = copia.get("youtube", {})
+    yt["conectado"] = bool(((cfg.get("youtube") or {}).get("tokens") or {}).get("refresh_token"))
+    yt.pop("tokens", None)
+    copia["id"] = cfg.get("_id") or ""
+    copia["pronto"] = pronto(cfg)
+    return copia

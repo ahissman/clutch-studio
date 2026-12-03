@@ -1,0 +1,34 @@
+ClipOS — Windows
+================================================================
+
+COMO INSTALAR (3 passos)
+
+ 1) Extraia esta pasta para um lugar fixo, por exemplo
+    C:\Users\<voce>\Documents\clipos
+    (nao rode de dentro do zip.)
+
+ 2) Clique 2x em  "Instalar ClipOS.bat"
+    Ele cria o atalho na Area de Trabalho e instala, pelo winget,
+    o Python 3.12, o ffmpeg e o deno. Se algo falhar vira AVISO na
+    tela: da para rodar de novo quando quiser, ele so completa o
+    que faltou.
+
+ 3) Com o app aberto, clique em "Instalar dependencias" (card
+    Primeiros passos). Isso cria o motor pesado em
+    C:\Users\Public\CortesStudio\venv-cortes  (~300 MB).
+    Marque "incluir a transcricao gratis no PC" para o Whisper local
+    e "usar a placa NVIDIA" se voce tiver uma placa da NVIDIA.
+
+NO DIA A DIA
+    Abra pelo atalho "ClipOS" da Area de Trabalho.
+    Fechar a janela do app NAO desliga nada: o servidor continua.
+    Para desligar de verdade use "encerrar o app" na tela inicial.
+
+O QUE PRECISA DE VOCE
+  - cookies.txt do YouTube em C:\Users\Public\CortesStudio
+    (sem ele alguns videos falham no download).
+  - Chave da OpenAI nas Configuracoes, OU deixe todas as funcoes de
+    IA no modo "no meu PC" (Ollama + Whisper local) e rode sem chave.
+
+SE DER PROBLEMA
+    O arquivo app.log, dentro desta pasta, tem o erro de inicializacao.

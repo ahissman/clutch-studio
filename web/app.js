@@ -1,0 +1,2023 @@
+/* ClipOS — front-end v1.1 (família FacelessOS): sem alert/confirm/prompt nativos
+   (diálogo nativo bloqueia a página inteira — toast + confirmação de 2 cliques + modais próprios). */
+"use strict";
+
+const $ = (s) => document.querySelector(s);
+let MARCA = "ClipOS";
+const LOGO_SVG = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <circle cx="32" cy="32" r="26" fill="none" stroke="#8B5CF6" stroke-width="6" stroke-linecap="round" stroke-dasharray="30 10.85"/>
+  <circle cx="32" cy="32" r="16" fill="#8B5CF6" opacity=".22"/>
+  <path d="M25 20 L37 38 M39 20 L27 38" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="24" cy="42" r="4.5" fill="none" stroke="#FFFFFF" stroke-width="3"/>
+  <circle cx="40" cy="42" r="4.5" fill="none" stroke="#FFFFFF" stroke-width="3"/></svg>`;
+
+function mostrarTela(el) {
+  el.hidden = false;
+  el.classList.remove("anim-in");
+  void el.offsetWidth;   // reinicia a animação
+  el.classList.add("anim-in");
+}
+const ICONES = {
+  preparar: "🗂️", video: "🔗", baixar: "⬇️", audio: "🔊", transcrever: "📝",
+  analisar: "🔬", escolher: "🧠", aprovar: "⏸️", enquadrar: "🎯", renderizar: "🎞️", legendar: "💬",
+  finalizar: "🔥", publicar: "📺", fechar: "✅",
+};
+const ESTADO_ICONE = { pendente: "", rodando: "⏳", ok: "✅", erro: "❌",
+                       aviso: "⚠️", pulado: "⏭️", cancelado: "🚫", aguardando: "⏸️" };
+const PUB_ROTULO = { nenhuma: "só gerar", agora: "publicar assim que cortar", fila: "publicar aos poucos" };
+const PUB_CURTO = { nenhuma: "só gerar", agora: "publica ao cortar", fila: "aos poucos" };
+
+let execAtual = null;
+let retomavel = null;
+let statusAnterior = null;
+let canais = [];
+let canalAtivo = null;
+let canalAberto = null;      // canal cuja área de trabalho está na tela (null = home)
+let versaoServidor = null;
+let janelaInativa = false;
+let sseAtual = null;
+let configAtual = {};
+let depsAtual = {};
+let instalacaoAtual = { status: "parado", detalhe: "" };
+let programadoAtual = null;   // {quando, rotulo, entrada} do canal ativo
+let programadosTodos = {};
+let offsetServidor = 0;       // segundos (relógio do servidor − relógio do navegador)
+let atualizacoesAtual = null; // {verificadoEm, atualizaveis[], update:{}} vindo do /api/estado
+let iaStatus = null;          // retrato do Ollama + provedor de cada função
+let avisoUpdateOculto = "";   // "agora não": esconde o banner desta lista até mudar
+
+/* ══════════════ janela única: a mais nova desativa as antigas ═════════════ */
+const CANAL_JANELAS = "BroadcastChannel" in window ? new BroadcastChannel("clipos") : null;
+if (CANAL_JANELAS) {
+  CANAL_JANELAS.postMessage("nova-janela");
+  CANAL_JANELAS.onmessage = (ev) => { if (ev.data === "nova-janela") desativarJanela(); };
+}
+
+function desativarJanela() {
+  if (janelaInativa) return;
+  janelaInativa = true;
+  try { if (sseAtual) sseAtual.close(); } catch (e) {}
+  const overlay = document.createElement("div");
+  overlay.className = "overlay-inativa";
+  overlay.innerHTML = `<div class="overlay-caixa">
+      ${LOGO_SVG}
+      <h2>O app foi aberto em outra janela</h2>
+      <p>Esta janela ficou antiga e parou de atualizar.<br>Use a janela nova — esta aqui pode fechar.</p>
+      <button class="primario" onclick="location.reload()">usar ESTA janela</button>
+    </div>`;
+  document.body.appendChild(overlay);
+}
+
+/* ═══════════════════ toast + confirmação de 2 cliques ═════════════════════ */
+function toast(msg) {
+  let t = $("#toast");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "toast";
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.classList.add("visivel");
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove("visivel"), 4500);
+}
+
+function desarmarConfirmacao(botao) {
+  if (!botao.dataset.confirmando) return;
+  delete botao.dataset.confirmando;
+  botao.textContent = botao.dataset.rotulo;
+  botao.classList.remove("confirmando");
+}
+
+function cliqueConfirmado(botao) {
+  if (botao.dataset.confirmando) {
+    desarmarConfirmacao(botao);
+    return true;
+  }
+  botao.dataset.rotulo = botao.textContent;
+  botao.dataset.confirmando = "1";
+  botao.textContent = "confirmar?";
+  botao.classList.add("confirmando");
+  setTimeout(() => desarmarConfirmacao(botao), 4000);
+  return false;
+}
+
+/* ═══════════════════════════ navegação de telas ═══════════════════════════ */
+function mostrarHome() {
+  canalAberto = null;
+  $("#tela-canal").hidden = true;
+  mostrarTela($("#tela-home"));
+  renderCanais();
+  renderBanner();
+}
+
+async function entrarCanal(id, aba) {
+  try {
+    if (id !== canalAtivo) {
+      const r = await post("/api/canal/selecionar", { id });
+      if (r.erro) return toast(r.erro);
+    }
+    await carregarEstado();
+  } catch (e) {
+    return toast("Sem resposta do app — a janela do servidor está aberta? (" + e.message + ")");
+  }
+  canalAberto = id;
+  $("#tela-home").hidden = true;
+  mostrarTela($("#tela-canal"));
+  renderTopoCanal();
+  renderAvisoFluxo();
+  irParaAba(aba || "cortar");
+}
+
+$("#btn-voltar").addEventListener("click", mostrarHome);
+
+function irParaAba(nome) {
+  document.querySelectorAll(".pills [data-aba]").forEach((b) =>
+    b.classList.toggle("ativa", b.dataset.aba === nome));
+  document.querySelectorAll(".aba").forEach((s) => s.classList.remove("visivel"));
+  $("#aba-" + nome).classList.add("visivel");
+  if (nome === "historico") carregarHistorico();
+  if (nome === "programacao") carregarFila();
+  if (nome === "candidatos") carregarProjetos();
+  // setTimeout, não requestAnimationFrame: rAF não dispara em aba/janela em segundo plano
+  if (nome === "cortar") { setTimeout(desenharLinhas, 40); setTimeout(desenharLinhas, 400); }
+}
+document.querySelectorAll(".pills [data-aba]").forEach((b) =>
+  b.addEventListener("click", () => irParaAba(b.dataset.aba)));
+
+function irParaSecao(id, campo) {
+  irParaAba("config");
+  setTimeout(() => {
+    const sec = $("#" + id);
+    if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (campo) { const el = F().elements[campo]; if (el) setTimeout(() => el.focus(), 350); }
+  }, 60);
+}
+
+/* ═══════════════════════════════ home (hub) ═══════════════════════════════ */
+function renderCanais() {
+  const el = $("#lista-canais");
+  if (el.querySelector(".canal-card.novo input")) return;   // digitando: o poll não apaga o input
+  el.innerHTML = "";
+  const rodandoId = execAtual && execAtual.status === "rodando" ? (execAtual.resumo || {}).canalId : null;
+  canais.forEach((c, idx) => {
+    const card = document.createElement("div");
+    card.className = "canal-card" + (c.id === rodandoId ? " rodando-card" : "");
+    card.style.setProperty("--i", idx);
+    const tag = (c.nicho || "").split(/[\s,]+/)[0];
+    const prog = programadosTodos[c.id];
+    const status = c.id === rodandoId ? '<span class="badge warn">Cortando…</span>'
+      : prog ? `<span class="badge warn">⏱ ${restanteCurto(prog.quando)}</span>`
+      : c.rotina ? `<span class="badge ok">Rotina · ${escapa(c.hora)}</span>`
+      : '<span class="badge">Manual</span>';
+    card.innerHTML = `
+      <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 4 L15 15 M18 4 L9 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/><circle cx="7" cy="18" r="2.6" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="17" cy="18" r="2.6" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></span>
+      <span class="nome">${escapa(c.nome)}</span>
+      <span class="nicho">${escapa(c.nicho || "canal novo — clique para configurar")}</span>
+      <span class="badges">
+        ${tag ? `<span class="badge tag">#${escapa(tag)}</span>` : ""}
+        ${status}
+        <span class="badge ${c.publicacao === "nenhuma" ? "" : "info"}">${escapa(PUB_CURTO[c.publicacao] || "só gerar")}</span>
+        ${c.youtube ? '<span class="badge info">▶ YouTube</span>' : ""}
+        ${!c.pronto ? '<span class="badge warn">configurar</span>' : ""}
+      </span>
+      <span class="stats">${c.shorts || 0} Short${c.shorts === 1 ? "" : "s"} · ${c.fila || 0} para cortar · ${c.estoque || 0} para publicar</span>
+      <span class="entrar">${c.pronto ? "entrar →" : "configurar →"}</span>`;
+    card.addEventListener("click", () => entrarCanal(c.id));
+    el.appendChild(card);
+  });
+  const novo = cardNovoCanal();
+  novo.style.setProperty("--i", canais.length);
+  el.appendChild(novo);
+}
+
+function cardNovoCanal() {
+  const novo = document.createElement("div");
+  novo.className = "canal-card novo";
+  novo.innerHTML = `<span class="mais">＋</span><span>Novo canal</span>`;
+  novo.addEventListener("click", () => {
+    if (novo.querySelector("input")) return;
+    novo.innerHTML = `<span>Nome do novo canal</span>
+      <input maxlength="60" placeholder="ex.: Podcast Finanças">
+      <span class="nova-linha">
+        <button class="primario btn-criar" type="button">criar</button>
+        <button class="secundario btn-desistir" type="button">✕</button>
+      </span>`;
+    const campo = novo.querySelector("input");
+    campo.focus();
+    const criar = async () => {
+      const nome = campo.value.trim();
+      if (!nome) return campo.focus();
+      const r = await post("/api/canal/criar", { nome });
+      if (r.erro) return toast(r.erro);
+      await carregarEstado();
+      entrarCanal(r.id);
+      toast("Canal criado. Siga os Primeiros passos para deixá-lo pronto.");
+    };
+    novo.querySelector(".btn-criar").addEventListener("click", (e) => { e.stopPropagation(); criar(); });
+    campo.addEventListener("keydown", (e) => { if (e.key === "Enter") criar(); });
+    novo.querySelector(".btn-desistir").addEventListener("click", (e) => {
+      e.stopPropagation();
+      novo.replaceWith(cardNovoCanal());
+    });
+  });
+  return novo;
+}
+
+function renderBanner() {
+  const banner = $("#banner-execucao");
+  const rodando = execAtual && execAtual.status === "rodando";
+  banner.hidden = !rodando;
+  if (!rodando) return;
+  const r = execAtual.resumo || {};
+  $("#banner-canal").textContent = `${r.fase === "postar" ? "Publicando" : "Cortando"}: ${r.canal || "…"}`;
+  const etapaAtiva = Object.values(execAtual.etapas).find((e) => e.status === "rodando");
+  $("#banner-etapa").textContent = etapaAtiva
+    ? `${etapaAtiva.nome}${etapaAtiva.detalhe ? " — " + etapaAtiva.detalhe : ""}` : "";
+}
+$("#banner-abrir").addEventListener("click", () => {
+  const id = execAtual && (execAtual.resumo || {}).canalId;
+  entrarCanal(id || canalAtivo);
+});
+
+/* ═════════════════════════ canal: topo e execução ═════════════════════════ */
+function renderTopoCanal() {
+  const c = canais.find((x) => x.id === canalAberto);
+  if (!c) return;
+  $("#canal-nome").textContent = c.nome;
+  $("#canal-sub").textContent = [
+    c.cortesModo === "auto" ? "Shorts: automático pela duração" : `${c.porVideo} Shorts por vídeo`,
+    PUB_ROTULO[c.publicacao] || "só gerar",
+    c.rotina ? `rotina diária às ${c.hora}` : "sem rotina diária",
+  ].join(" · ");
+}
+
+function renderAvisoFluxo() {
+  const aviso = $("#fluxo-aviso");
+  const r = (execAtual || {}).resumo || {};
+  const deOutro = execAtual && execAtual.status === "rodando" &&
+                  r.canalId && canalAberto && r.canalId !== canalAberto;
+  aviso.hidden = !deOutro;
+  if (deOutro)
+    aviso.textContent = `⏳ Mostrando a execução em andamento de OUTRO canal (${r.canal}). ` +
+                        `Este canal está livre — os botões voltam quando a execução terminar.`;
+}
+
+/* ─────────────────────────── primeiros passos ───────────────────────────── */
+function renderPassos() {
+  const card = $("#passos");
+  if (!card) return;
+  const pr = (configAtual || {}).pronto || {};
+  const d = depsAtual || {};
+  const pubModo = ((configAtual || {}).publicacao || {}).modo || "nenhuma";
+  const modoLocal = ((configAtual || {}).transcricao || {}).modo === "local";
+  const ferramentasOk = !!(d.ffmpeg && d.pythonMotor && d.ytdlp && d.modeloYunet) && !(modoLocal && !d.whisperLocal);
+  const inst = instalacaoAtual || {};
+  const precisaYoutube = pubModo !== "nenhuma";
+  const passos = [
+    { id: "ferramentas", ok: ferramentasOk, titulo: "Preparar o computador",
+      sub: !d.ffmpeg ? "ffmpeg não encontrado — rode o 'Instalar ClipOS.bat' (ele instala o ffmpeg) e abra o app de novo"
+        : ferramentasOk ? "ffmpeg, Python com OpenCV e yt-dlp prontos"
+        : modoLocal && d.pythonMotor && !d.whisperLocal ? "a transcrição está em 'no meu PC', mas o Whisper local não está instalado"
+        : "instala o Python 3.12 com OpenCV (enquadramento) e o yt-dlp (download) — ~300 MB, 1 clique",
+      acao: inst.status === "instalando" ? `<span class="dica" style="margin:0">⏳ ${escapa(inst.detalhe)}</span>`
+        : ferramentasOk ? "" : (d.ffmpeg ? `<button type="button" class="primario" onclick="instalarDeps()">⬇️ Instalar automaticamente</button>` : "") },
+    { id: "perfil", ok: pr.perfil, titulo: "Descrever o canal",
+      sub: pr.perfil ? "nicho preenchido — a IA já sabe o que procurar" : "nicho, público e tom: é assim que a IA escolhe os trechos e escreve os títulos",
+      acao: pr.perfil ? "" : `<button type="button" class="secundario" onclick="irParaSecao('sec-perfil','canal.nicho')">Preencher</button>` },
+    { id: "chave", ok: pr.chave || pr.precisaNuvem === false, opcional: pr.precisaNuvem === false,
+      titulo: pr.precisaNuvem === false ? "Chave da OpenAI (opcional)" : "Chave da OpenAI",
+      sub: pr.chave ? "chave salva"
+        : pr.precisaNuvem === false ? "está tudo rodando no seu PC — a chave só serve de plano B"
+        : "obrigatória para o que está 'na nuvem': trechos e transcrição (US$ 0,25–0,45 por vídeo)",
+      acao: pr.chave ? "" : `<button type="button" class="secundario" onclick="irParaSecao('sec-ia','chaves.openai')">Configurar</button>` },
+    { id: "cookies", ok: d.cookies, opcional: true, titulo: "cookies.txt do YouTube (recomendado)",
+      sub: d.cookies ? "encontrado — downloads com sua sessão logada" : "sem ele, alguns vídeos falham no download com 'login required'",
+      acao: d.cookies ? "" : `<button type="button" class="secundario" onclick="alternarCookiesAjuda()">Como fazer</button>
+             <button type="button" class="mini" onclick="carregarEstado().then(()=>toast(depsAtual.cookies ? 'cookies.txt encontrado ✅' : 'ainda não achei o cookies.txt na pasta de trabalho'))">já coloquei</button>` },
+    { id: "youtube", ok: pr.youtube, opcional: !precisaYoutube, titulo: precisaYoutube ? "Conectar o YouTube" : "Conectar o YouTube (opcional)",
+      sub: pr.youtube ? "conectado — publica privado e agendado" : precisaYoutube ? "a publicação está ligada: sem conexão os Shorts ficam na fila" : "só se quiser que o app publique por você",
+      acao: pr.youtube ? "" : `<button type="button" class="secundario" onclick="irParaSecao('sec-publicacao','youtube.clientId')">Conectar</button>` },
+  ];
+  const essenciais = passos.filter((p) => !p.opcional);
+  const pronto = essenciais.every((p) => p.ok);
+  card.classList.toggle("pronto", pronto);
+  $("#passos-toggle").hidden = !pronto;
+  const badges = pronto ? ` <span class="badge ${d.cookies ? "ok" : ""}">cookies ${d.cookies ? "✔" : "•"}</span> <span class="badge ${pr.youtube ? "ok" : ""}">YouTube ${pr.youtube ? "✔" : "•"}</span>` : "";
+  $("#passos-titulo").innerHTML = pronto ? "✅ Pronto para cortar" + badges : `🚀 Primeiros passos <span class="sublabel">— ${essenciais.filter((p) => p.ok).length}/${essenciais.length} feitos</span>`;
+  const lista = $("#passos-lista");
+  lista.innerHTML = "";
+  passos.forEach((p, i) => {
+    const el = document.createElement("div");
+    el.className = "passo" + (p.ok ? " ok" : "") + (p.opcional ? " opcional" : "");
+    el.style.setProperty("--i", i);
+    el.innerHTML = `<span class="passo-num">${p.ok ? "✓" : i + 1}</span>
+      <div class="passo-corpo"><strong>${escapa(p.titulo)}</strong><span class="passo-sub">${escapa(p.sub)}</span></div>
+      <div class="passo-acao">${p.acao}</div>`;
+    lista.appendChild(el);
+  });
+  $("#cookies-pasta").textContent = ((configAtual || {}).avancado || {}).pastaBase || "C:\\Users\\Public\\CortesStudio";
+  renderInstalacaoDeps();
+}
+$("#passos-toggle").addEventListener("click", () => {
+  const card = $("#passos");
+  card.classList.toggle("aberto");
+  $("#passos-toggle").textContent = card.classList.contains("aberto") ? "ocultar detalhes" : "ver detalhes";
+});
+window.alternarCookiesAjuda = () => { const a = $("#cookies-ajuda"); a.hidden = !a.hidden; };
+
+let pollDeps = null;
+function renderInstalacaoDeps() {
+  const bloco = $("#deps-instalar");
+  const inst = instalacaoAtual || { status: "parado", detalhe: "" };
+  const d = depsAtual || {};
+  const modoLocal = ((configAtual || {}).transcricao || {}).modo === "local";
+  const faltaWhisper = d.pythonMotor && modoLocal && !d.whisperLocal;
+  const precisa = !d.pythonMotor || faltaWhisper || inst.status === "erro" || inst.status === "instalando";
+  bloco.hidden = !precisa || !d.ffmpeg;
+  const btn = $("#btn-deps-instalar");
+  const st = $("#deps-instalar-status");
+  const chk = $("#deps-whisper");
+  if (faltaWhisper) { chk.checked = true; chk.disabled = true; } else chk.disabled = false;
+  const chkGpu = $("#deps-whisper-gpu");
+  chkGpu.parentElement.hidden = !chk.checked;
+  if (d.whisperGpu) { chkGpu.checked = true; chkGpu.disabled = true; }
+  chk.onchange = () => { chkGpu.parentElement.hidden = !chk.checked; };
+  if (inst.status === "instalando") {
+    btn.disabled = true;
+    btn.textContent = "⏳ instalando…";
+    st.textContent = inst.detalhe;
+    if (!pollDeps) pollDeps = setInterval(async () => {
+      const e = await getJson("/api/estado").catch(() => null);
+      if (!e) return;
+      instalacaoAtual = e.instalacaoDeps || instalacaoAtual;
+      depsAtual = e.deps || depsAtual;
+      renderPassos();
+      renderDeps();
+      if ((e.instalacaoDeps || {}).status !== "instalando") {
+        clearInterval(pollDeps); pollDeps = null;
+        await carregarEstado().catch(() => {});
+        toast((e.instalacaoDeps || {}).detalhe || "instalação terminou");
+      }
+    }, 3000);
+  } else {
+    btn.disabled = false;
+    btn.textContent = faltaWhisper ? "⬇️ Instalar o Whisper local" : "⬇️ Instalar automaticamente";
+    st.textContent = inst.status === "erro" ? "⚠ " + inst.detalhe : "";
+  }
+}
+window.instalarDeps = async () => {
+  const modoLocal = ((configAtual || {}).transcricao || {}).modo === "local";
+  const comWhisper = $("#deps-whisper").checked || modoLocal;
+  const r = await post("/api/deps/instalar", { whisper: comWhisper,
+                                               gpu: comWhisper && $("#deps-whisper-gpu").checked });
+  if (r.erro) return toast(r.erro);
+  toast("Instalação iniciada — acompanhe em Primeiros passos.");
+  const e = await getJson("/api/estado").catch(() => null);
+  if (e) { instalacaoAtual = e.instalacaoDeps || instalacaoAtual; renderPassos(); }
+};
+$("#btn-deps-instalar").addEventListener("click", () => instalarDeps());
+
+$("#btn-ollama").addEventListener("click", async (ev) => {
+  const b = ev.currentTarget;
+  b.disabled = true;
+  const antes = b.textContent;
+  b.textContent = "⏳ ligando…";
+  const r = await post("/api/ia/ollama", {});
+  b.disabled = false;
+  b.textContent = antes;
+  if (r.erro) return toast(r.erro);
+  iaStatus = r;
+  renderModelosLocais();
+  renderOllama();
+  toast(r.ok ? "Ollama respondendo ✅" : "não consegui subir o Ollama — abra o app do Ollama e tente de novo");
+});
+
+/* ─────────────────────────── atualizações ───────────────────────────────── */
+function renderAvisoAtualizacao() {
+  const el = $("#aviso-atualizacao");
+  if (!el) return;
+  const a = atualizacoesAtual || {};
+  const itens = a.atualizaveis || [];
+  const chave = itens.map((i) => i.nome + i.ultima).join("|");
+  el.hidden = !itens.length || chave === avisoUpdateOculto;
+  if (el.hidden) return;
+  const crit = itens.filter((i) => i.critico);
+  const principal = crit[0] || itens[0];
+  $("#atualizacao-titulo").textContent = itens.length === 1
+    ? `Saiu uma versão nova do ${principal.nome}`
+    : `Saíram ${itens.length} atualizações das ferramentas`;
+  $("#atualizacao-sub").textContent = `${principal.instalada} → ${principal.ultima} · ${principal.porque}`;
+  el.dataset.chave = chave;
+}
+$("#btn-atualizacao-depois").addEventListener("click", () => {
+  avisoUpdateOculto = $("#aviso-atualizacao").dataset.chave || "";
+  renderAvisoAtualizacao();
+});
+$("#btn-atualizacao-ir").addEventListener("click", () => {
+  irParaSecao("sec-avancado");
+  carregarAtualizacoes();
+});
+
+let atualizacoesLista = null;
+let pollUpdate = null;
+function renderAtualizacoes() {
+  const el = $("#atualizacoes-lista");
+  if (!el) return;
+  const d = atualizacoesLista || {};
+  const itens = d.itens || [];
+  if (!itens.length) {
+    el.innerHTML = `<p class="dica">${escapa(d.erro || "o motor (Python do ClipOS) ainda não está instalado.")}</p>`;
+  } else {
+    el.innerHTML = itens.map((i) => `
+      <div class="atualiza-item${i.atualizavel ? " nova" : ""}">
+        <div class="atualiza-corpo">
+          <strong>${escapa(i.rotulo)}</strong>
+          <span class="dica">${escapa(i.atualizavel ? i.porque : "está na versão mais nova")}</span>
+        </div>
+        <span class="atualiza-versao">${escapa(i.instalada)}${i.atualizavel ? " → <b>" + escapa(i.ultima) + "</b>" : ""}</span>
+        ${i.atualizavel ? `<button type="button" class="secundario" onclick="aplicarAtualizacao('${escapa(i.nome)}')">Atualizar</button>` : ""}
+        ${i.anterior ? `<button type="button" class="mini" onclick="reverterAtualizacao('${escapa(i.nome)}')">voltar para ${escapa(i.anterior)}</button>` : ""}
+      </div>`).join("");
+  }
+  const up = d.update || (atualizacoesAtual || {}).update || {};
+  const st = $("#atualizacoes-status");
+  if (up.status === "rodando") st.textContent = `⏳ ${up.pacote}: ${up.detalhe}`;
+  else if (up.status === "erro") st.textContent = "⚠ " + up.detalhe;
+  else if (up.status === "concluido") st.textContent = up.detalhe;
+  else st.textContent = d.verificadoEm ? "última conferida: " + formataData(d.verificadoEm) : "";
+}
+
+async function carregarAtualizacoes(forcar) {
+  atualizacoesLista = await getJson("/api/atualizacoes" + (forcar ? "?forcar=1" : "")).catch(() => null);
+  renderAtualizacoes();
+}
+$("#btn-atualizacoes-checar").addEventListener("click", async (ev) => {
+  const b = ev.currentTarget;
+  b.disabled = true;
+  await carregarAtualizacoes(true);
+  b.disabled = false;
+  const n = ((atualizacoesLista || {}).itens || []).filter((i) => i.atualizavel).length;
+  toast(n ? `${n} atualização(ões) disponível(is)` : "tudo na versão mais nova ✅");
+});
+
+function acompanharUpdate() {
+  if (pollUpdate) return;
+  pollUpdate = setInterval(async () => {
+    await carregarAtualizacoes();
+    const up = (atualizacoesLista || {}).update || {};
+    if (up.status !== "rodando") {
+      clearInterval(pollUpdate); pollUpdate = null;
+      toast(up.detalhe || "atualização terminou");
+      avisoUpdateOculto = "";
+      await carregarEstado().catch(() => {});
+    }
+  }, 2500);
+}
+
+window.aplicarAtualizacao = async (nome) => {
+  const r = await post("/api/atualizacoes/aplicar", { pacote: nome });
+  if (r.erro) return toast(r.erro);
+  toast(`Atualizando o ${nome}… (dá para voltar para a anterior se quebrar)`);
+  acompanharUpdate();
+};
+window.reverterAtualizacao = async (nome) => {
+  const r = await post("/api/atualizacoes/reverter", { pacote: nome });
+  if (r.erro) return toast(r.erro);
+  toast(`Voltando o ${nome} para a ${r.versao}…`);
+  acompanharUpdate();
+};
+
+/* ────────────────────────────── entrada ─────────────────────────────────── */
+let fonteAtual = "link";
+document.querySelectorAll("#fonte-segmento button").forEach((b) => b.addEventListener("click", () => {
+  fonteAtual = b.dataset.fonte;
+  document.querySelectorAll("#fonte-segmento button").forEach((x) => x.classList.toggle("ativo", x === b));
+  $("#fonte-link").hidden = fonteAtual !== "link";
+  $("#fonte-arquivo").hidden = fonteAtual !== "arquivo";
+  if (fonteAtual === "link") $("#entrada-url").focus();
+}));
+
+function renderEntradaOpcoes() {
+  const cfg = configAtual || {};
+  const c = cfg.cortes || {};
+  const p = cfg.publicacao || {};
+  const q = $("#opt-qtd");
+  const sel = cfg.selecao || {};
+  const qtdTxt = c.modo === "auto" ? `automático (${c.por10min || 2} a cada 10 min)` : `${c.porVideo || 5} por vídeo`;
+  const padraoQtd = sel.modo === "aprovar" ? "padrão do canal: eu reviso os candidatos" : `padrão do canal: ${qtdTxt}, automático`;
+  const atualQ = q.value;
+  q.innerHTML = `<option value="padrao">${escapa(padraoQtd)}</option>` +
+    `<option value="aprovar">escolher eu mesmo (revisar candidatos)</option>` +
+    [1, 2, 3, 4, 5, 6, 8, 10].map((n) => `<option value="${n}">${n} Short${n === 1 ? "" : "s"} — automático</option>`).join("") +
+    `<option value="auto">automático pela duração</option>`;
+  if ([...q.options].some((o) => o.value === atualQ)) q.value = atualQ;
+  const pb = $("#opt-pub");
+  const atualP = pb.value;
+  pb.innerHTML = `<option value="padrao">padrão do canal: ${escapa(PUB_ROTULO[p.modo] || "só gerar")}</option>
+    <option value="nenhuma">só gerar (eu publico na mão)</option>
+    <option value="agora">publicar assim que cortar</option>
+    <option value="fila">guardar e publicar aos poucos</option>`;
+  if ([...pb.options].some((o) => o.value === atualP)) pb.value = atualP;
+}
+$("#opt-quando").addEventListener("change", () => {
+  const hora = $("#opt-quando").value === "hora";
+  $("#opt-hora").hidden = !hora;
+  if (hora && !$("#opt-hora").value) {
+    const d = new Date(Date.now() + 3600000);
+    $("#opt-hora").value = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+});
+
+function entradaAtual() {
+  if (fonteAtual === "arquivo") {
+    const v = $("#entrada-arquivo").value.trim();
+    return v ? { arquivo: v } : null;
+  }
+  const v = $("#entrada-url").value.trim();
+  return v ? { url: v } : null;
+}
+function opcoesCorte() {
+  const o = {};
+  if ($("#opt-qtd").value !== "padrao") o.qtd = $("#opt-qtd").value;
+  if ($("#opt-pub").value !== "padrao") o.publicacao = $("#opt-pub").value;
+  const quando = $("#opt-quando").value;
+  if (quando === "hora") o.horario = $("#opt-hora").value;
+  else if (quando !== "0") o.atraso = parseInt(quando, 10);
+  return o;
+}
+
+$("#btn-cortar-agora").addEventListener("click", async () => {
+  const ent = entradaAtual();
+  if (!ent) return toast(fonteAtual === "arquivo" ? "Escolha um arquivo de vídeo primeiro." : "Cole o link do vídeo do YouTube primeiro.");
+  const r = await post("/api/rodar", { ...ent, ...opcoesCorte() });
+  if (r.erro) return toast(r.erro);
+  $("#entrada-url").value = "";
+  $("#entrada-arquivo").value = "";
+  if (r.programado) {
+    programadoAtual = r.programado;
+    renderProgramado();
+    toast(`Programado: começa ${restanteTexto(r.programado.quando)}.`);
+  } else {
+    toast("Começando a cortar…");
+  }
+});
+$("#entrada-url").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#btn-cortar-agora").click(); });
+$("#btn-enfileirar").addEventListener("click", async () => {
+  const ent = entradaAtual();
+  if (!ent) return toast(fonteAtual === "arquivo" ? "Escolha um arquivo de vídeo primeiro." : "Cole o link do vídeo do YouTube primeiro.");
+  const r = await post("/api/fila/adicionar", ent);
+  if (r.erro) return toast(r.erro);
+  $("#entrada-url").value = "";
+  $("#entrada-arquivo").value = "";
+  toast(`Guardado na fila (posição ${r.posicao || "?"}). Veja em Programação.`);
+  carregarEstado().catch(() => {});
+});
+
+/* ─────────────────── programado: contagem regressiva ────────────────────── */
+function agoraServidor() { return Date.now() / 1000 + offsetServidor; }
+function restanteSeg(quando) { return Math.max(0, Math.round(Number(quando) - agoraServidor())); }
+function restanteTexto(quando) {
+  const s = restanteSeg(quando);
+  const alvo = new Date(Number(quando) * 1000);
+  const hhmm = `${String(alvo.getHours()).padStart(2, "0")}:${String(alvo.getMinutes()).padStart(2, "0")}`;
+  if (s <= 0) return "agora";
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+  const txt = h ? `${h}h${String(m).padStart(2, "0")}` : `${m}:${String(ss).padStart(2, "0")}`;
+  return `em ${txt} (às ${hhmm})`;
+}
+function restanteCurto(quando) {
+  const s = restanteSeg(quando);
+  if (s <= 0) return "agora";
+  const h = Math.floor(s / 3600), m = Math.ceil((s % 3600) / 60);
+  return h ? `em ${h}h${String(m % 60).padStart(2, "0")}` : `em ${m} min`;
+}
+function renderProgramado() {
+  const b = $("#programado-banner");
+  const p = programadoAtual;
+  b.hidden = !p;
+  if (!p) return;
+  $("#programado-titulo").textContent = `⏱ Começa ${restanteTexto(p.quando)}`;
+  const ent = p.entrada || {};
+  const extras = [ent.qtd ? `${ent.qtd === "auto" ? "automático" : ent.qtd + " Shorts"}` : null,
+                  ent.publicacao ? PUB_ROTULO[ent.publicacao] : null].filter(Boolean).join(" · ");
+  $("#programado-sub").textContent = `${p.rotulo || "vídeo"}${extras ? " · " + extras : ""} — o app precisa estar aberto`;
+}
+setInterval(() => {
+  if (programadoAtual) {
+    renderProgramado();
+    if (restanteSeg(programadoAtual.quando) <= 0) setTimeout(() => carregarEstado().catch(() => {}), 6000);
+  }
+  if (canalAberto === null && Object.keys(programadosTodos).length) renderCanais();
+}, 1000);
+$("#btn-programado-cancelar").addEventListener("click", async (e) => {
+  if (!cliqueConfirmado(e.currentTarget)) return;
+  const r = await post("/api/programado/cancelar", {});
+  if (r.erro) return toast(r.erro);
+  programadoAtual = null;
+  renderProgramado();
+  toast("Programação cancelada.");
+  carregarEstado().catch(() => {});
+});
+
+/* ─────────────────────────────── fluxo ──────────────────────────────────── */
+function renderFluxo(exec) {
+  const el = $("#fluxo");
+  const ids = Object.keys(exec.etapas);
+  el.innerHTML = "";
+  ids.forEach((id) => {
+    const e = exec.etapas[id];
+    const no = document.createElement("div");
+    no.className = "no " + e.status;
+    no.dataset.status = e.status;
+    no.innerHTML = `<span class="estado-icone">${ESTADO_ICONE[e.status] || ""}</span>
+      <span class="no-icone" aria-hidden="true">${ICONES[id] || ""}</span>
+      <span class="nome">${e.nome}</span>
+      <span class="detalhe" title="${escapa(e.detalhe || "")}">${escapa(e.detalhe || "")}</span>`;
+    el.appendChild(no);
+  });
+  desenharLinhas();
+}
+
+function desenharLinhas() {
+  const svg = $("#fluxo-linhas");
+  const canvas = svg && svg.parentElement;
+  if (!canvas || canvas.offsetWidth === 0) return;
+  const nos = [...$("#fluxo").querySelectorAll(".no")];
+  const base = canvas.getBoundingClientRect();
+  svg.setAttribute("width", canvas.clientWidth);
+  svg.setAttribute("height", canvas.clientHeight);
+  svg.setAttribute("viewBox", `0 0 ${canvas.clientWidth} ${canvas.clientHeight}`);
+  const cores = { ok: "#10B981", rodando: "#A78BFA", off: "#2A3140" };
+  let defs = "";
+  for (const [k, cor] of Object.entries(cores))
+    defs += `<marker id="seta-${k}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.5 L7.5 4 L0 7.5 Z" fill="${cor}"/></marker>`;
+  let paths = "";
+  for (let i = 0; i < nos.length - 1; i++) {
+    const a = nos[i].getBoundingClientRect(), b = nos[i + 1].getBoundingClientRect();
+    const st = nos[i].dataset.status;
+    const k = st === "ok" ? "ok" : (st === "rodando" ? "rodando" : "off");
+    const x1 = a.right - base.left, y1 = a.top + a.height / 2 - base.top;
+    const x2 = b.left - base.left, y2 = b.top + b.height / 2 - base.top;
+    let d;
+    if (Math.abs(y1 - y2) < 6) d = `M${x1 + 2} ${y1} L${x2 - 2} ${y2}`;
+    else { const c = 70; d = `M${x1 + 2} ${y1} C${x1 + c} ${y1}, ${x2 - c} ${y2}, ${x2 - 2} ${y2}`; }
+    const dash = k === "off" ? ' stroke-dasharray="5 6"' : "";
+    paths += `<path d="${d}" fill="none" stroke="${cores[k]}" stroke-width="2" stroke-linecap="round"${dash} marker-end="url(#seta-${k})" class="linha ${k}"/>`;
+  }
+  svg.innerHTML = `<defs>${defs}</defs>${paths}`;
+}
+let _timerLinhas = null;
+window.addEventListener("resize", () => { clearTimeout(_timerLinhas); _timerLinhas = setTimeout(desenharLinhas, 120); });
+
+function renderResumo(exec) {
+  const r = exec.resumo || {};
+  const alvo = $("#video-hoje");
+  if (!r.videoTitle && !r.fase && exec.status === "parado") return;
+  const linhas = [];
+  if (r.fase === "postar") linhas.push(`<span>📤 Dia de publicar: só sobe Shorts da fila, não corta nada</span>`);
+  if (r.publicacao) linhas.push(`<span>📺 Depois de cortar: ${escapa(PUB_ROTULO[r.publicacao] || r.publicacao)}</span>`);
+  if (r.videoId && r.tipo !== "arquivo") linhas.push(`<span>🔗 <a href="https://youtu.be/${escapa(r.videoId)}" target="_blank">youtu.be/${escapa(r.videoId)}</a></span>`);
+  if (r.duracao) linhas.push(`<span>⏱️ ${formataDuracao(r.duracao)} de vídeo</span>`);
+  if (r.totalCortes) linhas.push(`<span>✂️ ${r.prontos || 0}/${r.totalCortes} Shorts prontos${r.publicados ? ` · ${r.publicados} publicado(s)` : ""}</span>`);
+  if (r.cotaAviso) linhas.push(`<span style="color:var(--warn)">⚠️ ${escapa(r.cotaAviso)}</span>`);
+  const pastaNome = exec.pasta ? exec.pasta.split(/[\\/]/).pop() : null;
+  const botoes = pastaNome ? `<div class="linha-botoes">
+      <button class="secundario" onclick="abrirPasta('${escapa(pastaNome)}')">📂 Abrir pasta</button>
+    </div>` : "";
+  alvo.innerHTML = `<p class="titulo">${escapa(r.videoTitle || (r.fase === "postar" ? "Publicando os Shorts da fila" : "…definindo o vídeo"))}</p>
+    <div class="linhas">${linhas.join("")}</div>${botoes}`;
+  renderCortesAoVivo(exec);
+}
+
+function renderCortesAoVivo(exec) {
+  const el = $("#cortes-ao-vivo");
+  const cortes = exec.cortes || [];
+  const pastaNome = exec.pasta ? exec.pasta.split(/[\\/]/).pop() : null;
+  el.innerHTML = "";
+  el.hidden = !cortes.length;
+  cortes.forEach((c, idx) => el.appendChild(shortCard(c, pastaNome, idx, true)));
+}
+
+function shortCard(c, pastaNome, idx, compacto) {
+  const card = document.createElement("div");
+  card.className = "short-card";
+  card.style.setProperty("--i", idx);
+  const st = c.status || "pendente";
+  const thumb = (c.thumb && pastaNome)
+    ? `<img src="/api/arquivo?exec=${encodeURIComponent(pastaNome)}&nome=${encodeURIComponent(c.thumb)}&t=${c.t || 0}" alt="" loading="lazy" onerror="this.remove()">`
+    : `<span class="vazio">🎬</span>`;
+  const dur = c.duracao ? `<span class="dur">${formataDuracao(c.duracao)}</span>` : "";
+  const estado = ESTADO_ICONE[st] ? `<span class="estado">${ESTADO_ICONE[st]}</span>` : "";
+  let acoes = "";
+  if (!compacto) {
+    const p = escapa(pastaNome);
+    const pub = c.videoId ? `<a class="badge on" target="_blank" href="https://youtu.be/${escapa(c.videoId)}">▶ no YouTube</a>`
+      : c.naFila ? `<span class="badge">🕒 na fila</span>`
+      : c.final ? `<button class="secundario" onclick="publicarCorte(this,'${p}',${c.index},'agora')">📤 Publicar</button>
+                   <button class="secundario" onclick="publicarCorte(this,'${p}',${c.index},'fila')">🕒 Fila</button>` : "";
+    acoes = `<div class="short-acoes">
+      <button class="secundario" onclick="copiarMetaCorte('${p}', ${c.index})">📋 copiar</button>
+      ${c.final ? `<button class="secundario" onclick="abrirArquivo('${p}', '${escapa(c.final)}')">▶ abrir</button>` : ""}
+      ${pub}
+      <button class="secundario perigo-suave" onclick="excluirCorte(this, '${p}', ${c.index})">🗑</button>
+    </div>`;
+  }
+  card.innerHTML = `
+    <div class="short-thumb ${st}">${thumb}<span class="num">#${c.index}</span>${estado}${dur}</div>
+    <div class="short-corpo">
+      <div class="short-titulo" title="${escapa(c.titulo || "")}">${escapa(c.titulo || "…")}</div>
+      <div class="short-meta">${escapa(c.detalhe || (c.publishAt ? "publica " + formataData(c.publishAt) : ""))}${c.layout ? `${c.detalhe || c.publishAt ? " · " : ""}🧩 ${escapa(({ foco: "foco", duplo: "2 pessoas", jogo: "gameplay", tela: "tela" })[c.layout] || c.layout)}${c.formato && c.formato !== "9:16" ? " " + escapa(c.formato) : ""}` : ""}</div>
+      ${acoes}
+    </div>`;
+  return card;
+}
+
+async function copiarTexto(texto, rotulo) {
+  try {
+    await navigator.clipboard.writeText(texto);
+    toast(`${rotulo} copiado ✅ — é só colar no YouTube Studio`);
+  } catch (e) {
+    toast("não consegui copiar (" + e.message + ") — use o publicacao.txt na pasta da execução");
+  }
+}
+
+function renderLog(exec) {
+  const el = $("#log");
+  const noFim = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  el.innerHTML = exec.log.map((l) => `<span class="${l.nivel}">[${l.t}] ${escapa(l.msg)}</span>`).join("\n");
+  if (noFim) el.scrollTop = el.scrollHeight;
+}
+
+function renderTopo(exec) {
+  const status = $("#status-geral");
+  const texto = { parado: "parado", rodando: "rodando…", concluido: "concluído ✅", aguardando: "aguardando aprovação ⏸",
+                  erro: "erro ❌", cancelado: "cancelado" }[exec.status] || exec.status;
+  status.textContent = programadoAtual && exec.status !== "rodando" ? `⏱ programado ${restanteCurto(programadoAtual.quando)}` : texto;
+  status.className = "chip " + (programadoAtual && exec.status !== "rodando" ? "warn" : (exec.status === "aguardando" ? "warn" : exec.status));
+  const rodando = exec.status === "rodando";
+  const aguardando = !rodando && !!(retomavel && retomavel.aguardandoAprovacao);
+  const temRetomavel = !rodando && !!retomavel && !aguardando;
+  $("#btn-revisar").hidden = !aguardando;
+  $("#btn-retomar").hidden = !temRetomavel;
+  $("#btn-zero").hidden = !temRetomavel && !aguardando;
+  $("#btn-cancelar").hidden = !rodando;
+  $("#btn-cortar-agora").disabled = rodando;
+  $("#btn-cortar-agora").textContent = rodando ? "⏳ cortando…" : "✂️ Cortar";
+  if (temRetomavel) {
+    $("#btn-retomar").title = `${retomavel.titulo || retomavel.pasta} — pronto: ` +
+      (retomavel.feito.length ? retomavel.feito.join(", ") : "nada ainda");
+  }
+  renderAguardando(exec);
+}
+
+function renderAguardando(exec) {
+  const b = $("#aguardando-banner");
+  const r = retomavel && retomavel.aguardandoAprovacao ? retomavel : null;
+  const mostrar = !!r && exec.status !== "rodando";
+  b.hidden = !mostrar;
+  if (!mostrar) return;
+  $("#aguardando-titulo").textContent = `⏸ ${r.candidatos || 0} candidatos prontos para revisão`;
+  $("#aguardando-sub").textContent = `${r.titulo || r.pasta}${r.aprovados ? ` · ${r.aprovados} já aprovado(s)` : ""} — aprove os melhores e clique em Renderizar`;
+}
+$("#btn-aguardando-revisar").addEventListener("click", () => abrirCandidatos(retomavel && retomavel.pasta));
+$("#btn-revisar").addEventListener("click", () => abrirCandidatos(retomavel && retomavel.pasta));
+
+function aplicarExecucao(exec) {
+  execAtual = exec;
+  renderFluxo(exec);
+  renderResumo(exec);
+  renderLog(exec);
+  renderTopo(exec);
+  if (canalAberto === null) renderBanner();
+  else renderAvisoFluxo();
+  if (statusAnterior === "rodando" && exec.status !== "rodando") {
+    setTimeout(() => carregarEstado().catch(() => {}), 600);
+    if ($("#aba-programacao").classList.contains("visivel")) setTimeout(carregarFila, 800);
+    if ($("#aba-historico").classList.contains("visivel")) setTimeout(carregarHistorico, 800);
+    if ($("#aba-candidatos").classList.contains("visivel")) setTimeout(() => carregarProjetos(candPastaAtual), 800);
+    if (exec.status === "aguardando" && canalAberto !== null)
+      toast(`${(exec.resumo || {}).candidatos || ""} candidatos prontos — revise na aba Candidatos.`);
+  }
+  statusAnterior = exec.status;
+}
+
+/* ═══════════════════════════════ SSE ══════════════════════════════════════ */
+function conectarSSE() {
+  if (janelaInativa) return;
+  const es = new EventSource("/api/eventos");
+  sseAtual = es;
+  es.onmessage = (ev) => aplicarExecucao(JSON.parse(ev.data));
+  es.onerror = () => { es.close(); setTimeout(conectarSSE, 2000); };
+}
+
+/* ══════════════════════════════ config ════════════════════════════════════ */
+const F = () => $("#form-config");
+
+function lerCaminho(obj, caminho) {
+  return caminho.split(".").reduce((o, k) => (o == null ? undefined : o[k]), obj);
+}
+function gravarCaminho(obj, caminho, valor) {
+  const partes = caminho.split(".");
+  let o = obj;
+  partes.slice(0, -1).forEach((k) => { o[k] = o[k] || {}; o = o[k]; });
+  o[partes[partes.length - 1]] = valor;
+}
+
+function preencherConfig(cfg) {
+  configAtual = cfg || {};
+  for (const el of F().elements) {
+    if (!el.name) continue;
+    let v = lerCaminho(cfg, el.name);
+    if (el.type === "checkbox") el.checked = !!v;
+    else if (el.type === "password") { el.placeholder = v || el.placeholder; el.value = ""; }
+    else el.value = v ?? "";
+  }
+  const yt = cfg.youtube || {};
+  $("#yt-status").textContent = yt.conectado ? "conectado ✅" : "não conectado";
+  $("#yt-status").className = "chip " + (yt.conectado ? "ok" : "");
+  $("#btn-yt-desconectar").hidden = !yt.conectado;
+  atualizarCondicionais();
+  renderEntradaOpcoes();
+  renderModelosLocais();
+  renderWhisperGpu();
+}
+
+/* ───────────────── IA local (Ollama): status e modelos instalados ───────── */
+function opcoesModelo(sel, instalados, atual, sugeridos) {
+  if (!sel) return;
+  const lista = [];
+  (instalados || []).forEach((m) => lista.push([m, m + " (instalado)"]));
+  (sugeridos || []).forEach((m) => { if (!lista.some(([v]) => v === m)) lista.push([m, m + " (baixa na 1ª vez)"]); });
+  if (atual && !lista.some(([v]) => v === atual)) lista.unshift([atual, atual + (instalados && instalados.length ? " (não instalado)" : "")]);
+  sel.innerHTML = lista.map(([v, r]) => `<option value="${escapa(v)}">${escapa(r)}</option>`).join("");
+  if (atual) sel.value = atual;
+}
+
+function renderModelosLocais() {
+  const cfgIa = (configAtual || {}).ia || {};
+  const modelos = ((iaStatus || {}).ollama || {}).modelos || [];
+  const visao = modelos.filter((m) => /vl|llava|vision|moondream|gemma3|minicpm/i.test(m));
+  const texto = modelos.filter((m) => !visao.includes(m) && !/embed|bge|nomic/i.test(m));
+  opcoesModelo($("#ia-texto-modelo"), texto, cfgIa.modeloLocal || "gemma4:12b", ["gemma4:12b", "qwen3:8b", "llama3.1:8b"]);
+  opcoesModelo($("#ia-visao-modelo"), visao, cfgIa.visaoModeloLocal || "qwen3-vl:8b", ["qwen3-vl:8b", "llava:13b", "moondream"]);
+}
+
+function renderOllama() {
+  const chip = $("#ollama-status");
+  const det = $("#ollama-detalhe");
+  if (!chip || !det) return;
+  const o = (iaStatus || {}).ollama || {};
+  const vivo = !!o.vivo;
+  chip.textContent = vivo ? "ligado ✅" : (o.instalado ? "parado" : "não encontrado");
+  chip.className = "chip " + (vivo ? "ok" : "warn");
+  const f = (iaStatus || {}).funcoes || {};
+  const linhas = [];
+  if (vivo) linhas.push(`${(o.modelos || []).length} modelo(s) instalado(s): ${(o.modelos || []).join(", ") || "nenhum"}`);
+  else if (o.instalado) linhas.push("o Ollama está instalado mas não está respondendo — clique em 'Verificar / ligar'.");
+  else linhas.push("instale o Ollama em ollama.com para rodar a IA no seu PC (enquanto isso, tudo cai para a nuvem).");
+  ["texto", "visao"].forEach((k) => {
+    const d = f[k];
+    if (d && d.provedor === "local" && !d.ok) linhas.push(`⚠ ${k === "texto" ? "trechos" : "cena"}: ${d.motivo}`);
+  });
+  det.textContent = linhas.join(" · ");
+}
+
+async function carregarIaStatus() {
+  iaStatus = await getJson("/api/ia/status").catch(() => null);
+  renderModelosLocais();
+  renderOllama();
+}
+
+function renderWhisperGpu() {
+  const p = $("#whisper-gpu-dica");
+  if (!p) return;
+  const d = depsAtual || {};
+  const dev = ((configAtual || {}).transcricao || {}).device || "auto";
+  if (!d.whisperLocal) p.textContent = "o Whisper local ainda não está instalado — use o botão em Primeiros passos.";
+  else if (d.whisperGpu) p.textContent = "placa NVIDIA pronta para o Whisper (cuBLAS + cuDNN instalados)" + (dev === "cpu" ? " — mas está forçado em CPU." : ".");
+  else p.textContent = "sem os pacotes da NVIDIA: vai rodar em CPU. Marque 'usar a placa NVIDIA' em Primeiros passos para instalar (~700 MB).";
+}
+
+function atualizarCondicionais() {
+  const f = F();
+  const v = (n) => f.elements[n] ? (f.elements[n].type === "checkbox" ? f.elements[n].checked : f.elements[n].value) : "";
+  const cond = {
+    channelId: !!String(v("canal.channelId") || "").trim(),
+    "cortes-fixo": v("cortes.modo") !== "auto",
+    "cortes-auto": v("cortes.modo") === "auto",
+    legenda: !!v("legenda.ativa"),
+    publicacao: v("publicacao.modo") !== "nenhuma",
+    "transcricao-local": v("transcricao.modo") === "local",
+    "ia-texto-local": v("ia.texto") === "local",
+    "ia-visao-local": v("ia.visao") === "local",
+    "ia-local": v("ia.texto") === "local" || v("ia.visao") === "local",
+  };
+  f.querySelectorAll("[data-cond]").forEach((el) => { el.hidden = !cond[el.dataset.cond]; });
+  const modo = v("publicacao.modo");
+  const n = parseInt(v("publicacao.porDia") || "5", 10) || 5;
+  const dicas = {
+    nenhuma: "Os Shorts ficam na pasta com título, descrição e tags prontos (publicacao.txt e botão Copiar). No Histórico dá para publicar depois, um a um.",
+    agora: `Cada vídeo cortado sobe na hora (privado, agendado para amanhã). Cabem ${n} por dia = ${(n * 1600).toLocaleString("pt-BR")} das 10.000 unidades da API; o que passar disso vai para a fila e sai nos dias seguintes.`,
+    fila: `Todos os Shorts vão para a fila; a rotina diária publica até ${n} por dia, em ordem, e só corta um vídeo novo quando a fila esvazia (ideal para podcast: 1 episódio vira vários dias de posts).`,
+  };
+  $("#publicacao-dica").textContent = dicas[modo] || dicas.nenhuma;
+  const rotinaOn = !!v("rotina.ativa");
+  const hora = v("rotina.hora") || "19:00";
+  const temCanal = cond.channelId;
+  let r = rotinaOn ? `Todo dia às ${hora} (com o app aberto): ` : "Desligada. Se ligar, todo dia no horário: ";
+  if (modo === "fila") r += "publica até " + n + " Shorts da fila; quando a fila estiver vazia, corta o próximo vídeo" + (temCanal ? " (da fila ou o mais recente do canal)." : " da fila.");
+  else if (modo === "agora") r += "publica o que ficou pendente da cota e corta o próximo vídeo" + (temCanal ? " (da fila ou o mais recente do canal)." : " da fila.");
+  else r += "corta o próximo vídeo" + (temCanal ? " (da fila ou o mais recente do canal)" : " da fila") + " e deixa os Shorts na pasta.";
+  if (!temCanal) r += " Sem ID do canal, a rotina depende de vídeos na fila.";
+  $("#rotina-dica").textContent = r;
+}
+F().addEventListener("input", atualizarCondicionais);
+F().addEventListener("change", atualizarCondicionais);
+
+function coletarConfig() {
+  const saida = {};
+  for (const el of F().elements) {
+    if (!el.name) continue;
+    let v = el.type === "checkbox" ? el.checked : el.value;
+    if (el.type === "number") v = (el.step && el.step !== "1") ? (parseFloat(v || "0") || 0) : (parseInt(v || "0", 10) || 0);
+    gravarCaminho(saida, el.name, v);
+  }
+  return saida;
+}
+
+F().addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const r = await post("/api/config", coletarConfig());
+  if (r.erro) return toast(r.erro);
+  if (r.config) preencherConfig(r.config);
+  $("#salvo-aviso").textContent = "salvo ✅";
+  setTimeout(() => ($("#salvo-aviso").textContent = ""), 2500);
+  await carregarEstado().catch(() => {});
+  renderTopoCanal();
+});
+
+$("#btn-testar").addEventListener("click", async () => {
+  $("#teste-resultado").textContent = "testando…";
+  const r = await post("/api/testar-chaves", {});
+  $("#teste-resultado").textContent = r.erro || Object.entries(r.resultados || {})
+    .map(([k, v]) => `${k}: ${v}`).join(" · ") || "nenhuma chave salva para testar";
+});
+
+$("#btn-yt-conectar").addEventListener("click", async () => {
+  const r = await post("/api/youtube/conectar", {});
+  if (r.erro) toast(r.erro);
+  else toast("Abri a autorização do Google no seu navegador — autorize TODAS as permissões e volte aqui.");
+});
+$("#btn-yt-desconectar").addEventListener("click", async () => {
+  await post("/api/youtube/desconectar", {});
+  carregarEstado().catch(() => {});
+});
+
+$("#btn-excluir-canal").addEventListener("click", async (e) => {
+  if (!cliqueConfirmado(e.currentTarget)) return;
+  const c = canais.find((x) => x.id === canalAberto);
+  if (!c) return;
+  const r = await post("/api/canal/excluir", { id: c.id });
+  if (r.erro) return toast(r.erro);
+  toast(`Canal "${c.nome}" excluído (a pasta de Shorts ficou no disco).`);
+  await carregarEstado().catch(() => {});
+  mostrarHome();
+});
+
+/* ═══════════════════════════════ ações ════════════════════════════════════ */
+$("#btn-retomar").addEventListener("click", async () => {
+  const r = await post("/api/rodar", { retomar: retomavel && retomavel.pasta });
+  if (r.erro) toast(r.erro);
+});
+$("#btn-zero").addEventListener("click", async (e) => {
+  if (!cliqueConfirmado(e.currentTarget)) return;
+  const r = await post("/api/rodar", { zero: true });
+  if (r.erro) toast(r.erro);
+  else toast("Execução inacabada descartada (os Shorts prontos ficaram na pasta).");
+  carregarEstado().catch(() => {});
+});
+$("#btn-cancelar").addEventListener("click", async (e) => {
+  if (!cliqueConfirmado(e.currentTarget)) return;
+  await post("/api/cancelar", {});
+});
+$("#btn-sair").addEventListener("click", async (e) => {
+  if (!cliqueConfirmado(e.currentTarget)) return;
+  await post("/api/sair", {}).catch(() => {});
+  document.body.innerHTML = "<div style='display:grid;place-items:center;height:100vh;color:#8494a7'>App encerrado. Pode fechar esta janela.</div>";
+});
+
+window.abrirPasta = (pasta) => post("/api/abrir-pasta", { pasta });
+window.abrirArquivo = (pasta, nome) => post("/api/abrir-arquivo", { pasta, nome }).then((r) => { if (r.erro) toast(r.erro); });
+
+/* ═════════════════════════ navegador de arquivos ══════════════════════════ */
+let navPasta = "";
+async function abrirNavegador(pasta) {
+  const modal = $("#modal-arquivos");
+  modal.hidden = false;
+  const r = await getJson("/api/arquivos?pasta=" + encodeURIComponent(pasta || "")).catch(() => null);
+  if (!r || r.erro) { toast((r && r.erro) || "não consegui listar a pasta"); return; }
+  navPasta = r.pasta;
+  $("#nav-pasta").textContent = r.pasta;
+  $("#nav-subir").disabled = !r.pai;
+  $("#nav-subir").onclick = () => r.pai && abrirNavegador(r.pai);
+  const at = $("#nav-atalhos");
+  at.innerHTML = "";
+  (r.atalhos || []).forEach((a) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip";
+    b.textContent = a.nome;
+    b.onclick = () => abrirNavegador(a.caminho);
+    at.appendChild(b);
+  });
+  const lista = $("#nav-lista");
+  lista.innerHTML = "";
+  (r.pastas || []).forEach((p) => {
+    const el = document.createElement("div");
+    el.className = "nav-item";
+    el.innerHTML = `<span class="icone">📁</span><span class="nome">${escapa(p.nome)}</span>`;
+    el.onclick = () => abrirNavegador(p.caminho);
+    lista.appendChild(el);
+  });
+  (r.arquivos || []).forEach((a) => {
+    const el = document.createElement("div");
+    el.className = "nav-item";
+    el.innerHTML = `<span class="icone">🎬</span><span class="nome">${escapa(a.nome)}</span><span class="tam">${a.tamanhoMB} MB</span>`;
+    el.onclick = () => {
+      $("#entrada-arquivo").value = a.caminho;
+      modal.hidden = true;
+      toast(`Arquivo escolhido: ${a.nome}`);
+    };
+    lista.appendChild(el);
+  });
+  if (!(r.pastas || []).length && !(r.arquivos || []).length)
+    lista.innerHTML = `<div class="nav-vazio">Nenhum vídeo nesta pasta.</div>`;
+}
+$("#btn-escolher-arquivo").addEventListener("click", () => abrirNavegador(navPasta));
+$("#modal-fechar").addEventListener("click", () => { $("#modal-arquivos").hidden = true; });
+$("#modal-arquivos").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.hidden = true; });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#modal-arquivos").hidden = true; });
+
+/* ═════════════════════════════ programação ════════════════════════════════ */
+async function carregarFila() {
+  const r = await getJson("/api/fila").catch(() => ({ videos: [], posts: [], cota: {}, rotina: {} }));
+  if (r.agora) offsetServidor = r.agora - Date.now() / 1000;
+  const videos = r.videos || [], posts = r.posts || [], cota = r.cota || {}, rot = r.rotina || {};
+  const aguardando = posts.filter((p) => (p.status || "aguardando") === "aguardando");
+
+  // cards do topo
+  const porDia = cota.porDia || 5, usados = cota.usadosHoje || 0;
+  $("#prog-cota-num").textContent = `${usados} / ${porDia}`;
+  $("#prog-cota-sub").textContent = `uploads hoje · ${(porDia * 1600).toLocaleString("pt-BR")} das 10.000 unidades da API`;
+  $("#prog-cota").className = "prog-card" + (usados >= porDia ? " warn" : "");
+  const p = r.programado;
+  programadoAtual = p || null;
+  $("#prog-programado-num").textContent = p ? restanteCurto(p.quando) : "nada";
+  $("#prog-programado-sub").innerHTML = p ? `${escapa(p.rotulo || "")} · <button type="button" class="link" onclick="$('#btn-programado-cancelar').click()">cancelar</button>` : "use \"Quando\" na aba Cortar para agendar um início";
+  $("#prog-programado").className = "prog-card" + (p ? " warn" : "");
+  $("#prog-rotina-num").textContent = rot.ativa ? `todo dia às ${rot.hora}` : "desligada";
+  $("#prog-rotina").className = "prog-card" + (rot.ativa ? " on" : "");
+  const modo = cota.modo || "nenhuma";
+  const oque = modo === "fila" ? `publica até ${porDia}/dia e corta vídeo novo só com a fila vazia`
+    : modo === "agora" ? "publica pendentes e corta o próximo vídeo" : "corta o próximo vídeo (Shorts ficam na pasta)";
+  $("#prog-rotina-sub").innerHTML = `${escapa(oque)} · <button type="button" class="link" onclick="rodarRotinaAgora()">rodar agora</button> · <button type="button" class="link" onclick="irParaSecao('sec-rotina','rotina.ativa')">ajustar</button>`;
+
+  // 1. vídeos para cortar
+  const lv = $("#fila-videos"), rv = $("#fila-videos-resumo");
+  rv.hidden = !videos.length;
+  rv.textContent = `${videos.length} vídeo${videos.length === 1 ? "" : "s"}`;
+  lv.innerHTML = videos.length ? "" : `<div class="fila-vazia">Nada esperando. Na aba Cortar, use "Guardar para depois".</div>`;
+  videos.forEach((v, i) => {
+    const el = document.createElement("div");
+    el.className = "fila-item";
+    el.style.setProperty("--i", i);
+    el.innerHTML = `<span class="ordem">${i + 1}</span>
+      <div class="corpo">
+        <span class="titulo">${escapa(v.titulo || v.url || v.arquivo || "")}</span>
+        <span class="sub">${escapa(v.tipo === "arquivo" ? v.arquivo : v.url)} · guardado ${formataData(v.adicionadoEm)}</span>
+      </div>
+      <div class="acoes">
+        <button class="secundario" onclick="cortarDaFila('${escapa(v.id)}')">✂️ cortar</button>
+        <button class="secundario perigo-suave" onclick="removerDaFila(this, '${escapa(v.id)}')">🗑</button>
+      </div>`;
+    lv.appendChild(el);
+  });
+  $("#btn-cortar-proximo").disabled = !videos.length && !rot.channelId;
+  $("#fila-videos-dica").textContent = videos.length ? "" : (rot.channelId ? "fila vazia: corta o vídeo mais recente do canal que ainda não foi cortado" : "fila vazia e sem ID do canal — guarde um vídeo primeiro");
+
+  // 2. shorts para publicar
+  const lp = $("#fila-posts"), rp = $("#fila-posts-resumo");
+  rp.hidden = !posts.length;
+  rp.textContent = `${aguardando.length} aguardando`;
+  const av = $("#cota-aviso");
+  if (aguardando.length) {
+    const dias = Math.ceil(aguardando.length / porDia);
+    av.hidden = false;
+    av.textContent = `${aguardando.length} Short(s) na fila levam ~${dias} dia(s) para sair (até ${porDia} por dia).` +
+      (!cota.conectado ? " Conecte o YouTube em Configurações → Publicação para eles saírem." : "") +
+      (modo === "nenhuma" ? " A publicação do canal está em 'só gerar': a rotina não publica sozinha — use o botão abaixo." : "");
+  } else av.hidden = true;
+  lp.innerHTML = posts.length ? "" : `<div class="fila-vazia">Nenhum Short esperando publicação.</div>`;
+  posts.forEach((pst, i) => {
+    const el = document.createElement("div");
+    el.className = "fila-item " + (pst.status || "aguardando");
+    el.style.setProperty("--i", i);
+    const st = pst.status === "publicado" ? `✅ publicado${pst.videoId ? " · youtu.be/" + escapa(pst.videoId) : ""}`
+      : pst.status === "erro" ? "❌ " + escapa(pst.erro || "falhou") : (pst.agendadoDia ? "📅 previsto para " + formataDia(pst.agendadoDia) : "aguardando");
+    el.innerHTML = `<span class="ordem">${i + 1}</span>
+      <div class="corpo">
+        <span class="titulo">${escapa(pst.title || "")}</span>
+        <span class="sub">${escapa(pst.videoOrigem || pst.exec || "")} · Short #${pst.clipIndex} · ${st}</span>
+      </div>
+      <div class="acoes">
+        <button class="secundario" onclick="copiarMetaCorte('${escapa(pst.exec)}', ${pst.clipIndex})">📋</button>
+        <button class="secundario perigo-suave" onclick="removerPost(this, '${escapa(pst.id)}')">🗑</button>
+      </div>`;
+    lp.appendChild(el);
+  });
+  $("#btn-publicar-lote").disabled = !aguardando.length;
+  $("#fila-posts-dica").textContent = aguardando.length ? `sobe até ${Math.max(0, porDia - usados)} agora (cota restante de hoje)` : "";
+}
+window.cortarDaFila = async (id) => {
+  const r = await post("/api/rodar", { filaId: id });
+  if (r.erro) return toast(r.erro);
+  irParaAba("cortar");
+};
+window.rodarRotinaAgora = async () => {
+  const r = await post("/api/rodar", { origem: "rotina" });
+  if (r.erro) return toast(r.erro);
+  toast("Rotina iniciada — acompanhe na aba Cortar.");
+  irParaAba("cortar");
+};
+$("#btn-cortar-proximo").addEventListener("click", async () => {
+  const r = await getJson("/api/fila").catch(() => ({ videos: [] }));
+  const primeiro = (r.videos || [])[0];
+  const res = await post("/api/rodar", primeiro ? { filaId: primeiro.id } : { forcarCorte: true });
+  if (res.erro) return toast(res.erro);
+  irParaAba("cortar");
+});
+$("#btn-publicar-lote").addEventListener("click", async () => {
+  const r = await post("/api/fila/publicar", {});
+  if (r.erro) return toast(r.erro);
+  toast("Publicando o lote de hoje — acompanhe na aba Cortar.");
+  irParaAba("cortar");
+});
+window.removerDaFila = async (botao, id) => {
+  if (!cliqueConfirmado(botao)) return;
+  const r = await post("/api/fila/remover", { id });
+  if (r.erro) toast(r.erro);
+  carregarFila();
+  carregarEstado().catch(() => {});
+};
+window.removerPost = async (botao, id) => {
+  if (!cliqueConfirmado(botao)) return;
+  const r = await post("/api/fila/posts/remover", { id });
+  if (r.erro) toast(r.erro);
+  carregarFila();
+  carregarEstado().catch(() => {});
+};
+
+/* ═════════════════════════════ histórico ══════════════════════════════════ */
+function formataPasta(nome) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})/.exec(nome);
+  return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}` : nome;
+}
+function formataDia(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+  if (!m) return iso || "";
+  const hoje = new Date(); const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  const diff = Math.round((d - new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate())) / 86400000);
+  return diff === 0 ? "hoje" : diff === 1 ? "amanhã" : `${m[3]}/${m[2]}`;
+}
+
+async function carregarHistorico() {
+  const r = await getJson("/api/historico").catch(() => ({ itens: [] }));
+  const itens = r.itens || [];
+  const lista = $("#hist-lista");
+  const resumo = $("#hist-resumo");
+  const totalShorts = itens.reduce((s, i) => s + (i.cortes || []).filter((c) => c.final).length, 0);
+  const totalMB = itens.reduce((s, i) => s + (i.tamanhoMB || 0), 0);
+  resumo.hidden = !itens.length;
+  resumo.textContent = `${itens.length} vídeo${itens.length === 1 ? "" : "s"} · ${totalShorts} Shorts · ${totalMB >= 1024 ? (totalMB / 1024).toFixed(1) + " GB" : totalMB + " MB"}`;
+  lista.innerHTML = "";
+  if (!itens.length) {
+    lista.innerHTML = `<div class="hist-vazio">${LOGO_SVG}<p>Nenhum Short gerado ainda neste canal.</p></div>`;
+    return;
+  }
+  itens.forEach((it, idx) => {
+    const el = document.createElement("article");
+    el.className = "hist-item";
+    el.style.setProperty("--i", idx);
+    const pasta = escapa(it.pasta);
+    const prontos = (it.cortes || []).filter((c) => c.final).length;
+    el.innerHTML = `
+      <div class="hist-topo">
+        <div class="hist-corpo">
+          <h4 class="hist-nome">${escapa(it.titulo || "(sem título)")}</h4>
+          <div class="hist-meta">
+            <span>🗓️ ${formataPasta(it.pasta)}</span>
+            ${it.videoId && it.tipo !== "arquivo" ? `<span>🔗 <a class="badge" target="_blank" href="https://youtu.be/${escapa(it.videoId)}">youtu.be/${escapa(it.videoId)}</a></span>` : ""}
+            ${it.tamanhoMB ? `<span>💾 ${it.tamanhoMB} MB</span>` : ""}
+          </div>
+          <div class="badges">
+            ${it.concluido ? `<span class="badge ok">${prontos} Short${prontos === 1 ? "" : "s"}</span>` : `<span class="badge warn">inacabada · ${prontos}/${(it.cortes || []).length || "?"} prontos</span>`}
+            ${it.publicados ? `<span class="badge info">${it.publicados} no YouTube</span>` : ""}
+            ${it.estoque ? `<span class="badge">${it.estoque} na fila de publicação</span>` : ""}
+          </div>
+        </div>
+        <div class="hist-acoes">
+          <button class="secundario" onclick="copiarMetaExecucao('${pasta}')">📋 Copiar metadados</button>
+          <button class="secundario" onclick="abrirPasta('${pasta}')">📂 Abrir pasta</button>
+          ${it.liberavel ? `<button class="secundario" onclick="liberarEspaco('${pasta}')">🧹 Liberar espaço</button>` : ""}
+          <button class="secundario perigo-suave" onclick="excluirExecucao(this, '${pasta}')">🗑 Excluir</button>
+        </div>
+      </div>
+      <div class="shorts-grade"></div>`;
+    const grade = el.querySelector(".shorts-grade");
+    (it.cortes || []).forEach((c, i) => grade.appendChild(shortCard(c, it.pasta, i, false)));
+    lista.appendChild(el);
+  });
+}
+
+window.excluirExecucao = async (botao, pasta) => {
+  if (!cliqueConfirmado(botao)) return;
+  const r = await post("/api/execucao/excluir", { pasta });
+  if (r.erro) toast(r.erro);
+  carregarHistorico();
+  carregarEstado().catch(() => {});
+};
+window.excluirCorte = async (botao, pasta, index) => {
+  if (!cliqueConfirmado(botao)) return;
+  const r = await post("/api/execucao/excluir-corte", { pasta, index });
+  if (r.erro) toast(r.erro);
+  else toast(`Short #${index} apagado.`);
+  carregarHistorico();
+};
+window.publicarCorte = async (botao, pasta, index, modo) => {
+  if (modo === "agora" && !cliqueConfirmado(botao)) return;
+  const r = await post("/api/execucao/publicar-corte", { pasta, index, modo });
+  if (r.erro) return toast(r.erro);
+  toast(modo === "agora" ? `Publicando o Short #${index} — acompanhe na aba Cortar.` : `Short #${index} guardado na fila de publicação.`);
+  carregarHistorico();
+  if (r.iniciado) irParaAba("cortar");
+};
+window.copiarMetaExecucao = async (pasta) => {
+  const r = await getJson("/api/execucao/meta?pasta=" + encodeURIComponent(pasta)).catch(() => null);
+  if (!r || r.erro) return toast((r && r.erro) || "metadados não encontrados");
+  copiarTexto(r.texto || "", "metadados de todos os Shorts");
+};
+window.copiarMetaCorte = async (pasta, index) => {
+  const r = await getJson("/api/execucao/meta?pasta=" + encodeURIComponent(pasta) + "&corte=" + index).catch(() => null);
+  if (!r || r.erro) return toast((r && r.erro) || "metadados não encontrados");
+  copiarTexto(r.texto || "", `Short #${index} (título + descrição + tags)`);
+};
+window.liberarEspaco = async (pasta) => {
+  const r = await post("/api/execucao/liberar", { pasta });
+  if (r.erro) toast(r.erro);
+  else toast(`Brutos apagados (${r.apagados || 0} arquivo(s)) — os Shorts finais ficaram.`);
+  carregarHistorico();
+};
+
+/* ═════════════════════ detalhes técnicos (dependências) ═══════════════════ */
+function renderDeps() {
+  const deps = depsAtual || {};
+  const nomes = {
+    ffmpeg: ["ffmpeg + ffprobe", "obrigatório"],
+    ytdlp: ["yt-dlp", "download do YouTube"],
+    deno: ["deno", "ajuda o yt-dlp (opcional)"],
+    pythonMotor: ["Python 3.12 + OpenCV", "enquadramento e render"],
+    modeloYunet: ["modelo YuNet (.onnx)", "rosto"],
+    whisperLocal: ["faster-whisper", "transcrição no PC (opcional)"],
+    whisperGpu: ["CUDA do Whisper", "placa NVIDIA (opcional)"],
+    ollama: ["Ollama", "IA no PC (opcional)"],
+    cookies: ["cookies.txt", "YouTube logado"],
+    openai: ["chave OpenAI", "trechos + Whisper"],
+    youtube: ["YouTube conectado", "publicação"],
+  };
+  const el = $("#deps");
+  el.innerHTML = "";
+  Object.entries(nomes).forEach(([k, [nome, sub]]) => {
+    const ok = deps[k];
+    const semNuvem = ((configAtual || {}).pronto || {}).precisaNuvem === false;
+    const obrig = ["ffmpeg", "pythonMotor", "modeloYunet", "openai", "ytdlp"].includes(k)
+                  && !(k === "openai" && semNuvem);
+    const d = document.createElement("span");
+    d.className = "dep " + (ok ? "sim" : (obrig ? "falta" : "nao"));
+    d.textContent = `${ok ? "✔" : obrig ? "✖" : "•"} ${nome} (${sub})`;
+    if (k === "pythonMotor" && deps.pythonMotorCaminho) d.title = deps.pythonMotorCaminho;
+    el.appendChild(d);
+  });
+}
+
+/* ═══════════════════════════════ base ═════════════════════════════════════ */
+async function getJson(url) {
+  const r = await fetch(url);
+  return r.json();
+}
+async function post(url, corpo) {
+  try {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
+                                 body: JSON.stringify(corpo) });
+    return await r.json();
+  } catch (e) {
+    return { erro: "sem resposta do app (" + e.message + ")" };
+  }
+}
+function escapa(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function formataData(iso) {
+  if (!iso) return "";
+  try { return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }); }
+  catch { return iso; }
+}
+function formataDuracao(seg) {
+  seg = Math.round(Number(seg) || 0);
+  const m = Math.floor(seg / 60), s = seg % 60;
+  return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function aplicarEstado(r) {
+  if (r.agora) offsetServidor = r.agora - Date.now() / 1000;
+  retomavel = r.retomavel || null;
+  const badge = $("#cand-badge");
+  badge.hidden = !r.projetosPendentes;
+  badge.textContent = r.projetosPendentes || "";
+  canais = r.canais || [];
+  canalAtivo = r.canalAtivo || null;
+  depsAtual = r.deps || {};
+  instalacaoAtual = r.instalacaoDeps || { status: "parado", detalhe: "" };
+  programadoAtual = r.programado || null;
+  programadosTodos = r.programados || {};
+}
+
+async function carregarEstado() {
+  const r = await getJson("/api/estado");
+  if (versaoServidor === null) versaoServidor = r.versao;
+  else if (r.versao !== versaoServidor && !janelaInativa) return location.reload();
+  if (r.nome && r.nome !== MARCA) {
+    MARCA = r.nome;
+    document.title = MARCA;
+    $("#wordmark").textContent = MARCA;
+    $("#marca-h1").textContent = MARCA;
+  }
+  $("#versao").textContent = `${MARCA} v${r.versao}`;
+  aplicarEstado(r);
+  atualizacoesAtual = r.atualizacoes || atualizacoesAtual;
+  preencherConfig(r.config);
+  renderDeps();
+  renderPassos();
+  renderProgramado();
+  renderAvisoAtualizacao();
+  aplicarExecucao(r.execucao);
+  if (canalAberto === null) { renderCanais(); renderBanner(); }
+  else { renderTopoCanal(); renderAvisoFluxo(); }
+}
+
+carregarEstado()
+  .then(() => { carregarIaStatus(); carregarAtualizacoes(); })
+  .catch((e) => toast("Não consegui falar com o app: " + e.message));
+conectarSSE();
+setInterval(async () => {  // deps, retomável, programados e lista de canais não vêm no SSE
+  if (janelaInativa) return;
+  const r = await getJson("/api/estado").catch(() => null);
+  if (r) {
+    if (versaoServidor !== null && r.versao !== versaoServidor) return location.reload();
+    aplicarEstado(r);
+    atualizacoesAtual = r.atualizacoes || atualizacoesAtual;
+    renderDeps();
+    renderPassos();
+    renderProgramado();
+    renderAvisoAtualizacao();
+    if (execAtual) renderTopo(execAtual);
+    if (canalAberto === null) renderCanais();
+    else renderTopoCanal();
+  }
+}, 30000);
+
+/* ═════════════════════════ candidatos (fase A) ════════════════════════════ */
+let candPastaAtual = null;
+let candDados = null;
+let candFiltro = "todos";
+let candOrdem = "score";
+
+function abrirCandidatos(pasta) {
+  if (pasta) candPastaAtual = pasta;
+  irParaAba("candidatos");
+}
+
+async function carregarProjetos(preferida) {
+  const r = await getJson("/api/projetos").catch(() => ({ itens: [] }));
+  const itens = r.itens || [];
+  const sel = $("#cand-projeto");
+  sel.innerHTML = itens.map((p) => `<option value="${escapa(p.pasta)}">${escapa(p.titulo || p.pasta)} · ${p.candidatos} cand.${p.status === "aguardando_aprovacao" ? " · ⏸ aguardando" : p.status === "concluido" ? " · ✅" : ""}</option>`).join("");
+  sel.hidden = !itens.length;
+  $("#cand-vazio").hidden = !!itens.length;
+  $("#cand-conteudo").hidden = !itens.length;
+  if (!itens.length) { candDados = null; return; }
+  const alvo = preferida || candPastaAtual;
+  const existe = itens.some((p) => p.pasta === alvo);
+  candPastaAtual = existe ? alvo : (itens.find((p) => p.status === "aguardando_aprovacao") || itens[0]).pasta;
+  sel.value = candPastaAtual;
+  await carregarProjeto(candPastaAtual);
+}
+$("#cand-projeto").addEventListener("change", () => { candPastaAtual = $("#cand-projeto").value; carregarProjeto(candPastaAtual); });
+
+async function carregarProjeto(pasta) {
+  const r = await getJson("/api/projeto?pasta=" + encodeURIComponent(pasta)).catch(() => null);
+  if (!r || r.erro) { toast((r && r.erro) || "não consegui carregar os candidatos"); return; }
+  candDados = r;
+  const res = r.resumo || {};
+  $("#cand-titulo").textContent = r.videoTitle || r.videoId || pasta;
+  const st = (r.projeto || {}).status;
+  $("#cand-chips").innerHTML = [
+    `<span class="badge">${res.total} candidatos</span>`,
+    `<span class="badge ok">${res.aprovado} aprovado${res.aprovado === 1 ? "" : "s"}</span>`,
+    res.pronto ? `<span class="badge info">${res.pronto} pronto${res.pronto === 1 ? "" : "s"}</span>` : "",
+    res.rejeitado ? `<span class="badge">${res.rejeitado} rejeitado${res.rejeitado === 1 ? "" : "s"}</span>` : "",
+    r.ranqueado ? `<span class="badge tag">🧠 ranqueado pela IA</span>` : `<span class="badge warn">só score local</span>`,
+    r.duracao ? `<span class="badge">${formataDuracao(r.duracao)} de vídeo</span>` : "",
+    st === "aguardando_aprovacao" ? `<span class="badge warn">⏸ aguardando aprovação</span>` : st === "renderizando" ? `<span class="badge warn">🎞️ renderizando</span>` : st === "concluido" ? `<span class="badge ok">✅ concluído</span>` : "",
+    !r.videoDisponivel ? `<span class="badge" title="as prévias já geradas continuam disponíveis; novas não podem ser criadas">vídeo original já limpo</span>` : "",
+  ].join("");
+  const pub = $("#cand-pub");
+  const pubAtual = r.publicacao || ((configAtual.publicacao || {}).modo) || "nenhuma";
+  pub.innerHTML = ["nenhuma", "agora", "fila"].map((m) => `<option value="${m}"${m === pubAtual ? " selected" : ""}>${escapa(PUB_ROTULO[m])}</option>`).join("");
+  renderCandidatos();
+}
+
+function scoreClasse(s) { return s >= 75 ? "alto" : s >= 50 ? "medio" : ""; }
+
+function sparkline(c) {
+  const serie = c.serie || [];
+  if (!serie.length) return "";
+  const w = 200, h = 26, bw = w / serie.length;
+  const barras = serie.map((v, i) => `<rect class="barra" x="${(i * bw).toFixed(1)}" y="${(h - v * h).toFixed(1)}" width="${(bw - 0.6).toFixed(1)}" height="${(v * h).toFixed(1)}"/>`).join("");
+  const risos = ((c.marcas || {}).riso || []).map((p) => `<circle class="riso" cx="${(p * w).toFixed(1)}" cy="4" r="2.2"/>`).join("");
+  const cortes = ((c.marcas || {}).corte || []).map((p) => `<line class="corte" x1="${(p * w).toFixed(1)}" y1="0" x2="${(p * w).toFixed(1)}" y2="${h}"/>`).join("");
+  return `<svg class="sparkline" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${barras}${cortes}${risos}</svg>`;
+}
+
+function renderCandidatos() {
+  const grade = $("#cand-grade");
+  grade.innerHTML = "";
+  if (!candDados) return;
+  let lista = [...(candDados.candidatos || [])];
+  if (candFiltro === "sugerido") lista = lista.filter((c) => c.status === "sugerido");
+  else if (candFiltro === "aprovado") lista = lista.filter((c) => ["aprovado", "renderizando"].includes(c.status));
+  else if (candFiltro === "rejeitado") lista = lista.filter((c) => c.status === "rejeitado");
+  else if (candFiltro === "pronto") lista = lista.filter((c) => ["pronto", "erro"].includes(c.status));
+  lista.sort((a, b) => candOrdem === "tempo" ? a.start - b.start : (b.score - a.score || a.start - b.start));
+  const pasta = candDados.pasta;
+  const aprovados = (candDados.candidatos || []).filter((c) => c.status === "aprovado").length;
+  $("#btn-cand-renderizar").textContent = `🎬 Renderizar aprovados (${aprovados})`;
+  $("#btn-cand-renderizar").disabled = !aprovados || !!candDados.rodandoAqui;
+  $("#cand-render-dica").textContent = candDados.rodandoAqui ? "renderizando agora — acompanhe na aba Cortar"
+    : aprovados ? `~${aprovados}–${aprovados * 3} min de render (1–3 min por Short)` : "aprove pelo menos um candidato";
+  if (!lista.length) { grade.innerHTML = `<div class="fila-vazia">Nenhum candidato neste filtro.</div>`; return; }
+  lista.forEach((c, i) => {
+    const el = document.createElement("div");
+    el.className = "cand-card " + (c.status || "sugerido");
+    el.style.setProperty("--i", i);
+    const st = c.status || "sugerido";
+    const estadoTxt = { aprovado: "✓ aprovado", rejeitado: "✕ rejeitado", renderizando: "🎞️ renderizando", pronto: "✅ pronto", erro: "❌ erro" }[st] || "";
+    const thumb = `/api/arquivo?exec=${encodeURIComponent(pasta)}&nome=${encodeURIComponent("thumb_cand_" + c.id + ".jpg")}`;
+    const motivos = (c.motivos || []).map((m) => `<span class="badge">${escapa(m)}</span>`).join("");
+    const podeDecidir = !["renderizando", "pronto"].includes(st);
+    const proxAprov = st === "aprovado" ? "sugerido" : "aprovado";
+    const proxRej = st === "rejeitado" ? "sugerido" : "rejeitado";
+    const acoes = podeDecidir
+      ? `<button type="button" class="secundario largo" data-acao="assistir" data-id="${c.id}">▶ Assistir e decidir</button>
+         <button type="button" class="secundario aprovar${st === "aprovado" ? " on" : ""}" data-acao="decidir" data-id="${c.id}" data-status="${proxAprov}">${st === "aprovado" ? "✓ aprovado" : "✓ aprovar"}</button>
+         <button type="button" class="secundario rejeitar${st === "rejeitado" ? " on" : ""}" data-acao="decidir" data-id="${c.id}" data-status="${proxRej}">${st === "rejeitado" ? "✕ rejeitado" : "✕ rejeitar"}</button>
+         <button type="button" class="secundario largo" data-acao="ajustar" data-id="${c.id}">✎ Ajustar início/fim e textos</button>`
+      : `<button type="button" class="secundario largo" data-acao="historico">ver no Histórico →</button>`;
+    el.innerHTML = `
+      <div class="cand-thumb${c.previa ? "" : " sem-previa"}" data-acao="assistir" data-id="${c.id}" title="assistir (${c.previa ? "prévia pronta" : "gera a prévia na hora"})" tabindex="0">
+        <img src="${thumb}" alt="" loading="lazy" onerror="this.remove()"><span class="vazio">🎬</span>
+        <span class="play"><span>▶</span></span>
+        <span class="score ${scoreClasse(c.score)}">${c.score}</span>
+        ${estadoTxt ? `<span class="estado-cand">${estadoTxt}</span>` : ""}
+        <span class="faixa">${formataDuracao(c.start)}–${formataDuracao(c.end)} · ${Math.round(c.end - c.start)}s</span>
+      </div>
+      <div class="cand-corpo">
+        <div class="cand-nome" title="${escapa(c.title || "")}">${escapa(c.title || "(sem título)")}</div>
+        <div class="cand-porque">${escapa(c.motivoIa || c.hook || "")}</div>
+        ${sparkline(c)}
+        <div class="cand-motivos">${motivos}${c.scoreIa != null ? `<span class="badge tag">IA ${c.scoreIa}</span>` : ""}<span class="badge">local ${c.scoreLocal}</span></div>
+        <div class="cand-acoes">${acoes}</div>
+      </div>`;
+    grade.appendChild(el);
+  });
+}
+$("#cand-grade").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-acao]");
+  if (!b) return;
+  if (b.dataset.acao === "decidir") decidirCand(b.dataset.id, b.dataset.status);
+  else if (b.dataset.acao === "ajustar") abrirAjuste(b.dataset.id);
+  else if (b.dataset.acao === "assistir") abrirPlayer(b.dataset.id);
+  else if (b.dataset.acao === "historico") irParaAba("historico");
+});
+$("#cand-grade").addEventListener("keydown", (e) => {
+  const t = e.target.closest(".cand-thumb[data-acao=assistir]");
+  if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrirPlayer(t.dataset.id); }
+});
+
+document.querySelectorAll("#cand-filtro button").forEach((b) => b.addEventListener("click", () => {
+  candFiltro = b.dataset.f;
+  document.querySelectorAll("#cand-filtro button").forEach((x) => x.classList.toggle("ativo", x === b));
+  renderCandidatos();
+}));
+$("#cand-ordem").addEventListener("change", () => { candOrdem = $("#cand-ordem").value; renderCandidatos(); });
+
+async function decidirCand(id, status) {
+  const r = await post("/api/projeto/decidir", { pasta: candPastaAtual, ids: [id], status });
+  if (r.erro) return toast(r.erro);
+  await carregarProjeto(candPastaAtual);
+}
+$("#btn-cand-top").addEventListener("click", async () => {
+  const n = parseInt($("#cand-topn").value, 10) || 5;
+  const r = await post("/api/projeto/aprovar-top", { pasta: candPastaAtual, n });
+  if (r.erro) return toast(r.erro);
+  toast(`${r.alterados} candidato(s) aprovado(s) — os ${n} melhores por score.`);
+  await carregarProjeto(candPastaAtual);
+});
+$("#btn-cand-reranquear").addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  btn.textContent = "🧠 ranqueando…";
+  const r = await post("/api/projeto/reranquear", { pasta: candPastaAtual });
+  btn.disabled = false;
+  btn.textContent = "🧠 Ranquear com IA";
+  if (r.erro) return toast(r.erro);
+  toast(`${r.avaliados} candidatos avaliados pela IA${r.cache ? " (resposta em cache)" : ""}.`);
+  await carregarProjeto(candPastaAtual);
+});
+$("#btn-cand-renderizar").addEventListener("click", async () => {
+  const r = await post("/api/projeto/renderizar", { pasta: candPastaAtual, publicacao: $("#cand-pub").value });
+  if (r.erro) return toast(r.erro);
+  toast(`Renderizando ${r.cortes} Short(s) — acompanhe na aba Cortar.`);
+  irParaAba("cortar");
+});
+
+/* ─────────────── modal ajustar início/fim + textos ─────────────── */
+let ajusteId = null;
+function candAtual() { return (candDados && (candDados.candidatos || []).find((c) => c.id === ajusteId)) || null; }
+
+function abrirAjuste(id) {
+  ajusteId = id;
+  const c = candAtual();
+  if (!c) return;
+  $("#ajustar-titulo").textContent = `✎ ${c.id} · score ${c.score}`;
+  $("#ajustar-inicio").value = c.start;
+  $("#ajustar-fim").value = c.end;
+  $("#ajustar-title").value = c.title || "";
+  $("#ajustar-hook").value = c.hook || "";
+  $("#ajustar-description").value = c.description || "";
+  $("#ajustar-texto").textContent = c.texto || "";
+  $("#ajustar-status").textContent = "";
+  const v = $("#ajustar-video");
+  v.removeAttribute("src"); v.load();
+  v.hidden = true;
+  $("#ajustar-previa-vazia").hidden = false;
+  $("#ajustar-previa-dica").textContent = candDados.videoDisponivel ? "" : "vídeo original já foi limpo — sem prévia";
+  $("#btn-ajustar-previa").disabled = !candDados.videoDisponivel;
+  atualizarDuracaoAjuste();
+  $("#modal-ajustar").hidden = false;
+}
+function atualizarDuracaoAjuste() {
+  const ini = parseFloat($("#ajustar-inicio").value) || 0, fim = parseFloat($("#ajustar-fim").value) || 0;
+  const d = fim - ini;
+  const jan = (candDados && candDados.janela) || { min: 45, max: 75 };
+  $("#ajustar-duracao").textContent = `duração: ${Math.round(d)} s` + (d < jan.min || d > jan.max ? ` (fora da faixa ${jan.min}–${jan.max} s do produto — permitido até 180 s)` : "");
+}
+$("#ajustar-inicio").addEventListener("input", atualizarDuracaoAjuste);
+$("#ajustar-fim").addEventListener("input", atualizarDuracaoAjuste);
+function pularFrase(campoId, direcao, usaFim) {
+  const frases = (candDados && candDados.frases) || [];
+  const el = $(campoId);
+  const atual = parseFloat(el.value) || 0;
+  const valores = frases.map((f) => usaFim ? f[1] : f[0]);
+  let alvo = null;
+  if (direcao > 0) alvo = valores.find((v) => v > atual + 0.05);
+  else { const antes = valores.filter((v) => v < atual - 0.05); alvo = antes.length ? antes[antes.length - 1] : null; }
+  if (alvo != null) { el.value = alvo; atualizarDuracaoAjuste(); }
+}
+$("#btn-frase-ini-ant").addEventListener("click", () => pularFrase("#ajustar-inicio", -1, false));
+$("#btn-frase-ini-prox").addEventListener("click", () => pularFrase("#ajustar-inicio", 1, false));
+$("#btn-frase-fim-ant").addEventListener("click", () => pularFrase("#ajustar-fim", -1, true));
+$("#btn-frase-fim-prox").addEventListener("click", () => pularFrase("#ajustar-fim", 1, true));
+$("#btn-ajustar-previa").addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  btn.textContent = "⏳ gerando prévia…";
+  const r = await post("/api/projeto/previa", { pasta: candPastaAtual, id: ajusteId });
+  btn.disabled = false;
+  btn.textContent = "▶ Gerar prévia (480p, ~5 s)";
+  if (r.erro) return toast(r.erro);
+  const v = $("#ajustar-video");
+  v.src = `/api/arquivo?exec=${encodeURIComponent(candPastaAtual)}&nome=${encodeURIComponent(r.nome)}&t=${Date.now() % 1e6}`;
+  v.hidden = false;
+  $("#ajustar-previa-vazia").hidden = true;
+  v.play().catch(() => {});
+});
+$("#btn-ajustar-salvar").addEventListener("click", async () => {
+  $("#ajustar-status").textContent = "salvando…";
+  const r = await post("/api/projeto/ajustar", {
+    pasta: candPastaAtual, id: ajusteId, start: $("#ajustar-inicio").value, end: $("#ajustar-fim").value,
+    title: $("#ajustar-title").value, hook: $("#ajustar-hook").value, description: $("#ajustar-description").value,
+  });
+  if (r.erro) { $("#ajustar-status").textContent = "⚠ " + r.erro; return; }
+  $("#ajustar-status").textContent = `salvo ✅ — score recalculado: ${r.candidato.score}`;
+  toast("Ajuste salvo. Gere a prévia de novo para ver o novo trecho.");
+  const v = $("#ajustar-video"); v.hidden = true; v.removeAttribute("src"); v.load();
+  $("#ajustar-previa-vazia").hidden = false;
+  await carregarProjeto(candPastaAtual);
+});
+function fecharAjuste() { $("#modal-ajustar").hidden = true; try { $("#ajustar-video").pause(); } catch (e) {} }
+$("#ajustar-fechar").addEventListener("click", fecharAjuste);
+$("#modal-ajustar").addEventListener("click", (e) => { if (e.target === e.currentTarget) fecharAjuste(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") fecharAjuste(); });
+
+/* ═════════════════ player de revisão: assistir → aprovar/rejeitar ═════════════════ */
+let playerId = null;
+let playerLista = [];     // ids na ordem da grade (filtro + ordenação atuais)
+let playerGerando = false;
+
+function candPorId(id) { return (candDados && (candDados.candidatos || []).find((c) => c.id === id)) || null; }
+
+function listaGrade() {
+  if (!candDados) return [];
+  let lista = [...(candDados.candidatos || [])];
+  if (candFiltro === "sugerido") lista = lista.filter((c) => c.status === "sugerido");
+  else if (candFiltro === "aprovado") lista = lista.filter((c) => ["aprovado", "renderizando"].includes(c.status));
+  else if (candFiltro === "rejeitado") lista = lista.filter((c) => c.status === "rejeitado");
+  else if (candFiltro === "pronto") lista = lista.filter((c) => ["pronto", "erro"].includes(c.status));
+  lista.sort((a, b) => candOrdem === "tempo" ? a.start - b.start : (b.score - a.score || a.start - b.start));
+  return lista.map((c) => c.id);
+}
+
+async function abrirPlayer(id) {
+  const c = candPorId(id);
+  if (!c) return;
+  playerId = id;
+  playerLista = listaGrade();
+  if (!playerLista.includes(id)) playerLista = (candDados.candidatos || []).map((x) => x.id);
+  $("#modal-player").hidden = false;
+  renderPlayer();
+  await carregarPreviaPlayer(c);
+}
+
+function renderPlayer() {
+  const c = candPorId(playerId);
+  if (!c) return;
+  const st = c.status || "sugerido";
+  $("#player-score").textContent = c.score;
+  $("#player-score").className = "score " + scoreClasse(c.score);
+  $("#player-titulo").textContent = c.title || "(sem título)";
+  $("#player-sub").textContent = `${c.id} · ${formataDuracao(c.start)}–${formataDuracao(c.end)} · ${Math.round(c.end - c.start)} s` +
+    (c.scoreIa != null ? ` · IA ${c.scoreIa} / local ${c.scoreLocal}` : ` · local ${c.scoreLocal}`) +
+    ({ aprovado: " · ✓ aprovado", rejeitado: " · ✕ rejeitado", renderizando: " · 🎞️ renderizando", pronto: " · ✅ pronto" }[st] || "");
+  $("#player-motivos").innerHTML = (c.motivos || []).map((m) => `<span class="badge">${escapa(m)}</span>`).join("");
+  $("#player-porque").textContent = c.motivoIa || c.hook || "";
+  const podeDecidir = !["renderizando", "pronto"].includes(st);
+  $("#player-aprovar").disabled = !podeDecidir;
+  $("#player-rejeitar").disabled = !podeDecidir;
+  $("#player-ajustar").disabled = !podeDecidir;
+  $("#player-aprovar").classList.toggle("on", st === "aprovado");
+  $("#player-rejeitar").classList.toggle("on", st === "rejeitado");
+  $("#player-aprovar").textContent = st === "aprovado" ? "✓ Aprovado (desfazer)" : "✓ Aprovar";
+  $("#player-rejeitar").textContent = st === "rejeitado" ? "✕ Rejeitado (desfazer)" : "✕ Rejeitar";
+  const pos = playerLista.indexOf(playerId);
+  $("#player-pos").textContent = `${pos + 1} de ${playerLista.length}`;
+  $("#player-ant").disabled = pos <= 0;
+  $("#player-prox").disabled = pos < 0 || pos >= playerLista.length - 1;
+}
+
+async function carregarPreviaPlayer(c) {
+  const v = $("#player-video");
+  const vazio = $("#player-vazio");
+  v.pause();
+  let nome = c.previa;
+  if (!nome) {
+    if (!candDados.videoDisponivel) {
+      v.removeAttribute("src"); v.load();
+      vazio.hidden = false;
+      $("#player-vazio-texto").textContent = "sem prévia: o vídeo original já foi limpo desta execução";
+      return;
+    }
+    vazio.hidden = false;
+    $("#player-vazio-texto").textContent = "gerando a prévia (~5 s)…";
+    playerGerando = true;
+    const r = await post("/api/projeto/previa", { pasta: candPastaAtual, id: c.id });
+    playerGerando = false;
+    if (r.erro) { $("#player-vazio-texto").textContent = "⚠ " + r.erro; return; }
+    nome = r.nome;
+    c.previa = nome;
+    if (playerId !== c.id) return;   // usuário já pulou para outro
+  }
+  vazio.hidden = true;
+  v.src = `/api/arquivo?exec=${encodeURIComponent(candPastaAtual)}&nome=${encodeURIComponent(nome)}&t=${encodeURIComponent(c.start + "-" + c.end)}`;
+  v.play().catch(() => {});
+}
+
+function fecharPlayer() {
+  $("#modal-player").hidden = true;
+  const v = $("#player-video");
+  try { v.pause(); } catch (e) {}
+  playerId = null;
+}
+
+function playerNavegar(delta) {
+  const pos = playerLista.indexOf(playerId);
+  const novo = playerLista[pos + delta];
+  if (novo) abrirPlayer(novo);
+}
+
+async function playerDecidir(status) {
+  const c = candPorId(playerId);
+  if (!c || ["renderizando", "pronto"].includes(c.status)) return;
+  const alvo = c.status === status ? "sugerido" : status;
+  const r = await post("/api/projeto/decidir", { pasta: candPastaAtual, ids: [c.id], status: alvo });
+  if (r.erro) return toast(r.erro);
+  const idAtual = playerId;
+  await carregarProjeto(candPastaAtual);
+  // segue para o próximo ainda "a decidir" na ordem da grade; senão fica no atual
+  const ordem = playerLista.length ? playerLista : listaGrade();
+  const pos = ordem.indexOf(idAtual);
+  const proximo = ordem.slice(pos + 1).map(candPorId).find((x) => x && x.status === "sugerido");
+  if (alvo !== "sugerido" && proximo) abrirPlayer(proximo.id);
+  else { playerId = idAtual; renderPlayer(); }
+}
+
+$("#player-fechar").addEventListener("click", fecharPlayer);
+$("#modal-player").addEventListener("click", (e) => { if (e.target === e.currentTarget) fecharPlayer(); });
+$("#player-ant").addEventListener("click", () => playerNavegar(-1));
+$("#player-prox").addEventListener("click", () => playerNavegar(1));
+$("#player-aprovar").addEventListener("click", () => playerDecidir("aprovado"));
+$("#player-rejeitar").addEventListener("click", () => playerDecidir("rejeitado"));
+$("#player-ajustar").addEventListener("click", () => { const id = playerId; fecharPlayer(); abrirAjuste(id); });
+document.addEventListener("keydown", (e) => {
+  if ($("#modal-player").hidden) return;
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k === "escape") { e.preventDefault(); fecharPlayer(); }
+  else if (k === "arrowright") { e.preventDefault(); playerNavegar(1); }
+  else if (k === "arrowleft") { e.preventDefault(); playerNavegar(-1); }
+  else if (k === "a") { e.preventDefault(); playerDecidir("aprovado"); }
+  else if (k === "r") { e.preventDefault(); playerDecidir("rejeitado"); }
+  else if (k === "e") { e.preventDefault(); const id = playerId; fecharPlayer(); abrirAjuste(id); }
+  else if (k === " ") { e.preventDefault(); const v = $("#player-video"); if (v.paused) v.play().catch(() => {}); else v.pause(); }
+});
+
+/* ═════════════════════════ layouts "Prisma" (fase E) ══════════════════════ */
+const LAYOUT_ROTULO = { auto: "automático", foco: "foco no rosto", duplo: "2 pessoas · empilhado", jogo: "gameplay + webcam", tela: "tela + apresentador" };
+const FORMATO_ROTULO = { "9:16": "9:16", "1:1": "1:1", "4:5": "4:5", "16:9": "16:9" };
+
+function layoutEfetivo(c) {
+  /* layout que será renderizado: escolha manual > sugestão (se layoutAuto) > foco */
+  const auto = !candDados || candDados.layoutAuto !== false;
+  if (c.layout && c.layout !== "auto") return { layout: c.layout, manual: true };
+  return { layout: auto ? (c.layoutSugerido || "foco") : "foco", manual: false };
+}
+function layoutBadgeTexto(c) {
+  const e = layoutEfetivo(c);
+  const conf = (!e.manual && c.layoutConfianca) ? ` ${Math.round(c.layoutConfianca * 100)}%` : "";
+  const fmt = c.formato || (candDados && candDados.formatoCanal) || "9:16";
+  return `🧩 ${LAYOUT_ROTULO[e.layout] || e.layout}${conf}${fmt !== "9:16" ? " · " + fmt : ""}`;
+}
+
+/* badge no thumb do card e no player (chamado nos renders existentes) */
+const _renderCandidatosBase = renderCandidatos;
+renderCandidatos = function () {
+  _renderCandidatosBase();
+  if (!candDados) return;
+  document.querySelectorAll("#cand-grade .cand-card").forEach((card) => {
+    const id = (card.querySelector("[data-id]") || {}).dataset ? card.querySelector("[data-id]").dataset.id : null;
+    const c = id && candPorId(id);
+    if (!c) return;
+    const thumb = card.querySelector(".cand-thumb");
+    if (thumb && !thumb.querySelector(".layout-tag")) {
+      const tag = document.createElement("span");
+      tag.className = "layout-tag";
+      tag.textContent = layoutBadgeTexto(c);
+      tag.title = c.layoutMotivo || "";
+      thumb.appendChild(tag);
+    }
+  });
+};
+const _renderPlayerBase = renderPlayer;
+renderPlayer = function () {
+  _renderPlayerBase();
+  const c = candPorId(playerId);
+  if (!c) return;
+  const m = $("#player-motivos");
+  const e = layoutEfetivo(c);
+  m.insertAdjacentHTML("afterbegin", `<span class="badge layout${e.manual ? " escolhido" : ""}" title="${escapa(c.layoutMotivo || "")}">${escapa(layoutBadgeTexto(c))}</span>`);
+};
+
+/* modal Ajustar: seletor de layout/formato */
+const _abrirAjusteBase = abrirAjuste;
+abrirAjuste = function (id) {
+  _abrirAjusteBase(id);
+  const c = candPorId(id);
+  if (!c) return;
+  $("#ajustar-layout").value = c.layout && c.layout !== "auto" ? c.layout : "auto";
+  $("#ajustar-formato").value = c.formato || "";
+  const sug = c.layoutSugerido ? `(sugestão: ${LAYOUT_ROTULO[c.layoutSugerido]}${c.layoutConfianca ? " " + Math.round(c.layoutConfianca * 100) + "%" : ""})` : "";
+  $("#ajustar-layout-sug").textContent = sug;
+  $("#ajustar-layout-sug").title = c.layoutMotivo || "";
+};
+$("#btn-ajustar-salvar").addEventListener("click", async () => {
+  /* salva layout/formato junto (o handler original manda início/fim/textos; este completa) */
+  if (!ajusteId) return;
+  await post("/api/projeto/ajustar", { pasta: candPastaAtual, id: ajusteId,
+                                       layout: $("#ajustar-layout").value, formato: $("#ajustar-formato").value });
+  await carregarProjeto(candPastaAtual);
+});
+$("#btn-layout-todos").addEventListener("click", async (e) => {
+  if (!cliqueConfirmado(e.currentTarget)) return;
+  const r = await post("/api/projeto/layout-todos", { pasta: candPastaAtual,
+                                                     layout: $("#ajustar-layout").value, formato: $("#ajustar-formato").value });
+  if (r.erro) return toast(r.erro);
+  toast(`Layout "${LAYOUT_ROTULO[$("#ajustar-layout").value]}" e formato aplicados a ${r.alterados} candidato(s).`);
+  await carregarProjeto(candPastaAtual);
+});
+
+/* ═════════ v1.3.2 — marcar a janela do conteúdo (react) + limpar projetos ═════════ */
+LAYOUT_ROTULO.react = "react · conteúdo em cima";
+let caixaAtual = null;        // [x,y,w,h] do candidato aberto no Ajustar
+let marcando = false;
+
+function areaVideo() {
+  /* retângulo do VÍDEO dentro do elemento (o vídeo é object-fit: contain) */
+  const v = $("#ajustar-video");
+  const cx = $("#ajustar-previa-caixa").getBoundingClientRect();
+  const vw = v.videoWidth || 16, vh = v.videoHeight || 9;
+  const esc = Math.min(cx.width / vw, cx.height / vh);
+  const w = vw * esc, h = vh * esc;
+  return { left: (cx.width - w) / 2, top: (cx.height - h) / 2, w, h, box: cx };
+}
+
+function desenharCaixaFixa() {
+  let el = $("#caixa-fixa");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "caixa-fixa";
+    el.className = "caixa-fixa";
+    $("#ajustar-previa-caixa").appendChild(el);
+  }
+  const v = $("#ajustar-video");
+  if (!caixaAtual || v.hidden || !v.videoWidth) { el.hidden = true; return; }
+  const a = areaVideo();
+  el.hidden = false;
+  el.style.left = (a.left + caixaAtual[0] * a.w) + "px";
+  el.style.top = (a.top + caixaAtual[1] * a.h) + "px";
+  el.style.width = (caixaAtual[2] * a.w) + "px";
+  el.style.height = (caixaAtual[3] * a.h) + "px";
+}
+
+function statusCaixa() {
+  const st = $("#caixa-status");
+  $("#btn-limpar-caixa").hidden = !caixaAtual;
+  if (!caixaAtual) { st.textContent = "sem janela marcada — o app decide sozinho"; }
+  else {
+    const [x, y, w, h] = caixaAtual;
+    st.textContent = `janela: ${Math.round(x * 100)}%,${Math.round(y * 100)}% · ${Math.round(w * 100)}×${Math.round(h * 100)}%`;
+  }
+  desenharCaixaFixa();
+}
+
+$("#btn-marcar-caixa").addEventListener("click", async () => {
+  const v = $("#ajustar-video");
+  if (v.hidden || !v.videoWidth) {
+    toast("Gere a prévia primeiro — a marcação é feita sobre ela.");
+    return;
+  }
+  marcando = true;
+  v.pause();
+  $("#marcador").hidden = false;
+  $("#marcador-retangulo").hidden = true;
+  $("#caixa-status").textContent = "arraste sobre o conteúdo…";
+});
+
+(function ligarMarcador() {
+  const m = $("#marcador"), r = $("#marcador-retangulo");
+  let ini = null;
+  const ponto = (ev) => {
+    const a = areaVideo();
+    const bx = m.getBoundingClientRect();
+    const x = (ev.clientX - bx.left - a.left) / a.w;
+    const y = (ev.clientY - bx.top - a.top) / a.h;
+    return [Math.max(0, Math.min(1, x)), Math.max(0, Math.min(1, y))];
+  };
+  m.addEventListener("pointerdown", (ev) => {
+    if (!marcando) return;
+    ev.preventDefault();
+    m.setPointerCapture(ev.pointerId);
+    ini = ponto(ev);
+    r.hidden = false;
+  });
+  m.addEventListener("pointermove", (ev) => {
+    if (!ini) return;
+    const [x, y] = ponto(ev);
+    const a = areaVideo();
+    const x0 = Math.min(ini[0], x), y0 = Math.min(ini[1], y);
+    const w = Math.abs(x - ini[0]), h = Math.abs(y - ini[1]);
+    r.style.left = (a.left + x0 * a.w) + "px";
+    r.style.top = (a.top + y0 * a.h) + "px";
+    r.style.width = (w * a.w) + "px";
+    r.style.height = (h * a.h) + "px";
+  });
+  m.addEventListener("pointerup", async (ev) => {
+    if (!ini) return;
+    const [x, y] = ponto(ev);
+    const nova = [Math.min(ini[0], x), Math.min(ini[1], y), Math.abs(x - ini[0]), Math.abs(y - ini[1])];
+    ini = null;
+    marcando = false;
+    m.hidden = true;
+    r.hidden = true;
+    if (nova[2] < 0.08 || nova[3] < 0.08) {
+      toast("A janela marcada ficou pequena demais — tente de novo.");
+      statusCaixa();
+      return;
+    }
+    caixaAtual = nova.map((v) => Math.round(v * 1000) / 1000);
+    $("#ajustar-layout").value = "react";
+    statusCaixa();
+    toast("Janela marcada. Salve o ajuste para valer no render.");
+  });
+})();
+
+$("#btn-limpar-caixa").addEventListener("click", () => {
+  caixaAtual = null;
+  if ($("#ajustar-layout").value === "react") $("#ajustar-layout").value = "auto";
+  statusCaixa();
+  toast("Marcação removida — salve para confirmar.");
+});
+window.addEventListener("resize", () => { if (!$("#modal-ajustar").hidden) desenharCaixaFixa(); });
+$("#ajustar-video").addEventListener("loadedmetadata", desenharCaixaFixa);
+
+/* abre o Ajustar já com a caixa do candidato */
+const _abrirAjusteCaixa = abrirAjuste;
+abrirAjuste = function (id) {
+  _abrirAjusteCaixa(id);
+  const c = candPorId(id);
+  caixaAtual = (c && c.caixaConteudo) ? c.caixaConteudo.slice() : null;
+  marcando = false;
+  $("#marcador").hidden = true;
+  // prévia já gerada: carrega direto (dá para marcar a janela mesmo com o vídeo
+  // original já limpo da pasta)
+  if (c && c.previa) {
+    const v = $("#ajustar-video");
+    v.src = `/api/arquivo?exec=${encodeURIComponent(candPastaAtual)}&nome=${encodeURIComponent(c.previa)}&t=${encodeURIComponent(c.start + "-" + c.end)}`;
+    v.hidden = false;
+    $("#ajustar-previa-vazia").hidden = true;
+  }
+  statusCaixa();
+};
+
+/* salvar: manda a caixa junto (o handler base já salva início/fim/textos e layout) */
+$("#btn-ajustar-salvar").addEventListener("click", async () => {
+  if (!ajusteId) return;
+  const r = await post("/api/projeto/ajustar", { pasta: candPastaAtual, id: ajusteId, caixa: caixaAtual });
+  if (r.erro) { $("#ajustar-status").textContent = "⚠ " + r.erro; return; }
+  await carregarProjeto(candPastaAtual);
+});
+
+/* "aplicar a todos" leva a caixa junto */
+const _btnTodos = $("#btn-layout-todos");
+_btnTodos.replaceWith(_btnTodos.cloneNode(true));
+$("#btn-layout-todos").addEventListener("click", async (e) => {
+  if (!cliqueConfirmado(e.currentTarget)) return;
+  const r = await post("/api/projeto/layout-todos", {
+    pasta: candPastaAtual, layout: $("#ajustar-layout").value,
+    formato: $("#ajustar-formato").value, caixa: caixaAtual,
+  });
+  if (r.erro) return toast(r.erro);
+  toast(`Aplicado a ${r.alterados} candidato(s): ${LAYOUT_ROTULO[$("#ajustar-layout").value]}${caixaAtual ? " + janela marcada" : ""}.`);
+  await carregarProjeto(candPastaAtual);
+});
+
+/* ─────────────── limpar projetos da aba Candidatos ─────────────── */
+$("#btn-cand-limpar").addEventListener("click", async (e) => {
+  if (!candPastaAtual) return;
+  if (!cliqueConfirmado(e.currentTarget)) return;
+  const r = await post("/api/projeto/limpar", { pasta: candPastaAtual });
+  if (r.erro) return toast(r.erro);
+  toast(`Projeto limpo (${r.arquivos} arquivo(s) de prévia/candidatos apagados). Os Shorts prontos ficaram no Histórico.`);
+  candPastaAtual = null;
+  await carregarProjetos();
+  await carregarEstado().catch(() => {});
+});
+$("#btn-cand-limpar-todos").addEventListener("click", async (e) => {
+  if (!cliqueConfirmado(e.currentTarget)) return;
+  const r = await post("/api/projeto/limpar", { concluidos: true });
+  if (r.erro) return toast(r.erro);
+  toast(`${r.projetos} projeto(s) limpos, ${r.arquivos} arquivo(s) apagados. Os que aguardam aprovação ficaram.`);
+  candPastaAtual = null;
+  await carregarProjetos();
+  await carregarEstado().catch(() => {});
+});
