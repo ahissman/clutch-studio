@@ -1,0 +1,37 @@
+{
+  "nome": "Genérico (qualquer jogo)",
+  "gatilhos": [
+    "morri",
+    "morreu",
+    "ganhei",
+    "venci",
+    "perdi",
+    "bug",
+    "kkkk",
+    "caramba",
+    "meu deus",
+    "nossa",
+    "socorro",
+    "corre",
+    "explodiu",
+    "quase",
+    "por pouco",
+    "impossível",
+    "não acredito",
+    "clutch"
+  ],
+  "pesos": {
+    "perseguicao": 1.0,
+    "explosao": 1.0,
+    "bug": 1.0,
+    "engracado": 1.0,
+    "fail": 1.0,
+    "clutch": 1.0,
+    "outro": 0.6
+  },
+  "duracao": {
+    "min": 15,
+    "max": 45
+  },
+  "conteudo": "melhores"
+}

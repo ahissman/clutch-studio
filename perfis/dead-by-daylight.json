@@ -1,0 +1,48 @@
+{
+  "nome": "Dead by Daylight",
+  "gatilhos": [
+    "killer",
+    "assassino",
+    "gancho",
+    "hook",
+    "gerador",
+    "gen",
+    "escapei",
+    "escapou",
+    "portão",
+    "saída",
+    "chase",
+    "perseguição",
+    "pallet",
+    "lanterna",
+    "salvei",
+    "salvou",
+    "unhook",
+    "me pegou",
+    "morri",
+    "sacrifício",
+    "entidade",
+    "campando",
+    "tunelando",
+    "hatch",
+    "alçapão",
+    "corre",
+    "socorro",
+    "kkkk",
+    "não acredito"
+  ],
+  "pesos": {
+    "perseguicao": 1.4,
+    "explosao": 0.3,
+    "bug": 0.9,
+    "engracado": 1.1,
+    "fail": 1.1,
+    "clutch": 1.5,
+    "outro": 0.6
+  },
+  "duracao": {
+    "min": 20,
+    "max": 50
+  },
+  "conteudo": "clutch"
+}

@@ -298,6 +298,39 @@
 
       <div class="painel" id="sec-perfil">
         <h3>👤 Perfil do canal <span class="sublabel">— a IA usa isso para escolher os trechos e escrever títulos</span></h3>
+        <!-- GameClipOS (Etapa 2): perfil do JOGO — campos sem "name" (não vão para a config do canal;
+             são salvos em perfis/<jogo>.json pelo botão próprio). Só "canal.jogo" é do canal. -->
+        <div class="perfil-jogo" id="perfil-jogo">
+          <div class="grade">
+            <label>🎮 Jogo atual <span class="sublabel">(cada jogo tem o seu perfil)</span>
+              <select name="canal.jogo" id="sel-jogo"></select>
+            </label>
+            <label>Tipo de conteúdo
+              <select id="pj-conteudo"></select>
+            </label>
+          </div>
+          <label>Palavras-gatilho do jogo <span class="sublabel">(separe por vírgula — quando você fala uma delas, o trecho ganha ponto)</span>
+            <textarea id="pj-gatilhos" rows="3" placeholder="polícia, explodiu, wasted"></textarea>
+          </label>
+          <div class="grade">
+            <label>Duração mínima dos cortes <span class="sublabel">(segundos)</span>
+              <input id="pj-dmin" type="number" min="5" max="175" step="1">
+            </label>
+            <label>Duração máxima dos cortes <span class="sublabel">(segundos, até 180 = 3 min)</span>
+              <input id="pj-dmax" type="number" min="10" max="180" step="1">
+            </label>
+          </div>
+          <p class="dica" style="margin:4px 0 6px">Peso de cada tipo de momento — 0 = ignorar · 1 = normal · 3 = prioridade máxima</p>
+          <div class="pj-pesos" id="pj-pesos"></div>
+          <div class="linha-botoes">
+            <button type="button" id="btn-pj-salvar" class="secundario">💾 Salvar perfil do jogo</button>
+            <button type="button" id="btn-pj-restaurar" class="secundario">↺ Restaurar padrão</button>
+            <button type="button" id="btn-pj-novo" class="secundario">＋ Novo jogo</button>
+            <button type="button" id="btn-pj-excluir" class="link perigo-link">excluir este jogo</button>
+            <span id="pj-status" class="dica" style="margin:0"></span>
+          </div>
+          <p class="dica" id="pj-arquivo"></p>
+        </div>
         <div class="grade">
           <label>Nome do canal
             <input name="canal.nome" placeholder="Meu canal">
@@ -312,26 +345,26 @@
         </div>
         <div class="grade">
           <label>Nicho
-            <input name="canal.nicho" placeholder="educação financeira">
+            <input name="canal.nicho" placeholder="gameplay de GTA 6">
           </label>
           <label>Público
-            <input name="canal.publico" placeholder="iniciantes e intermediários brasileiros">
+            <input name="canal.publico" placeholder="jovens que curtem jogos">
           </label>
         </div>
         <div class="grade">
           <label>Tom
-            <input name="canal.tom" placeholder="direto, descontraído, sem enrolação">
+            <input name="canal.tom" placeholder="zoeira, reações exageradas">
           </label>
           <label>Linguagem
-            <input name="canal.linguagem" placeholder="acessível, sem jargão, bem-humorado">
+            <input name="canal.linguagem" placeholder="gírias de gamer, informal">
           </label>
         </div>
         <div class="grade">
           <label>Temas recorrentes
-            <input name="canal.temas" placeholder="renda extra, investimentos, produtividade">
+            <input name="canal.temas" placeholder="perseguições, fails, bugs, clutches">
           </label>
           <label>Hashtags das descrições
-            <input name="canal.hashtags" placeholder="#shorts #financas">
+            <input name="canal.hashtags" placeholder="#shorts #gta6 #gameplay">
           </label>
         </div>
         <div class="grade">

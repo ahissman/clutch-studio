@@ -40,7 +40,7 @@ else:
         pass
 
 from studio import (NOME, VERSAO, atualizacoes, config, cortes as mod_cortes, estado, fila, ia,  # noqa: E402
-                    instalar_deps, pipeline, proc, projeto, ranking, video, youtube)
+                    instalar_deps, perfis, pipeline, proc, projeto, ranking, video, youtube)
 
 PASTA_WEB = os.path.join(RAIZ, "web")
 PORTA_PADRAO = 8480            # GameClipOS (8479 = ClipOS original — nunca usar)
@@ -746,6 +746,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(atualizacoes.verificar(config.carregar(), forcar=forcar))
             if rota == "/api/ia/status":
                 return self._json(_ia_status(config.carregar()))
+            # GameClipOS (Etapa 2): perfis de jogo
+            if rota == "/api/perfis":
+                return self._json(perfis.para_ui())
+            if rota == "/api/perfil":
+                q = urllib.parse.parse_qs(url.query)
+                return self._json(perfis.carregar((q.get("id") or [""])[0]))
             if rota == "/api/arquivo":
                 return self._servir_arquivo(url)
             if rota == "/oauth2/callback":
@@ -863,6 +869,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": True, "config": config.para_ui(novo)})
             if rota == "/api/rodar":
                 return self._rodar(self._ler_corpo())
+            # GameClipOS (Etapa 2): perfis de jogo
+            if rota == "/api/perfil/salvar":
+                corpo = self._ler_corpo()
+                return self._json({"ok": True, "perfil": perfis.salvar(str(corpo.get("id") or ""), corpo.get("perfil") or {})})
+            if rota == "/api/perfil/restaurar":
+                return self._json({"ok": True, "perfil": perfis.restaurar(str(self._ler_corpo().get("id") or ""))})
+            if rota == "/api/perfil/criar":
+                corpo = self._ler_corpo()
+                return self._json({"ok": True, "perfil": perfis.criar(corpo.get("nome"), corpo.get("base"))})
+            if rota == "/api/perfil/excluir":
+                perfis.excluir(str(self._ler_corpo().get("id") or ""))
+                return self._json({"ok": True})
             if rota == "/api/projeto/decidir":
                 corpo = self._ler_corpo()
                 cfg = config.carregar()

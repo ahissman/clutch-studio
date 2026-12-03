@@ -44,6 +44,7 @@ PADRAO = {
         "idioma": "pt",               # idioma da fala (Whisper)
         "tipoVideoCanal": "qualquer", # qualquer | curto | medio | longo — só com channelId
         "formato": "9:16",            # 9:16 | 1:1 | 4:5 | 16:9 — formato padrão dos cortes (fase E)
+        "jogo": "generico",           # GameClipOS (Etapa 2): id do perfil em perfis/<id>.json
     },
     "cortes": {
         "modo": "fixo",               # fixo = porVideo por vídeo | auto = por10min × blocos (máx. 40)
@@ -442,6 +443,8 @@ def atualizar(parcial, canal_id=None):
         se["layoutAuto"] = bool(se.get("layoutAuto", True))
         c2 = novo["canal"]
         c2["formato"] = c2.get("formato") if c2.get("formato") in ("9:16", "1:1", "4:5", "16:9") else "9:16"
+        from . import perfis   # GameClipOS (Etapa 2): jogo inexistente volta para o genérico
+        c2["jogo"] = c2.get("jogo") if perfis.existe(c2.get("jogo")) else perfis.PADRAO_ID
         novo["avancado"]["retencaoDias"] = _int(novo["avancado"].get("retencaoDias"), 0, 0, 3650)
         if not str(novo["avancado"].get("pastaBase") or "").strip():
             novo["avancado"]["pastaBase"] = os.path.join(TRABALHO_PADRAO, novo["_id"])

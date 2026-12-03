@@ -1,0 +1,50 @@
+{
+  "nome": "GTA 6",
+  "gatilhos": [
+    "polícia",
+    "viatura",
+    "perseguição",
+    "fuga",
+    "foge",
+    "explodiu",
+    "explosão",
+    "bomba",
+    "wasted",
+    "busted",
+    "procurado",
+    "estrelas",
+    "tiro",
+    "atirou",
+    "bateu",
+    "batida",
+    "capotou",
+    "helicóptero",
+    "avião",
+    "caiu",
+    "morri",
+    "morreu",
+    "corre",
+    "socorro",
+    "meu deus",
+    "nossa",
+    "caramba",
+    "kkkk",
+    "bug",
+    "voando",
+    "não acredito"
+  ],
+  "pesos": {
+    "perseguicao": 1.5,
+    "explosao": 1.4,
+    "bug": 1.2,
+    "engracado": 1.2,
+    "fail": 1.1,
+    "clutch": 1.0,
+    "outro": 0.6
+  },
+  "duracao": {
+    "min": 20,
+    "max": 45
+  },
+  "conteudo": "melhores"
+}

@@ -841,6 +841,7 @@ function preencherConfig(cfg) {
   renderEntradaOpcoes();
   renderModelosLocais();
   renderWhisperGpu();
+  renderSelJogo();   // GameClipOS (Etapa 2)
 }
 
 /* ───────────────── IA local (Ollama): status e modelos instalados ───────── */
@@ -898,6 +899,147 @@ function renderWhisperGpu() {
   else if (d.whisperGpu) p.textContent = "placa NVIDIA pronta para o Whisper (cuBLAS + cuDNN instalados)" + (dev === "cpu" ? " — mas está forçado em CPU." : ".");
   else p.textContent = "sem os pacotes da NVIDIA: vai rodar em CPU. Marque 'usar a placa NVIDIA' em Primeiros passos para instalar (~700 MB).";
 }
+
+/* ═══════════ GameClipOS (Etapa 2): perfil do JOGO (perfis/<id>.json) ═══════════
+   O canal guarda só "canal.jogo"; o perfil (gatilhos, pesos, duração, conteúdo) é
+   salvo pelo botão próprio. Trocar o jogo no seletor já grava no canal. */
+let perfisMeta = null;      // {itens, tipos, conteudos, duracao}
+let perfilJogo = null;      // perfil carregado no editor
+let pjSujo = false;         // editor com mudanças ainda não salvas
+
+async function carregarPerfis() {
+  perfisMeta = await getJson("/api/perfis").catch(() => null);
+  renderSelJogo();
+}
+
+function renderSelJogo() {
+  const sel = $("#sel-jogo");
+  if (!sel || !perfisMeta) return;
+  const atual = ((configAtual || {}).canal || {}).jogo || "generico";
+  sel.innerHTML = perfisMeta.itens.map((p) => `<option value="${escapa(p.id)}">${escapa(p.nome)}</option>`).join("");
+  sel.value = perfisMeta.itens.some((p) => p.id === atual) ? atual : "generico";
+  $("#pj-conteudo").innerHTML = perfisMeta.conteudos.map((c) => `<option value="${c.id}">${escapa(c.rotulo)}</option>`).join("");
+  // não joga fora o que você está editando quando o estado do app atualiza sozinho
+  if (!perfilJogo || perfilJogo.id !== sel.value || !pjSujo) carregarPerfilJogo(sel.value);
+  else preencherPerfilJogo();
+}
+
+async function carregarPerfilJogo(id) {
+  const r = await getJson("/api/perfil?id=" + encodeURIComponent(id)).catch(() => null);
+  if (!r || r.erro) return toast((r && r.erro) || "não consegui ler o perfil do jogo");
+  perfilJogo = r;
+  pjSujo = false;
+  preencherPerfilJogo();
+}
+
+function preencherPerfilJogo() {
+  const p = perfilJogo;
+  if (!p || !perfisMeta) return;
+  $("#pj-conteudo").value = p.conteudo;
+  $("#pj-gatilhos").value = (p.gatilhos || []).join(", ");
+  $("#pj-dmin").value = p.duracao.min;
+  $("#pj-dmax").value = p.duracao.max;
+  $("#pj-pesos").innerHTML = perfisMeta.tipos.map((t) => {
+    const v = Number((p.pesos || {})[t.id] ?? 1).toFixed(1);
+    return `<label class="pj-peso">${escapa(t.rotulo)}
+      <input type="range" min="0" max="3" step="0.1" value="${v}" data-tipo="${t.id}">
+      <output>${v}</output></label>`;
+  }).join("");
+  $("#btn-pj-restaurar").hidden = !p.preset;
+  $("#btn-pj-excluir").hidden = !!p.preset;
+  $("#pj-arquivo").textContent = `arquivo: perfis\\${p.id}.json` + (p.preset ? " · perfil que vem com o app" : " · jogo criado por você");
+  $("#pj-status").textContent = pjSujo ? "alterações não salvas" : "";
+}
+
+function coletarPerfilJogo() {
+  const pesos = {};
+  document.querySelectorAll("#pj-pesos input[type=range]").forEach((el) => { pesos[el.dataset.tipo] = parseFloat(el.value); });
+  return {
+    nome: perfilJogo ? perfilJogo.nome : "",
+    conteudo: $("#pj-conteudo").value,
+    gatilhos: $("#pj-gatilhos").value,
+    duracao: { min: parseInt($("#pj-dmin").value || "0", 10), max: parseInt($("#pj-dmax").value || "0", 10) },
+    pesos,
+  };
+}
+
+function marcarPjSujo() { pjSujo = true; $("#pj-status").textContent = "alterações não salvas"; }
+$("#perfil-jogo").addEventListener("input", (e) => {
+  if (e.target.id === "sel-jogo" || e.target.id === "pj-novo-nome") return;
+  if (e.target.type === "range") e.target.nextElementSibling.textContent = Number(e.target.value).toFixed(1);
+  marcarPjSujo();
+});
+
+$("#sel-jogo").addEventListener("change", async (e) => {
+  const id = e.target.value;
+  pjSujo = false;
+  await carregarPerfilJogo(id);
+  // o jogo escolhido já fica gravado no canal (sem precisar do "Salvar configurações")
+  const r = await post("/api/config", { canal: { jogo: id } });
+  if (r.erro) return toast(r.erro);
+  configAtual.canal = Object.assign({}, configAtual.canal, { jogo: id });
+  $("#pj-status").textContent = `✅ este canal agora usa o perfil "${perfilJogo ? perfilJogo.nome : id}"`;
+});
+
+$("#btn-pj-salvar").addEventListener("click", async () => {
+  if (!perfilJogo) return;
+  const r = await post("/api/perfil/salvar", { id: perfilJogo.id, perfil: coletarPerfilJogo() });
+  if (r.erro) return toast(r.erro);
+  perfilJogo = r.perfil;
+  pjSujo = false;
+  preencherPerfilJogo();
+  $("#pj-status").textContent = "perfil do jogo salvo ✅";
+});
+
+$("#btn-pj-restaurar").addEventListener("click", async (e) => {
+  if (!perfilJogo || !cliqueConfirmado(e.currentTarget)) return;
+  const r = await post("/api/perfil/restaurar", { id: perfilJogo.id });
+  if (r.erro) return toast(r.erro);
+  perfilJogo = r.perfil;
+  pjSujo = false;
+  preencherPerfilJogo();
+  $("#pj-status").textContent = "voltou ao padrão do app ✅";
+});
+
+$("#btn-pj-novo").addEventListener("click", () => {
+  // sem prompt() nativo: abre um campo na própria linha
+  if ($("#pj-novo")) return $("#pj-novo-nome").focus();
+  const caixa = document.createElement("span");
+  caixa.id = "pj-novo";
+  caixa.style.cssText = "display:inline-flex;gap:6px;align-items:center";
+  caixa.innerHTML = `<input id="pj-novo-nome" placeholder="nome do jogo (ex.: Minecraft)" style="width:220px">
+    <button type="button" id="btn-pj-criar" class="primario">Criar</button>
+    <button type="button" id="btn-pj-cancelar-novo" class="link">cancelar</button>`;
+  $("#btn-pj-novo").after(caixa);
+  $("#pj-novo-nome").focus();
+  const criar = async () => {
+    const nome = $("#pj-novo-nome").value.trim();
+    if (!nome) return toast("Dê um nome para o jogo.");
+    // o jogo novo começa como cópia do perfil aberto agora
+    const r = await post("/api/perfil/criar", { nome, base: perfilJogo ? perfilJogo.id : "generico" });
+    if (r.erro) return toast(r.erro);
+    caixa.remove();
+    await carregarPerfis();
+    $("#sel-jogo").value = r.perfil.id;
+    $("#sel-jogo").dispatchEvent(new Event("change"));
+    toast(`Jogo "${r.perfil.nome}" criado — ajuste as palavras e os pesos e clique em Salvar perfil do jogo.`);
+  };
+  $("#btn-pj-criar").addEventListener("click", criar);
+  $("#pj-novo-nome").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); criar(); } });
+  $("#btn-pj-cancelar-novo").addEventListener("click", () => caixa.remove());
+});
+
+$("#btn-pj-excluir").addEventListener("click", async (e) => {
+  if (!perfilJogo || perfilJogo.preset || !cliqueConfirmado(e.currentTarget)) return;
+  const nome = perfilJogo.nome;
+  const r = await post("/api/perfil/excluir", { id: perfilJogo.id });
+  if (r.erro) return toast(r.erro);
+  await post("/api/config", { canal: { jogo: "generico" } });
+  configAtual.canal = Object.assign({}, configAtual.canal, { jogo: "generico" });
+  perfilJogo = null;
+  await carregarPerfis();
+  toast(`Jogo "${nome}" excluído — o canal voltou para o perfil Genérico.`);
+});
 
 function atualizarCondicionais() {
   const f = F();
@@ -1377,7 +1519,7 @@ async function carregarEstado() {
 }
 
 carregarEstado()
-  .then(() => { carregarIaStatus(); carregarAtualizacoes(); })
+  .then(() => { carregarIaStatus(); carregarAtualizacoes(); carregarPerfis(); })
   .catch((e) => toast("Não consegui falar com o app: " + e.message));
 conectarSSE();
 setInterval(async () => {  // deps, retomável, programados e lista de canais não vêm no SSE

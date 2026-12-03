@@ -70,6 +70,13 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
 - `studio/legenda.py`: `montar_ass` (1 palavra por vez, Arial Black, cor/contorno/posição
   da config) → `queimar` (ffmpeg `ass=`, reencoda com libx264 padrão).
 
+### Perfis de jogo (Etapa 2)
+- `studio/perfis.py` + `perfis/<id>.json`. O canal guarda só `canal.jogo`.
+- `perfis.carregar(id)` devolve `{nome, gatilhos, pesos{tipo}, duracao{min,max}, conteudo}`
+  já validado — é o que o score (Etapa 3) e a duração (Etapa 4) devem usar.
+- Interface: `app.js` → `carregarPerfis`, `renderSelJogo`, `preencherPerfilJogo`,
+  `coletarPerfilJogo`; os campos do editor NÃO têm `name` (não entram no `coletarConfig`).
+
 ### Configuração
 - `studio/config.py`: `PADRAO` (todas as chaves), `atualizar` (validação), por canal em
   `canais/<id>.json`; canal ativo em `hub.json`. Pasta de trabalho: `TRABALHO_PADRAO`.

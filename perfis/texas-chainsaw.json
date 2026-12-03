@@ -1,0 +1,41 @@
+{
+  "nome": "Texas Chainsaw",
+  "gatilhos": [
+    "motosserra",
+    "serra",
+    "leatherface",
+    "família",
+    "vovô",
+    "avô",
+    "grandpa",
+    "porão",
+    "fuga",
+    "escapei",
+    "escapou",
+    "portão",
+    "válvula",
+    "gerador",
+    "sangue",
+    "me pegou",
+    "morri",
+    "escondido",
+    "corre",
+    "socorro",
+    "kkkk",
+    "não acredito"
+  ],
+  "pesos": {
+    "perseguicao": 1.4,
+    "explosao": 0.3,
+    "bug": 0.9,
+    "engracado": 1.1,
+    "fail": 1.1,
+    "clutch": 1.4,
+    "outro": 0.6
+  },
+  "duracao": {
+    "min": 20,
+    "max": 45
+  },
+  "conteudo": "melhores"
+}

@@ -3,6 +3,18 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Etapa 2 — Perfis de jogo
+- **Novo** `studio/perfis.py`: lê, valida, salva, restaura, cria e exclui perfis de jogo.
+- **Novo** `perfis/*.json`: GTA 6, Dead by Daylight, Texas Chainsaw, Fall Guys, Genérico.
+  Cada um tem palavras-gatilho, peso por tipo de momento (perseguição, explosão, bug,
+  engraçado, fail, clutch, outro), duração padrão (mín/máx) e tipo de conteúdo.
+- `studio/config.py`: campo novo `canal.jogo` (padrão `generico`; jogo inexistente volta ao genérico).
+- `app.py`: rotas `GET /api/perfis`, `GET /api/perfil`, `POST /api/perfil/salvar|restaurar|criar|excluir`.
+- Interface: bloco "🎮 Jogo atual" no topo do Perfil do canal, com editor do perfil
+  (botões Salvar perfil do jogo / Restaurar padrão / Novo jogo / excluir jogo) e
+  exemplos dos campos do perfil trocados para gameplay.
+- Os perfis ainda não mudam o score nem a duração: isso entra nas Etapas 3 e 4.
+
 ## Etapa 1 — Identidade e base (v0.1.0)
 - Nome do app: **GameClipOS** (`studio/__init__.py`, título e textos da interface).
 - Porta **8480** (`app.py`). A 8479 continua sendo só do ClipOS original.
