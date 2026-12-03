@@ -1,0 +1,113 @@
+# GameClipOS — Arquitetura (ponto de partida: ClipOS v1.4.1)
+
+Resumo para consulta rápida. Feito na ETAPA 0, antes de qualquer mudança
+(commit de backup `9b871ae`).
+
+## As 3 camadas
+
+| camada | onde | roda com | papel |
+|---|---|---|---|
+| **Servidor** | `app.py` | Python do sistema, só stdlib | HTTP local (porta 8479 hoje), rotas `/api/*`, SSE de progresso, rotina diária, "programado" |
+| **Cérebro** | `studio/*.py` | o mesmo Python (stdlib) | pipeline, score, IA, config, fila, YouTube |
+| **Motor pesado** | `motor/*.py` | `venv-cortes` (OpenCV, numpy, faster-whisper) | análise de áudio/vídeo, enquadramento, render, transcrição local |
+| **Interface** | `web/index.html`, `app.js`, `style.css` | navegador | abas, cards, player de revisão, ajustes |
+
+O `studio` chama o `motor` como **processo separado** (`pipeline._rodar_motor`).
+O motor nunca responde por stdout: grava arquivos (`sinais_*.json`, `positions_*.json`,
+`layout_*.json`, `short_*.mp4`) e o progresso em `progress_<id>.txt`.
+
+## Pipeline (studio/pipeline.py → `executar`)
+
+```
+preparar → video (URL / arquivo / fila / mais recente do canal)
+→ baixar (yt-dlp ≤1440p)            studio/video.py
+→ audio (mp3 em blocos de 10 min)   studio/transcricao.py
+→ transcrever (Whisper nuvem ou faster-whisper local)  transcricao.py + motor/transcribe_local.py
+→ analisar  (sinais)                motor/analyze_audio.py + motor/analyze_video.py
+→ escolher  (candidatos + score)    studio/projeto.py (+ ranking.py com IA)
+→ aprovar   (PAUSA: aba Candidatos) projeto.decidir / ajustar / montar_plano
+→ por corte: enquadrar → renderizar → legendar → finalizar   pipeline._processar_corte
+→ publicar (YouTube / fila / só gerar)  youtube.py + fila.py
+→ fechar (limpa temporários, histórico)
+```
+
+Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de onde parou".
+
+## Onde fica cada coisa
+
+### Score
+- **Sinais de áudio**: `motor/analyze_audio.py` → `sinais_audio_<id>.json`
+  (por 0,5 s: `rms`, `pico`, `zcr`, `flat`, `pitch`, `voz`, `riso`).
+- **Sinais de vídeo**: `motor/analyze_video.py` → `sinais_video_<id>.json`
+  (por amostra: `corte` de cena, `rostos`, `rostoMax`, `sorriso`, `boca`, `movimento`,
+  `falante`, `faces`, `var`, `tex`).
+- **Janelas candidatas**: `projeto.gerar_janelas` — começam e terminam em **frase** da
+  transcrição, entre `duracaoMin` e `duracaoMax` (45–75 s).
+- **14 sinais por janela**: `projeto.sinais_brutos` → normaliza em percentil
+  (`_normalizar`) → `projeto.pontuar` (soma ponderada, tabela `PESOS` × pesos de grupo
+  `texto/audio/rosto/cena` da config) → `scoreLocal` 0–100 + `motivos`.
+- **Palavras-gatilho**: `studio/lexico.py` (listas HUMOR, TENSAO… voltadas a podcast).
+- **IA**: `studio/ranking.py` manda a lista para o modelo de texto (`studio/ia.py`:
+  OpenAI ou Ollama) → `scoreIa`; final = `pesoIa × IA + (1 − pesoIa) × local`.
+- **Escolha final**: NMS (sobreposição > 40 %), teto por bloco de 10 min, `alvo` por hora.
+- **Sparkline**: `projeto._serie_energia` + `_marcas` (riso/corte) → `app.js: sparkline()`.
+
+### Enquadramento / layout
+- `studio/layouts.py` (stdlib, usado pelo app E pelo motor): decide `foco`, `duplo`,
+  `jogo` (gameplay + webcam), `tela`, `react` a partir de rostos e grade 4×4 de variação.
+- Caminho 9:16 "foco": `motor/detect_face.py` (trajetória suave do rosto) →
+  `motor/write_crop.py` (render).
+- Outros layouts/formatos: `motor/layout_cena.py` (trajetórias) → `motor/write_layout.py`.
+- Escolha do caminho: `pipeline._processar_corte` (`usar_prisma`).
+
+### Render
+- `motor/write_crop.py` e `motor/write_layout.py`: frames do OpenCV por pipe →
+  ffmpeg **libx264 preset slow CRF 18**. Prévias: `pipeline.previa_candidato` (ultrafast).
+- Formatos em `layouts.FORMATOS` (9:16, 1:1, 4:5, 16:9).
+
+### Legenda
+- Palavras do corte: `transcricao.palavras_corte` (Whisper palavra a palavra).
+- `studio/legenda.py`: `montar_ass` (1 palavra por vez, Arial Black, cor/contorno/posição
+  da config) → `queimar` (ffmpeg `ass=`, reencoda com libx264 padrão).
+
+### Configuração
+- `studio/config.py`: `PADRAO` (todas as chaves), `atualizar` (validação), por canal em
+  `canais/<id>.json`; canal ativo em `hub.json`. Pasta de trabalho: `TRABALHO_PADRAO`.
+- Identidade: `studio/__init__.py` (`NOME`, `VERSAO`), `app.py` (`PORTA_PADRAO`),
+  `ClipOS.bat`, `Instalar ClipOS.bat`.
+
+### Interface (web/)
+- Abas: `index.html` (`aba-cortar`, `aba-candidatos`, `aba-programacao`, `aba-config`,
+  `aba-historico`).
+- Candidatos: `app.js` `renderCandidatos`, `sparkline`, `abrirPlayer`, `playerDecidir`,
+  atalhos A/R/E/←/→ (~linha 1762), `abrirAjuste`/`pularFrase` (snap em frases).
+- Configurações: `preencherConfig` / `coletarConfig` (campos com `name="secao.campo"`).
+
+## Arquivos por etapa do GameClipOS
+
+| etapa | arquivos principais |
+|---|---|
+| 1 Identidade | `studio/__init__.py`, `app.py`, `studio/config.py` (pasta, padrões locais), `ClipOS.bat` → `GameClipOS.bat`, `Instalar ClipOS.bat`, textos em `web/index.html`/`app.js`, `studio/instalar_deps.py`, `studio/ia.py` (mensagens), docstrings do `motor/` que citam CortesStudio |
+| 2 Perfis de jogo | **novo** `perfis/*.json` + `studio/perfis.py`; `config.py` (`canal.jogo`), `app.py` (rotas), `index.html`/`app.js` (Perfil do canal) |
+| 3 Score de gameplay | `motor/analyze_audio.py` (impactos/picos do jogo vs. voz), `motor/analyze_video.py` (movimento global, scdet), `studio/projeto.py` (sinais/PESOS/ROTULOS/marcas), `studio/lexico.py` (gatilhos do perfil), **novo** `studio/visao_momentos.py` (qwen3-vl), `studio/ranking.py` (prompt de gameplay), `config.py` (pesos), `app.js` (card + sparkline 3 cores) |
+| 4 Duração e gancho | `studio/projeto.py` (janelas por picos sem fala, ajuste de gancho), `config.py` (15–45 s, máx. 180), `app.js` (`pularFrase` → também picos) |
+| 5 Layouts 9:16 | `studio/layouts.py` (novos: crop-movimento, dividida, blur), `motor/layout_cena.py`, `motor/write_layout.py`, `pipeline._processar_corte`, `app.js` (opções no ✎ Ajustar) |
+| 6 Render rápido | `motor/write_crop.py`, `motor/write_layout.py`, `studio/legenda.py` (queimar), `pipeline.previa_candidato`, `config.py` (`render.modo`), Configurações na UI |
+| 7 Legendas e áudio | `studio/legenda.py` (estilos, destaque, emojis, texto de gancho), `config.py`, UI; filtro de áudio (loudnorm / abaixar música) no render final |
+| 8 Compilados | **novo** `studio/compilado.py`, `pipeline.py` (modo compilado), `app.py` (rota), aba Cortar na UI |
+| 9 Publicação | `pipeline._escrever_publicacao` → `titulo.txt`/`descricao.txt`/`hashtags_*.txt`, **novo** gerador via Ollama, estrutura de pastas `<base>/<jogo>/AAAA-MM-DD_tema/` |
+| 10 Aprender | `studio/projeto.py` (`decidir`/`ajustar` registram em `historico_decisoes.json`), **novo** `studio/aprendizado.py`, `app.py` + Configurações |
+| Final | `README.md`, `LEIAME-PRIMEIRO.txt`, `CLAUDE.md`, `CHANGELOG.md` |
+
+## Pontos de atenção encontrados na Etapa 0
+
+- `canais/yogui.json` e `yogui-3.json` apontam `pastaBase` para
+  `C:\Users\Public\CortesStudio\...` (pasta do ClipOS original — proibida). A Etapa 1
+  precisa trocar isso (ou recriar os canais) antes de rodar o app.
+- O `venv-cortes` mora dentro da pasta de trabalho. O GameClipOS terá o seu em
+  `C:\Users\Public\GameClipStudio\venv-cortes` → instalação nova (precisa de aprovação).
+- O Ollama está instalado, mas `ollama list` não mostrou modelos: `gemma4:12b` e
+  `qwen3-vl:8b` precisarão ser baixados (precisa de aprovação).
+- O ffmpeg já tem `h264_nvenc` (bom para a Etapa 6).
+- `canais/`, `hub.json`, `programado.json` e `cookies.txt` ficam fora do git
+  (`.gitignore`): guardam chave da OpenAI e tokens do YouTube.
