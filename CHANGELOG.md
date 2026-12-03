@@ -3,6 +3,23 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Música — parte 3: sincronia com a batida (automático | sempre | só a música)
+- **Novo** `motor/batida.py` (só numpy): mede o **BPM**, a **clareza da batida** (0–1: bateria marcada ≈ 1,0;
+  acordes calmos ≈ 0,4), a grade de batidas e o **drop** (maior subida de energia, refinada na onda em 5 ms).
+  Testado em 3 músicas geradas: eletrônica 128 BPM com drop em 16,41 s → 129 BPM, drop 16,402 s;
+  funk 100 BPM → 99,5 BPM, sem drop; piano calmo → clareza 0,40 (não marcada).
+- `studio/musica.py`: `analisar_batida` (cache em `_musicas/_batidas/`), `pico_do_corte` (impacto do jogo,
+  grito ou clarão mais forte do corte) e `plano_sincronia`:
+  - **automático**: batida marcada (≥ 0,6) **e** momento forte no corte (≥ 0,4) → o **drop** cai nesse momento;
+    senão, só música de fundo;
+  - **sempre**: sempre encaixa (sem momento forte, o drop cai a 1/3 do corte);
+  - **só a música**: começa do início da música.
+  Sem drop claro, uma batida cai no momento (pula compassos inteiros para a batida ficar no lugar).
+- `studio/pipeline.py`: o render usa esse ponto de partida; o log e o `youtube.txt` dizem o que aconteceu
+  ("🥁 o drop da música (0:16) cai no clarão na tela aos 10.0 s do corte · 129 BPM").
+- Teste no clipe de 19/11 (30–45 s, explosão aos 10 s): o grave do drop entra em **10,00 s** no Short final.
+- Histórico: passar o mouse em "▶ abrir 🎵" mostra a música e a sincronia.
+
 ## Música — parte 2: a música entra no Short + 2 versões + youtube.txt
 - `studio/musica.py` → `mixar()`: a imagem do corte é **copiada** (não renderiza de novo) e só o áudio muda:
   sua voz (faixa do microfone) + som do jogo (× "Volume do som do jogo") + música (× "Volume da música", com

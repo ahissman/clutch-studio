@@ -244,6 +244,7 @@ def _historico(cfg):
                                "layout": st.get("layout"), "formato": st.get("formato"),
                                # GameClipOS (Música, parte 2)
                                "musica": st.get("musica") if final else None,
+                               "sincronia": ((st.get("sincronia") or {}).get("motivo") or "") if final else "",
                                "semMusica": st.get("semMusica") if final and st.get("semMusica")
                                and os.path.exists(os.path.join(caminho, st["semMusica"])) else None,
                                "youtubeTxt": st.get("youtubeTxt") if final and st.get("youtubeTxt")

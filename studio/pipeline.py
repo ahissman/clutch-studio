@@ -512,12 +512,17 @@ def _musica_no_corte(cfg, pasta, c, st, vid, i, ini, fim, final, rot):
     if not item:
         estado.log(f"{rot}: música ligada, mas não achei nenhuma música em {musica.pasta_da_fonte(cfg)}", "aviso")
         return
-    estado.etapa("finalizar", "rodando", f"{rot}: colocando a música ({item['nome']})…")
+    estado.etapa("finalizar", "rodando", f"{rot}: ouvindo a batida de {item['nome']}…")
     estado.corte(i, detalhe="música…")
+    # parte 3: de que segundo a música começa (drop no momento mais forte, ou só fundo)
+    sa, sv = _sinais(pasta, vid)
+    analise = musica.analisar_batida(cfg, item["caminho"])
+    sinc = musica.plano_sincronia(cfg, analise, musica.pico_do_corte(sa, sv, ini, fim), fim - ini)
+    estado.etapa("finalizar", "rodando", f"{rot}: colocando a música ({item['nome']})…")
     sem_musica = os.path.join(pasta, musica.nome_sem_musica(vid, i))
     os.replace(final, sem_musica)
     try:
-        info = musica.mixar(cfg, pasta, vid, ini, fim, sem_musica, final, item,
+        info = musica.mixar(cfg, pasta, vid, ini, fim, sem_musica, final, item, offset=sinc["offset"],
                             log_arquivo=os.path.join(pasta, "comandos.log"))
     except estado.Cancelado:
         os.replace(sem_musica, final)
@@ -529,6 +534,7 @@ def _musica_no_corte(cfg, pasta, c, st, vid, i, ini, fim, final, rot):
         estado.log(f"{rot}: não consegui colocar a música ({str(e)[-200:]}) — o Short ficou sem música", "aviso")
         return
     st["musica"] = item["nome"]
+    st["sincronia"] = sinc
     if sem:
         st["semMusica"] = os.path.basename(sem_musica)
     else:
@@ -537,10 +543,10 @@ def _musica_no_corte(cfg, pasta, c, st, vid, i, ini, fim, final, rot):
     try:
         dur = float(proc.duracao_midia(final) or (fim - ini))
         st["youtubeTxt"] = os.path.basename(musica.escrever_youtube_txt(
-            cfg, pasta, vid, i, c, mod_cortes.tags_de(cfg), item, dur, os.path.basename(final)))
+            cfg, pasta, vid, i, c, mod_cortes.tags_de(cfg), item, dur, os.path.basename(final), sinc))
     except OSError as e:
         estado.log(f"{rot}: não consegui gravar o youtube.txt ({e})", "aviso")
-    estado.log(f"{rot}: 🎵 {item['nome']} — "
+    estado.log(f"{rot}: 🎵 {item['nome']} — {'🥁 ' if sinc['sincronizou'] else ''}{sinc['motivo']} · "
                + ("abaixa quando você fala" if info.get("abaixou") else "sem abaixar na fala (áudio misturado)")
                + (f" · versão TikTok/Reels sem música: {st['semMusica']}" if sem else ""))
 

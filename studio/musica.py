@@ -9,6 +9,9 @@ As opções de mixagem (volume, abaixar na fala, volume do jogo, sincronia, saí
 
 Direitos autorais: música famosa num Short pode levar reivindicação (Content ID) — num Short de mais de
 1 minuto isso BLOQUEIA o vídeo. Por isso a interface sempre avisa. Só stdlib."""
+import hashlib
+import json
+import math
 import os
 import random
 import re
@@ -176,7 +179,7 @@ def nome_youtube_txt(vid, i):
     return f"youtube_{vid}_{i}.txt"
 
 
-def escrever_youtube_txt(cfg, pasta, vid, i, c, tags, musica_item, duracao_s, arquivo_final):
+def escrever_youtube_txt(cfg, pasta, vid, i, c, tags, musica_item, duracao_s, arquivo_final, sincronia=None):
     """youtube_<id>_<N>.txt: título, descrição, hashtags e dicas para postar o Short COM música."""
     jogo = ""
     try:
@@ -200,7 +203,8 @@ def escrever_youtube_txt(cfg, pasta, vid, i, c, tags, musica_item, duracao_s, ar
               "e escolha uma música do próprio app (licenciada).",
               "Primeiro comentário fixado com uma pergunta ('vocês teriam fugido?') ajuda o engajamento."]
     texto = (f"ARQUIVO: {arquivo_final}\n"
-             f"MÚSICA: {musica_item.get('nome') if musica_item else '(sem música)'}\n\n"
+             f"MÚSICA: {musica_item.get('nome') if musica_item else '(sem música)'}\n"
+             f"SINCRONIA: {(sincronia or {}).get('motivo') or '—'}\n\n"
              f"TÍTULO:\n{(c.get('title') or '').strip()}\n\n"
              f"DESCRIÇÃO:\n{(c.get('hook') or '').strip()}\n{(c.get('description') or '').strip()}\n\n"
              f"HASHTAGS:\n{' '.join(hashtags[:8])}\n\n"
@@ -209,3 +213,96 @@ def escrever_youtube_txt(cfg, pasta, vid, i, c, tags, musica_item, duracao_s, ar
     with open(caminho, "w", encoding="utf-8") as f:
         f.write(texto)
     return caminho
+
+
+# ------------------------------------------------------------------ Parte 3: batida e sincronia
+CLAREZA_MARCADA = 0.6     # ≥ isto = batida marcada (calibrado: bateria ≈ 1,0; acordes calmos ≈ 0,4)
+PICO_FORTE = 0.4          # impacto/grito/clarão do corte forte o bastante para merecer o drop
+
+
+def analisar_batida(cfg, caminho):
+    """BPM, clareza, batidas e drop da música (motor/batida.py no venv). Cache por arquivo. None se falhar."""
+    try:
+        st = os.stat(caminho)
+    except OSError:
+        return None
+    chave = hashlib.sha1(f"{os.path.abspath(caminho)}|{st.st_size}|{int(st.st_mtime)}".encode("utf-8")).hexdigest()[:16]
+    pasta_cache = os.path.join(pasta_app(cfg), "_batidas")
+    os.makedirs(pasta_cache, exist_ok=True)
+    arq = os.path.join(pasta_cache, chave + ".json")
+    if not os.path.exists(arq):
+        py = proc.python_motor(cfg)
+        if not py:
+            return None
+        try:
+            r = subprocess.run([py, os.path.join(config.RAIZ, "motor", "batida.py"), caminho, arq],
+                               capture_output=True, timeout=600, creationflags=proc.FLAGS_SEM_JANELA)
+            if r.returncode != 0:
+                return None
+        except (OSError, subprocess.SubprocessError):
+            return None
+    try:
+        with open(arq, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def _fatia(arr, hop, ini, fim):
+    return list(arr[max(0, int(ini / hop)):max(0, int(fim / hop))])
+
+
+def pico_do_corte(sa, sv, ini, fim):
+    """O momento mais forte do corte: (segundos desde o início do corte, força 0–1, nome)."""
+    melhor = (0.0, 0.0, "")
+    fontes = []
+    if sa:
+        hop = float(sa.get("hop") or 0.5)
+        fontes += [(sa.get("impacto"), hop, "impacto do jogo"), (sa.get("grito"), hop, "seu grito")]
+    if sv:
+        fontes.append((sv.get("clarao"), 1.0 / float(sv.get("fps") or 2.0), "clarão na tela"))
+    for arr, hop, nome in fontes:
+        for k, v in enumerate(_fatia(arr or [], hop, ini, fim)):
+            if float(v or 0) > melhor[1]:
+                melhor = (round(k * hop, 2), float(v), nome)
+    return melhor
+
+
+def _mmss(t):
+    t = int(round(float(t)))
+    return f"{t // 60}:{t % 60:02d}"
+
+
+def plano_sincronia(cfg, analise, pico, dur):
+    """De que segundo da música começar. Devolve {offset, sincronizou, motivo}.
+    - só a música: começa do início dela;
+    - sempre: encaixa o drop (ou uma batida) no momento mais forte do corte;
+    - automático: só encaixa se a música tem batida MARCADA e o corte tem um momento FORTE; senão, só fundo."""
+    modo = ((cfg or {}).get("musica") or {}).get("sincronia") or "auto"
+    if modo == "so_musica":
+        return {"offset": 0.0, "sincronizou": False, "motivo": "só a música de fundo (escolhido nas Configurações)"}
+    if not analise or not analise.get("bpm"):
+        return {"offset": 0.0, "sincronizou": False, "motivo": "não consegui medir a batida — só de fundo"}
+    clareza = float(analise.get("clareza") or 0)
+    rel, forca, fonte = pico
+    if modo == "auto" and clareza < CLAREZA_MARCADA:
+        return {"offset": 0.0, "sincronizou": False,
+                "motivo": f"música calma, sem batida marcada (clareza {clareza:.2f}) — só de fundo"}
+    if modo == "auto" and forca < PICO_FORTE:
+        return {"offset": 0.0, "sincronizou": False, "motivo": "o corte não tem um momento forte para o drop — só de fundo"}
+    if forca < PICO_FORTE:                     # "sempre" sem pico: o drop cai a 1/3 do corte
+        rel, fonte = round(dur / 3.0, 2), "1/3 do corte"
+    bpm = float(analise["bpm"])
+    compasso = 4 * 60.0 / bpm
+    usa_drop = float(analise.get("dropForca") or 0) >= 0.3
+    alvo = float(analise.get("drop") or 0) if usa_drop else (analise.get("batidas") or [0.0])[0]
+    offset = alvo - rel
+    if offset < 0:                             # drop cedo demais: pula compassos inteiros (a batida continua no lugar)
+        offset += math.ceil(-offset / compasso) * compasso
+    total = float(analise.get("duracao") or 0)
+    while total and offset >= total - 1.0 and offset - compasso >= 0:
+        offset -= compasso
+    caiu = "drop" if usa_drop and abs((offset + rel) - alvo) < 0.05 else "batida"
+    return {"offset": round(offset, 3), "sincronizou": True, "bpm": bpm, "alvo": round(rel, 2),
+            "motivo": f"{'o drop' if caiu == 'drop' else 'uma batida'} da música ({_mmss(offset + rel)}) cai no "
+                      f"{fonte} aos {rel:.1f} s do corte · {bpm:.0f} BPM"}
