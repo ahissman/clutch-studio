@@ -404,6 +404,7 @@ def gerar(cfg, trans, sa, sv, duracao_total):
             "title": primeira[:60].strip(), "hook": primeira[:120].strip(), "description": "",
             "status": "sugerido", "index": None, "ajustado": False, "decididoEm": None,
             "serie": _serie_energia(sa, c["start"], c["end"]),
+            "serieJogo": _serie_energia(sa, c["start"], c["end"], chave="jogo"),
             "marcas": _marcas(sa, sv, c["start"], c["end"]),
             **_campos_layout(sv, c["start"], c["end"]),
         })
@@ -428,12 +429,12 @@ def _campos_layout(sv, ini, fim):
             "layoutMotivo": s.get("motivo") or ""}
 
 
-def _serie_energia(sa, ini, fim, n=40):
-    """40 pontos 0–1 da energia dentro da janela (sparkline da UI)."""
+def _serie_energia(sa, ini, fim, n=40, chave="rms"):
+    """40 pontos 0–1 da energia dentro da janela (sparkline da UI). chave="jogo" = som do jogo (3d)."""
     if not sa:
         return []
     hop = float(sa.get("hop") or 0.5)
-    rms = _fatia(sa.get("rms") or [], hop, ini, fim)
+    rms = _fatia(sa.get(chave) or [], hop, ini, fim)
     if not rms:
         return []
     topo = max(rms) or 1e-6
@@ -593,8 +594,10 @@ def ajustar(pasta, vid, cid, start=None, end=None, title=None, hook=None, descri
                         c["sinais"][nome] = round(max(0.0, min(1.0, float(bruto[nome]))), 3)
                 c["scoreLocal"], c["motivos"] = pontuar(c, (cfg or {}).get("selecao", {}).get("pesos") or {})
                 c["scoreIa"] = None
+                c["scoreVisao"] = None   # 3d: o tipo do momento fica; a nota da visão era do trecho antigo
                 c["score"] = c["scoreLocal"]
                 c["serie"] = _serie_energia(sa, ini, fim)
+                c["serieJogo"] = _serie_energia(sa, ini, fim, chave="jogo")
                 c["marcas"] = _marcas(sa, sv, ini, fim)
                 c.update({k: v for k, v in _campos_layout(sv, ini, fim).items() if k not in ("layout", "formato")})
         if usar_caixa:

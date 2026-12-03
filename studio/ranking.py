@@ -17,12 +17,14 @@ from .apis import ErroApi
 
 INSTRUCOES = (
     "\n\nAGORA A TAREFA É DIFERENTE: em vez de escolher trechos na transcrição inteira, você recebe uma lista de "
-    "CANDIDATOS já cortados em limites de frase, cada um com sinais medidos automaticamente (energia da voz, risadas, "
-    "rostos, sorriso, conversa, cortes de câmera, gancho). Avalie cada candidato pelos critérios acima e pelo texto, "
+    "CANDIDATOS de gameplay já cortados, cada um com sinais medidos automaticamente (grito, risada, explosão/impacto "
+    "no som do jogo, tela em ação, clarão, palavras-gatilho do jogo, gancho) e, quando houver, o que a IA de VISÃO viu "
+    "na tela (tipo do momento + descrição). A fala é só a reação do jogador: um trecho com pouca fala mas muita ação "
+    "na tela PODE pontuar alto. Avalie cada candidato pelos critérios acima, pela tela e pela fala, "
     "e devolva para TODOS eles: scoreIa (0–100, potencial de viralizar como Short), motivo (1 frase curta em "
     "português dizendo por que funciona ou não), title (máx. 60 chars, no estilo do canal, sem clickbait vazio), "
     "hook (frase de abertura que prende) e description (máx. 200 chars, com CTA e as hashtags). Use os sinais como "
-    "apoio, não como regra: um trecho com risadas mas sem conteúdo completo deve pontuar baixo.\n\n"
+    "apoio, não como regra: menu, mapa, loading ou conversa sem nada acontecendo deve pontuar baixo.\n\n"
     "Responda APENAS com JSON válido: {\"ranking\": [{\"id\": \"c01\", \"scoreIa\": 0, \"motivo\": \"\", "
     "\"title\": \"\", \"hook\": \"\", \"description\": \"\"}]}"
 )
@@ -50,13 +52,30 @@ def _linha_sinais(c):
         partes.append("cortes de câmera")
     if s.get("gancho", 0) >= 0.6:
         partes.append("gancho forte")
-    if s.get("pausas", 1) <= 0.4:
-        partes.append("muitas pausas")
-    return " · ".join(partes) or "sem destaque"
+    # GameClipOS (3a–3c): sinais de gameplay
+    for nome, rot in (("gritos", "grito/reação forte"), ("impactos", "explosão/impacto no som do jogo"),
+                      ("agito", "tela em ação"), ("claroes", "clarão na tela"), ("gatilhos", "palavra-gatilho")):
+        if s.get(nome, 0) >= 0.7:
+            partes.append(rot)
+    if s.get("semParada", 1) <= 0.4:
+        partes.append("tela parada (menu/mapa)")
+    linha = " · ".join(partes) or "sem destaque"
+    if c.get("tipo"):   # 3d: o que a IA de visão viu
+        linha += f"\n   na tela ({c.get('tipoRotulo') or c['tipo']}, nota {c.get('notaVisao')}/10): {c.get('motivoVisao') or ''}"
+    return linha
+
+
+def combinar(cfg, c):
+    """Score final = pesoIa × (média das IAs: texto e visão) + (1 − pesoIa) × score local."""
+    peso_ia = max(0.0, min(1.0, float((cfg.get("selecao") or {}).get("pesoIa", 0.5))))
+    partes = [int(v) for v in (c.get("scoreIa"), c.get("scoreVisao")) if v is not None]
+    local = int(c.get("scoreLocal") or 0)
+    c["score"] = int(round(peso_ia * (sum(partes) / len(partes)) + (1 - peso_ia) * local)) if partes else local
+    return c["score"]
 
 
 def _hash_lote(cands, modelo):
-    base = modelo + "|" + "|".join(f"{c['id']}:{c['start']}-{c['end']}" for c in cands)
+    base = modelo + "|" + "|".join(f"{c['id']}:{c['start']}-{c['end']}:{c.get('tipo') or ''}" for c in cands)
     return hashlib.sha1(base.encode("utf-8")).hexdigest()[:12]
 
 
@@ -155,9 +174,9 @@ def aplicar(cfg, dados, resp):
             v = str(it.get(campo) or "").strip()
             if v:
                 c[campo] = v[:lim]
-        c["score"] = int(round(peso_ia * s_ia + (1 - peso_ia) * int(c.get("scoreLocal") or 0)))
+        combinar(cfg, c)
         n += 1
     dados["candidatos"] = sorted(dados.get("candidatos") or [], key=lambda c: (-int(c.get("score") or 0), c["start"]))
     dados["ranqueado"] = n > 0
-    dados["promptVersao"] = "rank-v1"
+    dados["promptVersao"] = "rank-gameplay-v1"
     return n

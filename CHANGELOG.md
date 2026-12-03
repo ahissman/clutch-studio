@@ -3,6 +3,22 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Etapa 3d — IA de visão diz o tipo do momento + sparkline em 3 cores
+- **Novo** `studio/visao_momentos.py`: tira 4 fotos de cada candidato (início, meio, pico de ação, fim) e pergunta
+  à IA de visão (qwen3-vl no PC; se falhar, Claude) o **tipo** (perseguição, explosão, bug, engraçado, fail, clutch,
+  outro), uma **nota 0–10** e o **motivo** ("gato no volante do carro"). A nota × o **peso do tipo no perfil do jogo**
+  vira o "score da visão". Guarda em `visao_<id>.json` (não pergunta de novo o mesmo trecho).
+- Nota final = peso da IA × (média da IA de texto e da visão) + resto × score local (`ranking.combinar`).
+- `studio/cortes.py`: o texto para a IA agora é de **gameplay** (ação no começo, momento completo, reações, bugs,
+  fails; evitar menu/mapa/loading) com o nome do jogo e as palavras-gatilho do perfil. O antigo era de podcast.
+- `studio/ranking.py`: a IA de texto recebe os sinais de gameplay e "o que aparece na tela" da visão.
+- `studio/ia.py`: pedidos em JSON ao Ollama desligam o "pensamento" (`think: false`) — o qwen3-vl gastava a resposta
+  inteira pensando e devolvia vazio. Agora: ~9–19 s por candidato no PC.
+- Interface: selo do tipo na miniatura (😂 engraçado, 🚓 perseguição…), badge "👁️ visão", motivo da visão no card,
+  sparkline com **vermelho = som do jogo/impactos, âmbar = sua voz/gritos/risadas, azul = trocas de cena**;
+  Configurações → Seleção: caixa "👁️ A IA de visão olha a tela…".
+- Teste no clipe de 19/11 02-51-50 (30–45 s): tipo "engraçado"/"bug" (gato no volante), nota 69 (antes 30).
+
 ## Etapa 3c — Palavras-gatilho do perfil do jogo entram na nota
 - `studio/lexico.py`: `achar_gatilhos` — procura as palavras do perfil sem ligar para acento/maiúscula;
   pode escrever só o começo ("explodi" pega "explodiu"); palavra curta (até 4 letras) tem que ser inteira

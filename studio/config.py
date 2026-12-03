@@ -71,6 +71,7 @@ PADRAO = {
         "duracaoMin": 45,             # s — critério do prompt do produto (45–73 s)
         "duracaoMax": 75,
         "usarIa": True,               # a IA (Ollama ou Claude) ranqueia e escreve títulos (False = só sinais locais)
+        "visaoMomentos": True,        # GameClipOS 3d: a IA de visão olha os quadros e diz o tipo do momento
         "pesoIa": 0.5,                # score = pesoIa × IA + (1 − pesoIa) × local
         "pesos": {"texto": 1.0, "audio": 1.0, "rosto": 0.7, "cena": 0.4, "jogo": 1.0},   # jogo = impactos/som do jogo (Etapa 3)
         "layoutAuto": True,           # fase E: usar o layout sugerido pela análise da cena (False = sempre foco)
@@ -437,6 +438,7 @@ def atualizar(parcial, canal_id=None):
         se["duracaoMin"] = _int(se.get("duracaoMin"), 45, 15, 170)
         se["duracaoMax"] = max(se["duracaoMin"] + 10, _int(se.get("duracaoMax"), 75, 20, 180))
         se["usarIa"] = bool(se.get("usarIa", True))
+        se["visaoMomentos"] = bool(se.get("visaoMomentos", True))
         try:
             se["pesoIa"] = max(0.0, min(1.0, float(se.get("pesoIa", 0.5))))
         except (TypeError, ValueError):

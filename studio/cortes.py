@@ -11,23 +11,25 @@ import re
 from . import ia, perfis
 from .apis import ErroApi
 
-PROMPT = ("Você é um especialista em crescimento de canais no YouTube, focado no nicho e no estilo do canal abaixo.\n\n"
+PROMPT = ("Você é um especialista em crescimento de canais de GAMEPLAY no YouTube Shorts, TikTok e Reels, focado no "
+          "estilo do canal abaixo. Jogo atual: __JOGO__.\n\n"
           "PERFIL DO CANAL (preenchido automaticamente pelo nó PERSONALIZE AQUI):\n"
           "- Nicho: __NICHO__\n- Público: __PUBLICO__\n- Tom: __TOM__\n- Linguagem: __LINGUAGEM__\n"
           "- Temas recorrentes: __TEMAS__\n\n"
-          "Seu trabalho é analisar a transcrição de um vídeo e identificar __QTD__ trechos ideais para YouTube Shorts "
-          "virais e/ou polêmicos. Se o vídeo for longo, distribua os trechos ao longo do vídeo INTEIRO (começo, meio e fim).\n\n"
+          "Seu trabalho é analisar a gameplay (a fala do jogador com timestamps) e identificar __QTD__ momentos ideais "
+          "para cortes curtos virais (o jogador grava a tela do jogo; a fala é a reação dele). "
+          "Se o vídeo for longo, distribua os trechos ao longo do vídeo INTEIRO (começo, meio e fim).\n\n"
           "Critérios obrigatórios para selecionar os trechos:\n"
           "- Duração entre __DMIN__ e __DMAX__ segundos\n"
-          "- Começo impactante: uma afirmação forte, dado surpreendente, pergunta provocadora ou revelação — algo que prenda em 2 segundos\n"
-          "- Conteúdo completo e independente: funciona sem contexto do vídeo principal\n"
-          "- Entrega uma dica prática, um insight ou uma virada de mentalidade\n"
-          "- Preferência por momentos com comparações do cotidiano, números concretos ou que desmontam mitos\n\n"
+          "- Algo acontece logo no começo: ação, susto, grito, explosão, perseguição — prende em 2 segundos\n"
+          "- O momento é completo: tem começo, clímax e desfecho (a fuga termina, a explosão acontece, o fail se revela)\n"
+          "- Preferência por reações fortes do jogador (grito, risada, palavrão de susto), situações absurdas, bugs, "
+          "fails, jogadas impressionantes e perseguições\n"
+          "- Palavras típicas deste jogo que indicam um bom momento: __GATILHOS__\n\n"
           "Evite trechos que:\n"
-          "- Começam com \"como eu falei antes...\" ou referências a partes anteriores do vídeo\n"
-          "- São apenas introdução ou encerramento\n"
-          "- Dependem de gráficos ou imagens para fazer sentido\n"
-          "- São muito técnicos sem explicação acessível\n\n"
+          "- Mostram menu, mapa, loading, inventário ou o jogador só andando\n"
+          "- São só conversa/explicação sem nada acontecendo no jogo\n"
+          "- Cortam antes do desfecho do momento\n\n"
           "Responda APENAS com JSON válido, sem markdown, neste formato exato:\n"
           "{\n  \"clips\": [\n    {\n      \"start_seconds\": 120,\n      \"end_seconds\": 175,\n"
           "      \"title\": \"Título chamativo no estilo do canal (máx 60 chars, sem clickbait vazio)\",\n"
@@ -64,6 +66,9 @@ def montar_prompt(cfg, qtd):
         p = p.replace(chave, str(c.get(campo) or ""))
     dmin, dmax = perfis.duracao_do_canal(cfg)   # GameClipOS: duração do perfil do jogo
     p = p.replace("__DMIN__", str(int(dmin))).replace("__DMAX__", str(int(dmax)))
+    perfil = perfis.carregar(c.get("jogo"))
+    p = p.replace("__JOGO__", str(perfil.get("nome") or "não informado"))
+    p = p.replace("__GATILHOS__", ", ".join((perfil.get("gatilhos") or [])[:25]) or "—")
     return p.replace("__QTD__", str(qtd))
 
 

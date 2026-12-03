@@ -117,14 +117,27 @@ def _ollama_chat(cfg, modelo, mensagens, json_saida=True, timeout=600, imagens=N
                          "num_ctx": num_ctx_para(mensagens, imagens)}}
     if json_saida:
         corpo["format"] = "json"
+        # GameClipOS (3d): modelos que "pensam" antes de responder (qwen3-vl) gastavam toda a resposta pensando e
+        # devolviam VAZIO (done_reason "length"). Para JSON não precisa pensar: desliga (medido: 19 s, JSON certo).
+        corpo["think"] = False
     if imagens:
         corpo["messages"][-1]["images"] = imagens
-    dados = json.dumps(corpo).encode("utf-8")
-    req = urllib.request.Request(url_ollama(cfg) + "/api/chat", data=dados,
-                                 headers={"Content-Type": "application/json"}, method="POST")
-    try:
+
+    def _post(c):
+        req = urllib.request.Request(url_ollama(cfg) + "/api/chat", data=json.dumps(c).encode("utf-8"),
+                                     headers={"Content-Type": "application/json"}, method="POST")
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            resp = json.loads(r.read().decode("utf-8"))
+            return json.loads(r.read().decode("utf-8"))
+
+    try:
+        try:
+            resp = _post(corpo)
+        except urllib.error.HTTPError as e:
+            corpo_erro = e.read()[:300].decode("utf-8", "replace")
+            if "think" not in corpo or "think" not in corpo_erro.lower():
+                raise ErroApi(f"Ollama HTTP {e.code}: {corpo_erro}")
+            corpo.pop("think")          # modelo/versão do Ollama que não aceita o campo: tenta sem
+            resp = _post(corpo)
     except urllib.error.HTTPError as e:
         corpo_erro = e.read()[:300].decode("utf-8", "replace")
         raise ErroApi(f"Ollama HTTP {e.code}: {corpo_erro}")

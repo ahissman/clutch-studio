@@ -720,9 +720,14 @@ form [data-cond] { transition: opacity .2s; }
 .cand-motivos { display: flex; gap: 4px; flex-wrap: wrap; }
 .cand-motivos .badge { font-size: 10.5px; padding: 2px 8px; }
 .sparkline { width: 100%; height: 26px; display: block; }
-.sparkline .barra { fill: rgba(139, 92, 246, .45); }
-.sparkline .riso { fill: var(--warn); }
-.sparkline .corte { stroke: var(--info); stroke-width: 1; }
+.sparkline .barra { fill: rgba(245, 158, 11, .38); }          /* âmbar: sua voz */
+.sparkline .jogo { fill: none; stroke: #ef4444; stroke-width: 1.4; vector-effect: non-scaling-stroke; } /* vermelho: jogo */
+.sparkline .impacto { fill: #ef4444; }
+.sparkline .grito, .sparkline .riso { fill: #f59e0b; }
+.sparkline .corte { stroke: #3b82f6; stroke-width: 1; opacity: .55; vector-effect: non-scaling-stroke; } /* azul: cena */
+.cand-thumb .tipo-momento { position: absolute; z-index: 2; left: 8px; top: 40px; padding: 2px 8px; border-radius: 999px;
+  background: rgba(15, 17, 26, .82); color: #fff; font-size: 12px; font-weight: 600; pointer-events: none; }
+.cand-porque.visao { opacity: .85; font-size: 12px; }
 .cand-acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 2px; }
 .cand-acoes button { padding: 6px 8px; font-size: 12px; }
 .cand-acoes .largo { grid-column: 1 / -1; }

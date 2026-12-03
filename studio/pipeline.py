@@ -19,7 +19,7 @@ import shutil
 
 from . import config as mod_config
 from . import cortes as mod_cortes
-from . import estado, faixas, fila, ia, layouts, legenda, proc, projeto, ranking, transcricao, video, youtube
+from . import estado, faixas, fila, ia, layouts, legenda, proc, projeto, ranking, transcricao, video, visao_momentos, youtube
 
 MOTOR = os.path.join(mod_config.RAIZ, "motor")
 ARQ_CHECKPOINT = "checkpoint.json"
@@ -683,6 +683,21 @@ def _projeto_de_candidatos(cfg, base, pasta, cp, trans, org, entrada):
                    f"{max([c['score'] for c in dados['candidatos']] or [0])}")
         estado.etapa("escolher", "rodando", "miniaturas…")
         _thumbs_candidatos(pasta, vid, dados)
+        # GameClipOS (3d): a IA de visão olha os quadros e diz o tipo do momento (antes do ranking de texto,
+        # que passa a receber "o que aparece na tela")
+        if sel.get("usarIa", True) and sel.get("visaoMomentos", True):
+            rotulo_v = f"{ia.modelo_em_uso(cfg, 'visao')} ({ia.provedor(cfg, 'visao')})"
+            estado.etapa("escolher", "rodando", f"{rotulo_v} olhando os momentos…")
+            def _visao():
+                n, modelo = visao_momentos.classificar(cfg, pasta, vid, dados, sa, sv,
+                                                       lambda d: estado.etapa("escolher", detalhe=d))
+                for c in dados["candidatos"]:
+                    ranking.combinar(cfg, c)
+                dados["candidatos"].sort(key=lambda c: (-int(c.get("score") or 0), c["start"]))
+                projeto.salvar(pasta, vid, dados)
+                tipos = ", ".join(f"{c['id']} {c['tipoRotulo']}" for c in dados["candidatos"] if c.get("tipo"))
+                estado.log(f"visão ({modelo or rotulo_v}): {n} momentos classificados" + (f" — {tipos}" if tipos else ""))
+            _tolerante("escolher", _visao)
         if sel.get("usarIa", True):
             rotulo_ia = f"{ia.modelo_em_uso(cfg, 'texto')} ({ia.provedor(cfg, 'texto')})"
             estado.etapa("escolher", "rodando", f"{rotulo_ia} ranqueando {len(dados['candidatos'])} candidatos…")

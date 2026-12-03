@@ -1640,14 +1640,21 @@ async function carregarProjeto(pasta) {
 
 function scoreClasse(s) { return s >= 75 ? "alto" : s >= 50 ? "medio" : ""; }
 
+// GameClipOS (3d): sparkline em 3 cores — vermelho = som do jogo e impactos, âmbar = sua voz (gritos/risadas),
+// azul = trocas de cena. Execução antiga sem serieJogo continua mostrando só a voz.
+const TIPO_EMOJI = { perseguicao: "🚓", explosao: "💥", bug: "🐛", engracado: "😂", fail: "💀", clutch: "🏆", outro: "🎮" };
 function sparkline(c) {
-  const serie = c.serie || [];
-  if (!serie.length) return "";
-  const w = 200, h = 26, bw = w / serie.length;
+  const serie = c.serie || [], jogo = c.serieJogo || [];
+  if (!serie.length && !jogo.length) return "";
+  const w = 200, h = 26, m = c.marcas || {};
+  const bw = w / (serie.length || 1);
   const barras = serie.map((v, i) => `<rect class="barra" x="${(i * bw).toFixed(1)}" y="${(h - v * h).toFixed(1)}" width="${(bw - 0.6).toFixed(1)}" height="${(v * h).toFixed(1)}"/>`).join("");
-  const risos = ((c.marcas || {}).riso || []).map((p) => `<circle class="riso" cx="${(p * w).toFixed(1)}" cy="4" r="2.2"/>`).join("");
-  const cortes = ((c.marcas || {}).corte || []).map((p) => `<line class="corte" x1="${(p * w).toFixed(1)}" y1="0" x2="${(p * w).toFixed(1)}" y2="${h}"/>`).join("");
-  return `<svg class="sparkline" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${barras}${cortes}${risos}</svg>`;
+  const passo = w / Math.max(1, jogo.length - 1);
+  const linhaJogo = jogo.length ? `<polyline class="jogo" points="${jogo.map((v, i) => `${(i * passo).toFixed(1)},${(h - 1 - v * (h - 2)).toFixed(1)}`).join(" ")}"/>` : "";
+  const ponto = (lista, cls, y) => (lista || []).map((p) => `<circle class="${cls}" cx="${(p * w).toFixed(1)}" cy="${y}" r="2.2"/>`).join("");
+  const cortes = (m.corte || []).map((p) => `<line class="corte" x1="${(p * w).toFixed(1)}" y1="0" x2="${(p * w).toFixed(1)}" y2="${h}"/>`).join("");
+  const dica = "vermelho = som do jogo e impactos · âmbar = sua voz, gritos e risadas · azul = trocas de cena";
+  return `<svg class="sparkline" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${dica}"><title>${dica}</title>${cortes}${barras}${linhaJogo}${ponto(m.impacto, "impacto", 3)}${ponto(m.grito, "grito", 8)}${ponto(m.riso, "riso", 8)}</svg>`;
 }
 
 function renderCandidatos() {
@@ -1689,14 +1696,16 @@ function renderCandidatos() {
         <img src="${thumb}" alt="" loading="lazy" onerror="this.remove()"><span class="vazio">🎬</span>
         <span class="play"><span>▶</span></span>
         <span class="score ${scoreClasse(c.score)}">${c.score}</span>
+        ${c.tipo ? `<span class="tipo-momento" title="${escapa(c.motivoVisao || "")}">${TIPO_EMOJI[c.tipo] || "🎮"} ${escapa(c.tipoRotulo || c.tipo)}</span>` : ""}
         ${estadoTxt ? `<span class="estado-cand">${estadoTxt}</span>` : ""}
         <span class="faixa">${formataDuracao(c.start)}–${formataDuracao(c.end)} · ${Math.round(c.end - c.start)}s</span>
       </div>
       <div class="cand-corpo">
         <div class="cand-nome" title="${escapa(c.title || "")}">${escapa(c.title || "(sem título)")}</div>
-        <div class="cand-porque">${escapa(c.motivoIa || c.hook || "")}</div>
+        <div class="cand-porque">${escapa(c.motivoIa || c.motivoVisao || c.hook || "")}</div>
+        ${c.motivoVisao && c.motivoIa ? `<div class="cand-porque visao">👁️ ${escapa(c.motivoVisao)}</div>` : ""}
         ${sparkline(c)}
-        <div class="cand-motivos">${motivos}${c.scoreIa != null ? `<span class="badge tag">IA ${c.scoreIa}</span>` : ""}<span class="badge">local ${c.scoreLocal}</span></div>
+        <div class="cand-motivos">${motivos}${c.scoreIa != null ? `<span class="badge tag">IA ${c.scoreIa}</span>` : ""}${c.scoreVisao != null ? `<span class="badge tag" title="nota da visão ${c.notaVisao}/10 × peso do tipo ${c.pesoTipo}">👁️ visão ${c.scoreVisao}</span>` : ""}<span class="badge">local ${c.scoreLocal}</span></div>
         <div class="cand-acoes">${acoes}</div>
       </div>`;
     grade.appendChild(el);
