@@ -12,6 +12,11 @@ Frames vêm de um pipe do ffmpeg (fps reduzido, altura 720 — decodificar 1 h d
   boca       — atividade da boca do maior rosto (fala) — mesmo cálculo do detect_face
   movimento  — deslocamento do centro do maior rosto entre amostras (÷ largura)
   falante    — índice (por x) do rosto com maior atividade de boca, -1 sem sinal
+  GameClipOS (Etapa 3b) — sinais da TELA inteira, para gameplay sem webcam:
+  movTela    — quanto a imagem toda se mexe (fluxo óptico Farneback num quadro 160×90, em pixels
+               desse quadro). Perseguição/tiroteio/câmera girando = alto; menu/mapa/pausa = perto de 0
+  luz        — brilho médio do quadro (0–255)
+  clarao     — 0–1: o quadro ficou bem mais claro que os 2 s anteriores (explosão, tiro, flash)
 Só OpenCV + numpy (já no venv). Progresso em progress_<videoId>.txt.
 """
 import json
@@ -80,6 +85,8 @@ if detector is None:
 
 corte_l, rostos_l, rmax_l, sorr_l, boca_l, mov_l, fal_l = [], [], [], [], [], [], []
 faces_l, var_l, tex_l = [], [], []      # fase E: rostos completos + grade 4×4 (variação/textura)
+movt_l, luz_l, clarao_l = [], [], []    # GameClipOS 3b: movimento da tela, brilho, clarão
+fluxo_ant = None
 peq_ant = None
 thumb_ant = None
 
@@ -119,6 +126,20 @@ while len(dados) == FRAME_BYTES:
     var_l.append(grade16(abs(peq - peq_ant).astype("uint8")) if peq_ant is not None else [0.0] * 16)
     peq_ant = peq
     tex_l.append(grade16(np.abs(cv2.Laplacian(peq.astype("uint8"), cv2.CV_16S, ksize=3)).astype("uint8")))
+    # GameClipOS 3b: movimento da tela inteira + clarão. Em gameplay o "corte" dispara a toda hora com a
+    # câmera girando rápido (não é troca de cena de verdade), então o fluxo é medido sempre.
+    fluxo = cv2.resize(gray, (160, 90), interpolation=cv2.INTER_AREA)
+    if fluxo_ant is not None:
+        fl = cv2.calcOpticalFlowFarneback(fluxo_ant, fluxo, None, 0.5, 3, 15, 3, 5, 1.2, 0)
+        movt_l.append(round(float(np.linalg.norm(fl, axis=2).mean()), 3))
+    else:
+        movt_l.append(movt_l[-1] if movt_l else 0.0)
+    fluxo_ant = fluxo
+    luz = float(fluxo.mean())
+    antes = luz_l[-int(max(1, fps_amostra * 2)):]
+    salto = luz - float(np.median(antes)) if antes else 0.0
+    clarao_l.append(round(float(np.clip((salto - 8.0) / 20.0, 0.0, 1.0)), 3))
+    luz_l.append(round(luz, 1))
     cands = []
     if detector is not None:
         _, faces = detector.detect(frame)
@@ -187,7 +208,8 @@ if n == 0:
 
 saida = {"fps": fps_amostra, "n": n, "largura": W, "altura": H, "detector": "yunet" if detector is not None else "nenhum",
          "corte": corte_l, "rostos": rostos_l, "rostoMax": rmax_l, "sorriso": sorr_l, "boca": boca_l,
-         "movimento": mov_l, "falante": fal_l, "faces": faces_l, "var": var_l, "tex": tex_l}
+         "movimento": mov_l, "falante": fal_l, "faces": faces_l, "var": var_l, "tex": tex_l,
+         "movTela": movt_l, "luz": luz_l, "clarao": clarao_l}
 with open(saida_path, "w", encoding="utf-8") as f:
     json.dump(saida, f)
 progresso(f"video concluido: {n / fps_amostra / 60:.1f} min, {n} amostras")

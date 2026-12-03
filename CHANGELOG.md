@@ -3,6 +3,16 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Etapa 3b — Imagem da gameplay (tela em ação, clarão, tela parada)
+- `motor/analyze_video.py`: 3 sinais novos da **tela inteira** (antes só olhava o rosto da webcam):
+  `movTela` (quanto a imagem toda se mexe — perseguição, tiroteio, câmera girando), `luz` (brilho) e
+  `clarao` (a tela ficou bem mais clara de repente — explosão, tiro, flash). Custo: ~6 s por minuto de vídeo.
+- `studio/projeto.py`: 3 sinais novos no score, no grupo "imagem do jogo" (peso `cena`):
+  "tela em ação", "clarão na tela" e "sem tela parada" (menu, mapa, pausa e loading fazem o trecho perder ponto).
+- Interface: o peso "cortes de cena" virou "imagem do jogo (tela em ação, clarões, cortes)".
+- Teste no clipe de 19/11 02-51-50: o trecho 30–45 s (a perseguição com explosão) teve o maior agito (2,5×
+  a mediana) e clarões; os trechos parados (6–7 s, 19–20 s, final) ficaram com movimento ~0,3.
+
 ## Duração dos cortes pelo perfil do jogo (adianta parte da Etapa 4)
 - `studio/perfis.py`: 8 atalhos de duração (`DURACAO_PRESETS`) — por plataforma: TikTok 15–35 s,
   Reels 10–30 s, Shorts 20–45 s, As 3 20–35 s; por tipo de momento: Um momento só 10–20 s,

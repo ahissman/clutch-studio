@@ -75,6 +75,16 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
 - Quem usa: `transcricao.extrair_audio`/`extrair_wav_corte` (`faixas.mapa_voz`) e `analyze_audio.py`
   (`faixas.args_motor` → `voz=N jogo=M`). Sinais novos: `grito`, `jogo`, `impacto`.
 
+### Imagem da gameplay (Etapa 3b)
+- `motor/analyze_video.py` grava também `movTela` (fluxo óptico Farneback num quadro 160×90, tela inteira),
+  `luz` (brilho médio) e `clarao` (0–1: brilho subiu > 8 níveis acima da mediana dos 2 s anteriores).
+  Em gameplay o `corte` (troca de cena) dispara com a câmera girando rápido — não confiar nele como "edição".
+- `studio/projeto.py`: `agito` (movimento ÷ mediana do vídeo + fração de amostras > 1,8× a mediana),
+  `claroes` e `semParada` (absoluto: 1 − fração de amostras com movimento < 30% da mediana ÷ 0,4), todos no
+  grupo de peso `cena`. `semParada` não vira "motivo" no card (`SEM_MOTIVO`). Vídeo antigo sem `movTela` = ignora.
+- Limite conhecido: as janelas ainda nascem das frases faladas (`gerar_janelas`); trecho de ação sem fala
+  só vira candidato na Etapa 4.
+
 ### Perfis de jogo (Etapa 2)
 - `studio/perfis.py` + `perfis/<id>.json`. O canal guarda só `canal.jogo`.
 - `perfis.carregar(id)` devolve `{nome, gatilhos, pesos{tipo}, duracao{min,max}, conteudo}`

@@ -27,7 +27,11 @@ ROTULOS = {
     "cenas": "cortes rápidos", "completude": "trecho completo", "posicao": "miolo do vídeo",
     # GameClipOS (Etapa 3a)
     "gritos": "grito / reação forte", "impactos": "explosão / impacto no jogo", "acao": "jogo agitado",
+    # GameClipOS (Etapa 3b) — imagem da gameplay
+    "agito": "tela em ação", "claroes": "clarão na tela", "semParada": "sem tela parada",
 }
+# sinais que entram no score mas não viram "motivo" no card (quase sempre altos, não dizem nada)
+SEM_MOTIVO = ("semParada",)
 # peso individual × peso do grupo (config `selecao.pesos`)
 PESOS = {
     "texto": ("texto", 1.0), "gancho": ("texto", 1.5), "ritmo": ("texto", 0.6), "pausas": ("texto", 0.6),
@@ -36,9 +40,10 @@ PESOS = {
     "rostos": ("rosto", 0.8), "expressao": ("rosto", 0.6), "fala": ("rosto", 0.8), "movimento": ("rosto", 0.4),
     "cenas": ("cena", 1.0),
     "gritos": ("audio", 0.9), "impactos": ("jogo", 1.2), "acao": ("jogo", 0.6),
+    "agito": ("cena", 1.0), "claroes": ("cena", 0.7), "semParada": ("cena", 0.8),
 }
 RELATIVOS = ("energia", "risadas", "ritmo", "entonacao", "texto", "rostos", "expressao", "fala", "movimento", "cenas",
-             "gritos", "impactos", "acao")
+             "gritos", "impactos", "acao", "agito", "claroes")
 
 
 # ------------------------------------------------------------------ arquivo
@@ -216,6 +221,16 @@ def sinais_brutos(ini, fim, frases_janela, palavras, sa, sv, globais, dur_total)
         s["fala"] = (_media([boca[k] for k in com_rosto]) / (globais.get("bocaMediana") or 1.0) if com_rosto else 0.0) + 0.2 * (trocas / dur * 60.0)
         s["movimento"] = _media(mov)
         s["cenas"] = sum(cortes) / dur * 60.0
+        # GameClipOS 3b: tela inteira (vídeo antigo sem esses arrays = ignora)
+        if sv.get("movTela") is not None:
+            mt = _fatia(sv.get("movTela") or [], hop, ini, fim)
+            med_mt = globais.get("movTelaMediana") or 1e-6
+            s["agito"] = _media(mt) / med_mt + 0.5 * (sum(1 for v in mt if v > 1.8 * med_mt) / max(1, len(mt)))
+            cl = _fatia(sv.get("clarao") or [], hop, ini, fim)
+            s["claroes"] = max(cl or [0.0]) * 0.5 + (sum(1 for v in cl if v >= 0.5) / dur * 60.0 / 10.0)
+            # tela parada (menu, mapa, pausa, loading): amostras com quase nenhum movimento
+            frac_parada = sum(1 for v in mt if v < 0.3 * med_mt) / max(1, len(mt))
+            s["semParada"] = 1.0 - min(1.0, frac_parada / 0.4)
     return s
 
 
@@ -234,6 +249,8 @@ def _globais(sa, sv):
         g["sorrisoMediana"] = statistics.median(sorr) if sorr else 1.0
         boca = [x for x, r in zip(sv.get("boca") or [], sv.get("rostos") or []) if r > 0]
         g["bocaMediana"] = (statistics.median(boca) or 1.0) if boca else 1.0
+        mt = [v for v in (sv.get("movTela") or []) if v > 0]
+        g["movTelaMediana"] = statistics.median(mt) if mt else 1e-6
     return g
 
 
@@ -254,7 +271,7 @@ def _normalizar(cands):
             hi = _bisect_right(ordenado, v)
             c["sinais"][nome] = round(((lo + hi - 1) / 2.0) / max(1, n - 1), 3) if n > 1 else 0.5
     for c in cands:
-        for nome in ("pausas", "gancho", "completude", "posicao"):
+        for nome in ("pausas", "gancho", "completude", "posicao", "semParada"):
             if nome in c["_bruto"]:
                 c["sinais"][nome] = round(max(0.0, min(1.0, float(c["_bruto"][nome]))), 3)
 
@@ -295,7 +312,7 @@ def pontuar(cand, pesos_grupo):
         contrib.append((peso * val, val, nome))
     score = round(100.0 * soma / peso_total) if peso_total else 0
     contrib.sort(reverse=True)
-    motivos = [ROTULOS[n] for _, v, n in contrib if v >= 0.6][:3]
+    motivos = [ROTULOS[n] for _, v, n in contrib if v >= 0.6 and n not in SEM_MOTIVO][:3]
     return int(max(0, min(100, score))), motivos
 
 
@@ -548,8 +565,9 @@ def ajustar(pasta, vid, cid, start=None, end=None, title=None, hook=None, descri
                         outros = outros or [bruto[nome]]
                         s = sorted(outros)
                         c["sinais"][nome] = round(_bisect_left(s, bruto[nome]) / max(1, len(s) - 1), 3) if len(s) > 1 else 0.5
-                for nome in ("pausas", "gancho", "completude", "posicao"):
-                    c["sinais"][nome] = round(max(0.0, min(1.0, float(bruto[nome]))), 3)
+                for nome in ("pausas", "gancho", "completude", "posicao", "semParada"):
+                    if nome in bruto:
+                        c["sinais"][nome] = round(max(0.0, min(1.0, float(bruto[nome]))), 3)
                 c["scoreLocal"], c["motivos"] = pontuar(c, (cfg or {}).get("selecao", {}).get("pesos") or {})
                 c["scoreIa"] = None
                 c["score"] = c["scoreLocal"]
