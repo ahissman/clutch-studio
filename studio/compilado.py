@@ -8,6 +8,14 @@ num Short só, de até 60 s, com UMA música:
     cai numa batida, e o DROP da música cai no pico do melhor momento;
   - cada peça é renderizada como um Short normal (layout/câmera/legenda) e depois emendada;
   - sai no Histórico como um Short comum (com música + sem música + youtube.txt).
+
+Etapa 8 (aba Cortar → 🎞️ Compilado):
+  - TEMAS: engraçado, Top fails, Top ação, melhores da semana, sem tema. O tema pré-marca os momentos,
+    escreve o título e põe uma faixa com o tema nos 2,5 s iniciais; nos "Top N" cada momento ganha
+    o número (#5 … #1) e a ordem é crescente (o melhor fecha);
+  - ORDEM: crescente por nota (padrão: o melhor no final), melhor no começo, ou melhor no final;
+  - TRANSIÇÕES curtas que não mudam a duração (as trocas continuam na batida): corte seco, flash, escurecer;
+  - FORMATO: Short (até 60 s, peças de 8–15 s) ou vídeo LONGO 16:9 (até 15 min, cada momento inteiro, até 60 s).
 """
 import datetime as dt
 import math
@@ -15,10 +23,26 @@ import os
 import shutil
 import subprocess
 
-from . import cortes as mod_cortes, encoder, estado, faixas, layouts, legenda, musica, perfis, \
+from . import audio_final, cortes as mod_cortes, encoder, estado, faixas, layouts, legenda, musica, perfis, \
     pipeline, proc, projeto
 
 PECA_MIN, PECA_MAX, TOTAL_MAX = 8.0, 15.0, 60.0
+LONGO_PECA_MAX, LONGO_TOTAL_MAX, LONGO_MAX_ITENS = 60.0, 900.0, 30
+TEMAS = {
+    "engracado": {"rotulo": "😂 Momentos engraçados", "titulo": "😂 {n} momentos mais engraçados{jogo}",
+                  "faixa": "MOMENTOS ENGRAÇADOS 😂", "tipos": ["engracado"], "ranking": False},
+    "fails": {"rotulo": "💀 Top fails", "titulo": "💀 TOP {n} FAILS{jogo}", "faixa": "TOP {n} FAILS 💀",
+              "tipos": ["fail", "bug"], "ranking": True},
+    "acao": {"rotulo": "💥 Top momentos de ação", "titulo": "💥 TOP {n} momentos de ação{jogo}",
+             "faixa": "TOP {n} AÇÃO 💥", "tipos": ["acao", "clutch"], "ranking": True},
+    "semana": {"rotulo": "📅 Melhores da semana", "titulo": "📅 Melhores momentos da semana{jogo}",
+               "faixa": "MELHORES DA SEMANA 📅", "tipos": [], "ranking": False, "dias": 7},
+    "livre": {"rotulo": "🎬 Sem tema", "titulo": "🎬 {n} melhores momentos{jogo}", "faixa": "", "tipos": [],
+              "ranking": False},
+}
+ORDENS = ("crescente", "comeco", "final")
+TRANSICOES = ("corte", "flash", "escurecer")
+TRANSICAO_S = 0.18
 CONTEXTO = 2.5                     # segundos ANTES do pico (regra: no máximo 2–3 s de contexto)
 ENGRACADO = ("engracado",)
 TALVEZ = ("fail", "bug")           # costumam ser engraçados também
@@ -53,6 +77,8 @@ def listar(cfg):
                 "title": c.get("title") or "", "tipo": tipo, "tipoRotulo": c.get("tipoRotulo") or "",
                 "score": c.get("score") or 0, "start": c.get("start"), "end": c.get("end"),
                 "status": c.get("status"),
+                "aprovado": c.get("status") in ("aprovado", "renderizando", "pronto"),
+                "data": nome[:10],
                 "thumb": thumb if os.path.exists(os.path.join(pasta, thumb)) else None,
                 "videoDisponivel": tem_video,
                 "grupo": "engracado" if tipo in ENGRACADO else ("talvez" if tipo in TALVEZ else "outro"),
@@ -135,24 +161,50 @@ def _em_batidas(alvo, p):
     return max(p, round(alvo / p) * p)
 
 
-def planejar(cfg, pecas, analise=None, ordem="comeco", tem_musica=True):
+def _ordenar(pecas, ordem):
+    por_nota = sorted(pecas, key=lambda x: -x["score"])
+    melhor, resto = por_nota[0], por_nota[1:]
+    if ordem == "crescente":
+        return list(reversed(por_nota))                # da menor nota para a maior: o melhor fecha
+    if ordem == "final":
+        return resto + [melhor]                        # o 2º melhor abre, o melhor fecha
+    return [melhor] + resto[1:] + resto[:1]            # o melhor abre (gancho), o 2º melhor fecha
+
+
+def _planejar_longo(pecas, ordem):
+    """Vídeo longo 16:9: cada momento entra inteiro (até 60 s), sem sincronia com a batida."""
+    if len(pecas) > LONGO_MAX_ITENS:
+        raise RuntimeError(f"no vídeo longo cabem até {LONGO_MAX_ITENS} momentos")
+    plano, t = [], 0.0
+    for pc in _ordenar(pecas, ordem):
+        c = pc["c"]
+        ini = max(0.0, float(c["start"]))
+        fim = min(float(c["end"]), ini + LONGO_PECA_MAX, pc["durVideo"])
+        dur = round(fim - ini, 3)
+        if t + dur > LONGO_TOTAL_MAX:
+            break
+        plano.append({**pc, "ini": round(ini, 3), "fim": round(fim, 3), "dur": dur,
+                      "lead": round(max(0.0, pc["pico"] - ini), 3), "t0": round(t, 3)})
+        t += dur
+    return {"pecas": plano, "total": round(t, 3), "offset": 0.0, "sincronizou": False,
+            "motivo": "vídeo longo — a música fica só de fundo", "bpm": None}
+
+
+def planejar(cfg, pecas, analise=None, ordem="comeco", tem_musica=True, longo=False):
     """Ordem, início/fim de cada peça na fonte e de que segundo a música começa.
     Devolve {pecas: [{..., ini, fim, dur, t0}], total, offset, sincronizou, motivo, bpm}."""
     n = len(pecas)
     if n < 2:
         raise RuntimeError("escolha pelo menos 2 momentos para o compilado")
+    if longo:
+        return _planejar_longo(pecas, ordem)
     if n * PECA_MIN > TOTAL_MAX + 1e-6:
         raise RuntimeError(f"cabem no máximo {int(TOTAL_MAX // PECA_MIN)} momentos em 60 s (cada um tem pelo menos 8 s)")
     sinc, motivo = _sincroniza(cfg, analise, tem_musica)
     p = 60.0 / float(analise["bpm"]) if sinc else None
     alvo = min(PECA_MAX, TOTAL_MAX / n)
 
-    por_nota = sorted(pecas, key=lambda x: -x["score"])
-    melhor, resto = por_nota[0], por_nota[1:]
-    if ordem == "final":
-        seq = resto + [melhor]                         # o 2º melhor abre, o melhor fecha
-    else:
-        seq = [melhor] + resto[1:] + resto[:1]         # o melhor abre (gancho), o 2º melhor fecha
+    seq = _ordenar(pecas, ordem)
 
     plano = []
     for pc in seq:
@@ -195,7 +247,7 @@ def planejar(cfg, pecas, analise=None, ordem="comeco", tem_musica=True):
         return {"pecas": plano, "total": total, "offset": 0.0, "sincronizou": False, "motivo": motivo, "bpm": None}
 
     bpm = float(analise["bpm"])
-    pm = plano[-1] if ordem == "final" else plano[0]
+    pm = max(plano, key=lambda x: x["score"])     # o melhor momento (onde quer que ele esteja)
     A = pm["t0"] + pm["lead"]                       # instante do melhor momento no compilado
     usa_drop = float(analise.get("dropForca") or 0) >= 0.3
     if usa_drop:
@@ -231,7 +283,49 @@ def _fps(caminho):
         return 30.0
 
 
-def _emendar(cfg, pasta, plano, arquivos, item, saida_final, saida_sem):
+def _transicao(k, n, dur, tipo):
+    """Filtro de transição da peça k (não muda a duração: as trocas continuam caindo na batida)."""
+    d = _f(TRANSICAO_S)
+    if tipo == "flash" and k > 0:
+        return f",fade=t=in:st=0:d={d}:color=white"
+    if tipo == "escurecer":
+        f = f",fade=t=in:st=0:d={d}" if k > 0 else ""
+        return f + (f",fade=t=out:st={_f(max(0.0, dur - TRANSICAO_S))}:d={d}" if k < n - 1 else "")
+    return ""
+
+
+def _sobreposicao(cfg, pasta, plano, tema, largura, altura):
+    """.ass do compilado: faixa com o tema nos 2,5 s iniciais e, nos "Top N", o número de cada momento."""
+    t = TEMAS.get(tema) or TEMAS["livre"]
+    n = len(plano["pecas"])
+    faixa = (t.get("faixa") or "").format(n=n)
+    numeros = bool(t.get("ranking"))
+    if not faixa and not numeros:
+        return None
+    cfg2 = dict(cfg)
+    cfg2["legenda"] = dict(cfg.get("legenda") or {}, ativa=False)
+    cfg2["textoTopo"] = dict(cfg.get("textoTopo") or {}, ativo=True, segundos=2.5)
+    ass = legenda.montar_ass(cfg2, [], largura, altura, topo=faixa or None)
+    if numeros:
+        esc = float(altura) / 1920.0
+        y = int(round((420 if altura > largura else 300) * esc))
+        ev = []
+        for k, x in enumerate(plano["pecas"]):
+            num = n - k if tema in TEMAS and TEMAS[tema].get("ranking") else k + 1
+            ini = x["t0"] + (2.5 if k == 0 and faixa else 0.0)
+            fim = x["t0"] + x["dur"]
+            if fim - ini < 0.5:
+                continue
+            ev.append(f"Dialogue: 2,{legenda._fmt(ini)},{legenda._fmt(fim)},Topo,,0,0,0,,"
+                      f"{{\\an7\\pos({int(60 * esc)},{y})\\fs{int(130 * esc)}\\fad(120,0)}}#{num}")
+        ass = ass.rstrip("\n") + "\n" + "\n".join(ev) + "\n"
+    caminho = os.path.join(pasta, "compilado_sobreposicao.ass")
+    with open(caminho, "w", encoding="utf-8") as f:
+        f.write(ass)
+    return caminho
+
+
+def _emendar(cfg, pasta, plano, arquivos, item, saida_final, saida_sem, transicao="corte", sobre=None):
     """Emenda as peças (imagem), monta o áudio (voz/jogo separados quando dá) e grava
     `saida_sem` (som do jogo) e, com música, `saida_final` (música entrando no offset do plano)."""
     log = os.path.join(pasta, "comandos.log")
@@ -240,8 +334,10 @@ def _emendar(cfg, pasta, plano, arquivos, item, saida_final, saida_sem):
     # 1) imagem: cada peça cortada na duração EXATA do plano (as trocas caem na batida)
     video = os.path.join(pasta, "compilado_video.mp4")
     partes = [f"[{k}:v]tpad=stop_mode=clone:stop_duration=1,fps={fps},trim=duration={_f(x['dur'])},"
-              f"setpts=PTS-STARTPTS,setsar=1,format=yuv420p[v{k}]" for k, x in enumerate(plano["pecas"])]
-    partes.append("".join(f"[v{k}]" for k in range(n)) + f"concat=n={n}:v=1:a=0[v]")
+              f"setpts=PTS-STARTPTS{_transicao(k, n, x['dur'], transicao)},setsar=1,format=yuv420p[v{k}]"
+              for k, x in enumerate(plano["pecas"])]
+    partes.append("".join(f"[v{k}]" for k in range(n)) + f"concat=n={n}:v=1:a=0"
+                  + (f",ass='{legenda._escapar_filtro(sobre)}'" if sobre else "") + "[v]")
     args = ["ffmpeg", "-y", "-v", "error"]
     for a in arquivos:
         args += ["-i", a]
@@ -274,10 +370,12 @@ def _emendar(cfg, pasta, plano, arquivos, item, saida_final, saida_sem):
     proc.rodar(args, log_arquivo=log, timeout=1800)
     # 3) versão sem música (som do jogo + voz, como gravado)
     ent = ["-i", video] + sum((["-i", s] for s in stems), [])
-    mix_sem = ("[1:a][2:a]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95[aout]" if separado
-               else "[1:a]anull[aout]")
+    fim_audio = ("," + audio_final.LOUDNORM if audio_final.opcoes(cfg)[0] else "") + "[aout]"   # Etapa 7
+    mix_sem = ("[1:a][2:a]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95" if separado
+               else "[1:a]anull") + fim_audio
     proc.rodar(["ffmpeg", "-y", "-v", "error"] + ent + ["-filter_complex", mix_sem, "-map", "0:v", "-map", "[aout]",
-               "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", _f(total), "-movflags", "+faststart", saida_sem],
+               "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", _f(total), "-movflags", "+faststart",
+               saida_sem],
                log_arquivo=log, timeout=1800)
     info = {"separado": separado, "abaixou": False}
     if item:
@@ -295,14 +393,14 @@ def _emendar(cfg, pasta, plano, arquivos, item, saida_final, saida_sem):
                 info["abaixou"] = True
             else:
                 partes.append("[vozsc]anullsink;[mus]anull[musd]")
-            partes.append("[voz][jogo][musd]amix=inputs=3:normalize=0:duration=first,alimiter=limit=0.95[aout]")
+            partes.append("[voz][jogo][musd]amix=inputs=3:normalize=0:duration=first,alimiter=limit=0.95" + fim_audio)
         else:
-            partes = [mus, "[1:a][mus]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95[aout]"]
+            partes = [mus, "[1:a][mus]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95" + fim_audio]
         proc.rodar(["ffmpeg", "-y", "-v", "error"] + ent + ["-stream_loop", "-1", "-i", item["caminho"],
                    "-filter_complex", ";".join(partes), "-map", "0:v", "-map", "[aout]", "-c:v", "copy",
-                   "-c:a", "aac", "-b:a", "192k", "-t", _f(total), "-movflags", "+faststart", saida_final],
+                   "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", _f(total), "-movflags", "+faststart", saida_final],
                    log_arquivo=log, timeout=1800)
-    for s in stems + [video]:
+    for s in stems + [video] + ([sobre] if sobre else []):
         try:
             os.remove(s)
         except OSError:
@@ -310,7 +408,7 @@ def _emendar(cfg, pasta, plano, arquivos, item, saida_final, saida_sem):
     return info
 
 
-def _textos(cfg, plano, titulo):
+def _textos(cfg, plano, titulo, tema="engracado"):
     jogo = ""
     try:
         jogo = perfis.carregar((cfg.get("canal") or {}).get("jogo")).get("nome") or ""
@@ -318,9 +416,11 @@ def _textos(cfg, plano, titulo):
         pass
     jogo = "" if jogo in ("", "Genérico") else jogo
     n = len(plano["pecas"])
-    titulo = (titulo or "").strip() or f"😂 {n} momentos mais engraçados{(' no ' + jogo) if jogo else ''}"
+    t = TEMAS.get(tema) or TEMAS["engracado"]
+    titulo = (titulo or "").strip() or t["titulo"].format(n=n, jogo=(" no " + jogo) if jogo else "")
+    rank = bool(t.get("ranking"))
     desc = ("Qual foi o melhor? Comenta o número 👇\n\n"
-            + "\n".join(f"{k}. {x['titulo']}" for k, x in enumerate(plano["pecas"], 1)))
+            + "\n".join(f"{(n - k + 1) if rank else k}. {x['titulo']}" for k, x in enumerate(plano["pecas"], 1)))
     return titulo[:100], desc[:500]
 
 
@@ -334,7 +434,8 @@ def _escolher_musica(cfg, musica_nome, semente):
     return musica.escolher(cfg, semente=semente)
 
 
-def montar(cfg, escolha, ordem="comeco", musica_nome="canal", titulo=""):
+def montar(cfg, escolha, ordem="crescente", musica_nome="canal", titulo="", tema="engracado", formato_saida="short",
+           transicao="corte"):
     """Thread do compilado (usa o mesmo painel de progresso dos cortes)."""
     estado.iniciar_execucao()
     estado.resumo(canal=cfg["canal"].get("nome") or cfg.get("_id"), canalId=cfg.get("_id"), fase="compilado")
@@ -358,16 +459,20 @@ def montar(cfg, escolha, ordem="comeco", musica_nome="canal", titulo=""):
         if item:
             estado.etapa("preparar", detalhe=f"ouvindo a batida de {item['nome']}…")
             analise = musica.analisar_batida(cfg, item["caminho"])
-        plano = planejar(cfg, pecas, analise, ordem, bool(item))
+        longo = formato_saida == "longo"
+        if (TEMAS.get(tema) or {}).get("ranking"):
+            ordem = "crescente"                        # "Top N": contagem regressiva, o #1 fecha
+        plano = planejar(cfg, pecas, analise, ordem, bool(item), longo=longo)
         n = len(plano["pecas"])
-        estado.log(f"😂 compilado: {n} momentos · {plano['total']:.1f} s"
+        estado.log(f"🎞️ compilado ({(TEMAS.get(tema) or TEMAS['livre'])['rotulo']}, "
+                   f"{'vídeo longo 16:9' if longo else 'Short'}, transição: {transicao}): {n} momentos · {plano['total']:.1f} s"
                    + (f" · 🎵 {item['nome']}" if item else " · sem música"))
         estado.log(("🥁 " if plano["sincronizou"] else "") + plano["motivo"])
         estado.definir_cortes([{"index": k, "titulo": x["titulo"], "status": "pendente", "detalhe": f"{x['dur']:.1f} s"}
                                for k, x in enumerate(plano["pecas"], 1)])
         estado.etapa("preparar", "ok", f"{n} momentos · {plano['total']:.1f} s")
 
-        formato = cfg["canal"].get("formato") or "9:16"
+        formato = "16:9" if longo else (cfg["canal"].get("formato") or "9:16")
         if formato not in layouts.FORMATOS:
             formato = "9:16"
         largura, altura = layouts.FORMATOS[formato]
@@ -378,18 +483,21 @@ def montar(cfg, escolha, ordem="comeco", musica_nome="canal", titulo=""):
             cb = (lambda d, k=k: estado.corte(k, detalhe=d))
             estado.corte(k, status="rodando", detalhe="enquadrando…")
             layout, fmt, caixa, cam = pipeline.decidir_layout(cfg, x["c"], formato)
+            if longo and layout not in ("inteiro",):
+                layout = "inteiro"                     # 16:9: a gameplay inteira, sem recorte
             bruto = os.path.join(pasta, f"peca_{k}_bruto.mp4")
-            pipeline.render_vertical(cfg, x["pasta"], x["vid"], x["ini"], x["fim"], layout, fmt, caixa, cam, bruto,
-                                     os.path.join(pasta, f"layout_peca_{k}.json"), rot, cb)
             ass, tag = None, f"{vid}p{k}"
             if cfg["legenda"].get("ativa", True):
                 ass = pipeline.legenda_trecho(cfg, x["pasta"], x["vid"], tag, x["ini"], x["fim"], largura, altura,
                                               rot, cb, reaproveitar=False)
             else:
                 estado.etapa("legendar", "pulado", "legenda desligada")
+            # Etapa 6/8: a legenda vai no MESMO render do enquadramento
+            pipeline.render_vertical(cfg, x["pasta"], x["vid"], x["ini"], x["fim"], layout, fmt, caixa, cam, bruto,
+                                     os.path.join(pasta, f"layout_peca_{k}.json"), rot, cb, ass=ass)
             peca = os.path.join(pasta, f"peca_{k}.mp4")
             estado.etapa("finalizar", "rodando", f"{rot}: gravando a peça…")
-            legenda.queimar(pasta, bruto, peca, ass, cfg=cfg)
+            os.replace(bruto, peca)
             for lixo in (bruto, os.path.join(x["pasta"], f"clip_audio_{x['vid']}_{tag}.ass"),
                          os.path.join(x["pasta"], f"clip_audio_{x['vid']}_{tag}.wav"),
                          os.path.join(x["pasta"], f"words_{x['vid']}_{tag}.json")):
@@ -405,7 +513,8 @@ def montar(cfg, escolha, ordem="comeco", musica_nome="canal", titulo=""):
         final_nome = pipeline._final_nome(vid, 1)
         final = os.path.join(pasta, final_nome)
         sem = os.path.join(pasta, musica.nome_sem_musica(vid, 1))
-        info = _emendar(cfg, pasta, plano, arquivos, item, final, sem)
+        sobre = _sobreposicao(cfg, pasta, plano, tema, largura, altura)
+        info = _emendar(cfg, pasta, plano, arquivos, item, final, sem, transicao=transicao, sobre=sobre)
         if not item:
             os.replace(sem, final)
         for a in arquivos:
@@ -414,7 +523,7 @@ def montar(cfg, escolha, ordem="comeco", musica_nome="canal", titulo=""):
             except OSError:
                 pass
 
-        titulo_v, desc = _textos(cfg, plano, titulo)
+        titulo_v, desc = _textos(cfg, plano, titulo, tema)
         c_plano = {"index": 1, "title": titulo_v, "hook": "", "description": desc,
                    "start_seconds": 0.0, "end_seconds": plano["total"]}
         dur = round(float(proc.duracao_midia(final) or plano["total"]), 1)
@@ -435,6 +544,7 @@ def montar(cfg, escolha, ordem="comeco", musica_nome="canal", titulo=""):
               "criadoEm": agora.isoformat(timespec="seconds"), "concluido": True,
               "plano": [c_plano], "cortes": {"1": st},
               "compilado": {"ordem": ordem, "offset": plano["offset"], "bpm": plano["bpm"], "motivo": plano["motivo"],
+                            "tema": tema, "formatoSaida": formato_saida, "transicao": transicao,
                             "pecas": [{"pasta": os.path.basename(x["pasta"]), "id": x["c"]["id"], "titulo": x["titulo"],
                                        "ini": x["ini"], "fim": x["fim"], "dur": x["dur"], "t0": x["t0"]}
                                       for x in plano["pecas"]]}}

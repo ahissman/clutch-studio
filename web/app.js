@@ -496,9 +496,9 @@ window.reverterAtualizacao = async (nome) => {
 
 /* ────────────────────────────── entrada ─────────────────────────────────── */
 let fonteAtual = "link";
-document.querySelectorAll("#fonte-segmento button").forEach((b) => b.addEventListener("click", () => {
+document.querySelectorAll("#fonte-segmento button[data-fonte]").forEach((b) => b.addEventListener("click", () => {
   fonteAtual = b.dataset.fonte;
-  document.querySelectorAll("#fonte-segmento button").forEach((x) => x.classList.toggle("ativo", x === b));
+  document.querySelectorAll("#fonte-segmento button[data-fonte]").forEach((x) => x.classList.toggle("ativo", x === b));
   $("#fonte-link").hidden = fonteAtual !== "link";
   $("#fonte-arquivo").hidden = fonteAtual !== "arquivo";
   if (fonteAtual === "link") $("#entrada-url").focus();
@@ -2789,19 +2789,62 @@ abrirAjuste = function (id) {
 };
 
 
-/* ═════════ GameClipOS — 😂 compilado engraçado ═════════ */
+/* ═════════ GameClipOS — 🎞️ compilado (Etapa 8: tema, formato, transição) ═════════ */
 let cmpDados = null;
-const CMP_MAX = 7;
+function cmpLongo() { return $("#cmp-formato").value === "longo"; }
+function cmpMax() { return cmpLongo() ? ((cmpDados && cmpDados.maxLongo) || 30) : ((cmpDados && cmpDados.maxShort) || 7); }
 function cmpMarcados() { return [...document.querySelectorAll("#cmp-lista input[type=checkbox]:checked")]; }
 function cmpResumo() {
-  const n = cmpMarcados().length;
+  const marc = cmpMarcados();
+  const n = marc.length;
   const el = $("#cmp-resumo");
   const btn = $("#btn-cmp-montar");
+  const max = cmpMax();
   if (n < 2) { el.textContent = "marque pelo menos 2 momentos"; btn.disabled = true; return; }
-  if (n > CMP_MAX) { el.textContent = `no máximo ${CMP_MAX} momentos (cada um tem pelo menos 8 s; total até 60 s)`; btn.disabled = true; return; }
-  const cada = Math.min(15, 60 / n);
-  el.textContent = `${n} momentos · ~${cada.toFixed(0)} s cada · ~${Math.round(cada * n)} s no total (ajustado na batida da música)`;
+  if (n > max) { el.textContent = cmpLongo() ? `no máximo ${max} momentos no vídeo longo` : `no máximo ${max} momentos (cada um tem pelo menos 8 s; total até 60 s)`; btn.disabled = true; return; }
+  if (cmpLongo()) {
+    const tot = marc.map((c) => cmpDados.itens[Number(c.dataset.k)]).reduce((s, it) => s + Math.min(60, (it.end || 0) - (it.start || 0)), 0);
+    el.textContent = `${n} momentos inteiros · ~${formataDuracao(Math.min(900, tot))} no total (16:9)`;
+  } else {
+    const cada = Math.min(15, 60 / n);
+    el.textContent = `${n} momentos · ~${cada.toFixed(0)} s cada · ~${Math.round(cada * n)} s no total (ajustado na batida da música)`;
+  }
   btn.disabled = false;
+}
+function cmpExplica() {
+  const t = ((cmpDados && cmpDados.temas) || {})[$("#cmp-tema").value] || {};
+  const partes = [];
+  if (t.faixa) partes.push(`faixa "${t.faixa.replace("{n}", "N")}" nos 2,5 s iniciais`);
+  if (t.ranking) partes.push("cada momento ganha o número (#N … #1) e a ordem é contagem regressiva — o #1 fecha");
+  if (t.dias) partes.push(`pré-marca os momentos dos últimos ${t.dias} dias`);
+  partes.push(cmpLongo() ? "cada momento entra inteiro (até 60 s), gameplay inteira 16:9, música só de fundo"
+                         : "cada momento vira uma peça de 8–15 s (uns 2,5 s antes do pico + a reação); as trocas caem na batida");
+  $("#cmp-explica").textContent = partes.join(" · ");
+  $("#cmp-ordem").disabled = !!t.ranking;
+  if (t.ranking) $("#cmp-ordem").value = "crescente";
+}
+function cmpSugerido(it, tema, marcados) {
+  const t = ((cmpDados && cmpDados.temas) || {})[tema] || {};
+  if (!it.videoDisponivel) return false;
+  if ($("#cmp-so-aprovados").checked && !it.aprovado) return false;
+  if (marcados >= Math.min(cmpMax(), cmpLongo() ? 10 : 5)) return false;
+  if (t.dias) {
+    const lim = new Date(Date.now() - t.dias * 864e5).toISOString().slice(0, 10);
+    if ((it.data || "") < lim) return false;
+    return true;
+  }
+  if ((t.tipos || []).length) return t.tipos.includes(it.tipo);
+  return it.aprovado || it.grupo === "engracado";
+}
+function cmpMarcarTema() {
+  const tema = $("#cmp-tema").value;
+  const itens = (cmpDados && cmpDados.itens) || [];
+  // os de nota maior primeiro
+  const ordem = itens.map((it, k) => [it, k]).sort((a, b) => (b[0].score || 0) - (a[0].score || 0));
+  const marcar = new Set();
+  ordem.forEach(([it, k]) => { if (cmpSugerido(it, tema, marcar.size)) marcar.add(k); });
+  document.querySelectorAll("#cmp-lista input[type=checkbox]").forEach((c) => { c.checked = marcar.has(Number(c.dataset.k)); });
+  cmpResumo();
 }
 function renderCompilado() {
   const lista = $("#cmp-lista");
@@ -2815,9 +2858,9 @@ function renderCompilado() {
   const grupos = { engracado: "😂 Engraçados", talvez: "🤦 Fail / bug (às vezes engraçados)", outro: "Outros momentos" };
   let html = "", ultimo = null, marcados = 0;
   itens.forEach((it, k) => {
+    if ($("#cmp-so-aprovados").checked && !it.aprovado) return;
     if (it.grupo !== ultimo) { html += `<div class="cmp-grupo">${grupos[it.grupo]}</div>`; ultimo = it.grupo; }
-    const marcar = it.videoDisponivel && it.grupo === "engracado" && marcados < 5;
-    if (marcar) marcados++;
+    const marcar = false;
     const thumb = it.thumb ? `<img src="/api/arquivo?exec=${encodeURIComponent(it.pasta)}&nome=${encodeURIComponent(it.thumb)}" alt="">`
                            : `<span class="sem-thumb"></span>`;
     const emoji = (typeof TIPO_EMOJI !== "undefined" && TIPO_EMOJI[it.tipo]) || "🎬";
@@ -2826,12 +2869,21 @@ function renderCompilado() {
       ${thumb}
       <span><div class="t">${emoji} ${escapa(it.title || it.id)}</div>
         <div class="s">${escapa(it.projeto)} · ${formataDuracao(it.start)}–${formataDuracao(it.end)}${it.videoDisponivel ? "" : " · vídeo original já foi limpo"}</div></span>
-      <span class="nota">nota ${Math.round(it.score || 0)}</span></label>`;
+      <span class="nota">${it.aprovado ? "✅ " : ""}nota ${Math.round(it.score || 0)}</span></label>`;
   });
-  lista.innerHTML = html;
+  lista.innerHTML = html || `<p class="dica" style="padding:10px">Nenhum momento aprovado ainda — desmarque "só os que eu aprovei".</p>`;
   lista.querySelectorAll("input[type=checkbox]").forEach((c) => c.addEventListener("change", cmpResumo));
-  cmpResumo();
+  cmpMarcarTema();
 }
+$("#cmp-tema").addEventListener("change", () => { cmpExplica(); cmpMarcarTema(); });
+$("#cmp-formato").addEventListener("change", () => { cmpExplica(); cmpMarcarTema(); });
+$("#cmp-so-aprovados").addEventListener("change", renderCompilado);
+$("#cmp-marcar-tema").addEventListener("click", cmpMarcarTema);
+$("#cmp-desmarcar").addEventListener("click", () => {
+  document.querySelectorAll("#cmp-lista input[type=checkbox]").forEach((c) => { c.checked = false; });
+  cmpResumo();
+});
+$("#btn-compilado-cortar").addEventListener("click", () => $("#btn-compilado").click());
 $("#btn-compilado").addEventListener("click", async () => {
   $("#modal-compilado").hidden = false;
   $("#cmp-lista").innerHTML = `<p class="dica" style="padding:10px">procurando momentos em todos os projetos…</p>`;
@@ -2842,6 +2894,12 @@ $("#btn-compilado").addEventListener("click", async () => {
     <option value="nenhuma">🔇 sem música (só o som do jogo)</option>` +
     (cmpDados.musicas || []).map((m) => `<option value="${escapa(m)}">🎶 ${escapa(m)}</option>`).join("");
   sel.value = cmpDados.musicaAtiva ? "canal" : ((cmpDados.musicas || []).length ? cmpDados.musicas[0] : "nenhuma");
+  const tema = $("#cmp-tema");
+  const antes = tema.value || "engracado";
+  tema.innerHTML = Object.entries(cmpDados.temas || {}).map(([k, t]) => `<option value="${escapa(k)}">${escapa(t.rotulo)}</option>`).join("");
+  tema.value = antes;
+  if (!tema.value) tema.value = "engracado";
+  cmpExplica();
   renderCompilado();
 });
 function fecharCompilado() { $("#modal-compilado").hidden = true; }
@@ -2852,7 +2910,9 @@ $("#btn-cmp-montar").addEventListener("click", async () => {
   const btn = $("#btn-cmp-montar");
   btn.disabled = true;
   const r = await post("/api/compilado/montar", { itens, ordem: $("#cmp-ordem").value,
-                                                  musica: $("#cmp-musica").value, titulo: $("#cmp-titulo").value });
+                                                  musica: $("#cmp-musica").value, titulo: $("#cmp-titulo").value,
+                                                  tema: $("#cmp-tema").value, formato: $("#cmp-formato").value,
+                                                  transicao: $("#cmp-transicao").value });
   btn.disabled = false;
   if (r.erro) { $("#cmp-resumo").textContent = "⚠ " + r.erro; return; }
   fecharCompilado();

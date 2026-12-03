@@ -3,6 +3,23 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 🎞️ Etapa 8: compilados
+- **Aba Cortar → "🎞️ Compilado"** (o botão na aba Candidatos continua). Junta momentos de um ou de vários vídeos.
+- **Temas**: 😂 Momentos engraçados, 💀 Top fails, 💥 Top momentos de ação, 📅 Melhores da semana, 🎬 Sem tema.
+  O tema pré-marca os momentos (pelo tipo, ou pela data na "semana"), escreve o título ("💀 TOP 5 FAILS no GTA 6")
+  e põe uma faixa com o tema nos 2,5 s iniciais. Nos "Top N" cada momento ganha o número (#5 … #1), em contagem
+  regressiva: o #1 fecha.
+- **Ordem** padrão nova: por nota, **o melhor no final**. Continuam as opções "o melhor no começo" e "o 2º melhor abre".
+- **Transições curtas** (0,18 s): corte seco, ⚡ flash branco ou 🌑 escurecer. Elas não mudam a duração das peças,
+  então as trocas continuam caindo na batida da música.
+- **Formato**: 📱 Short (até 60 s, como antes) ou 🖥️ **vídeo longo 16:9** (até 15 min, 30 momentos, cada momento
+  inteiro até 60 s, gameplay inteira, música só de fundo).
+- "Só os que eu aprovei" filtra a lista (✅ marca os aprovados).
+- As peças agora têm a legenda queimada no mesmo render (um render a menos por peça) e o áudio final usa o
+  "Igualar o volume" da Etapa 7.
+- Teste: "Top 3 fails" com flash e música (42 s, -13,4 LUFS, em ~1 min) e "Melhores da semana" longo
+  (2 momentos, 95 s, 1920×1080).
+
 ## 💬 Etapa 7: legendas de gameplay, texto no topo e áudio
 - **Estilos de legenda** (Configurações → Legenda): fonte (Arial Black, Impact, Bahnschrift, Segoe UI Black),
   palavras por vez (1 a 5, a falada destacada em outra cor e um pouco maior), TUDO EM MAIÚSCULAS e emojis

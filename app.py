@@ -772,7 +772,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(musica.listar(config.carregar()))
             if rota == "/api/compilado/momentos":
                 cfg = config.carregar()
-                return self._json({"itens": compilado.listar(cfg),
+                return self._json({"itens": compilado.listar(cfg), "temas": compilado.TEMAS,
+                                   "maxShort": int(compilado.TOTAL_MAX // compilado.PECA_MIN),
+                                   "maxLongo": compilado.LONGO_MAX_ITENS,
                                    "musicaAtiva": bool((cfg.get("musica") or {}).get("ativa")),
                                    "musicas": [m["nome"] for m in musica.listar(cfg)["musicas"]]})
             if rota == "/api/musica/ouvir":
@@ -908,13 +910,19 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"erro": "o app já está trabalhando em outro corte — espere terminar"})
                 itens = [{"pasta": str(x.get("pasta") or ""), "id": str(x.get("id") or "")}
                          for x in (corpo.get("itens") or []) if isinstance(x, dict)]
-                if not 2 <= len(itens) <= int(compilado.TOTAL_MAX // compilado.PECA_MIN):
-                    return self._json({"erro": "marque de 2 a 7 momentos"})
+                longo = corpo.get("formato") == "longo"
+                maximo = compilado.LONGO_MAX_ITENS if longo else int(compilado.TOTAL_MAX // compilado.PECA_MIN)
+                if not 2 <= len(itens) <= maximo:
+                    return self._json({"erro": f"marque de 2 a {maximo} momentos"})
                 compilado.pecas_de(cfg, itens)          # valida já (vídeo limpo, momento sumiu…)
                 threading.Thread(target=compilado.montar, args=(cfg, itens),
-                                 kwargs={"ordem": "final" if corpo.get("ordem") == "final" else "comeco",
+                                 kwargs={"ordem": corpo.get("ordem") if corpo.get("ordem") in compilado.ORDENS else "crescente",
                                          "musica_nome": str(corpo.get("musica") or "canal"),
-                                         "titulo": str(corpo.get("titulo") or "")[:100]}, daemon=True).start()
+                                         "titulo": str(corpo.get("titulo") or "")[:100],
+                                         "tema": corpo.get("tema") if corpo.get("tema") in compilado.TEMAS else "livre",
+                                         "formato_saida": "longo" if longo else "short",
+                                         "transicao": corpo.get("transicao") if corpo.get("transicao") in compilado.TRANSICOES
+                                         else "corte"}, daemon=True).start()
                 return self._json({"ok": True})
             # GameClipOS (Etapa 2): perfis de jogo
             if rota == "/api/perfil/salvar":

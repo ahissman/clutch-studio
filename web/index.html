@@ -126,6 +126,7 @@
       <div class="segmento" id="fonte-segmento">
         <button type="button" data-fonte="link" class="ativo">🔗 Link do YouTube</button>
         <button type="button" data-fonte="arquivo">📁 Arquivo do meu PC</button>
+        <button type="button" id="btn-compilado-cortar" title="junta vários momentos (de um ou vários vídeos) num vídeo só">🎞️ Compilado</button>
       </div>
       <div id="fonte-link" class="entrada-linha">
         <input id="entrada-url" placeholder="https://www.youtube.com/watch?v=…  (aceita youtu.be, shorts, live)">
@@ -900,22 +901,46 @@
 <div id="modal-compilado" class="modal" hidden>
   <div class="modal-caixa compilado">
     <div class="modal-topo">
-      <h3>😂 Compilado engraçado</h3>
+      <h3>🎞️ Compilado</h3>
       <button type="button" class="voltar" id="cmp-fechar" title="fechar">✕</button>
     </div>
-    <p class="dica">Marque os momentos — de qualquer clipe. Cada um vira uma peça de 8–15 s (uns 2,5 s antes do pico + a reação).
-      Total até 60 s, uma música só, as trocas de cena caem na batida e o melhor momento cai no drop.</p>
-    <div id="cmp-lista" class="cmp-lista"></div>
     <div class="grade">
-      <label>Melhor momento
-        <select id="cmp-ordem">
-          <option value="comeco">no começo (gancho: segura quem chega)</option>
-          <option value="final">no final (clímax)</option>
+      <label>Tema <select id="cmp-tema"></select></label>
+      <label>Formato
+        <select id="cmp-formato">
+          <option value="short">📱 Short (até 60 s · peças de 8–15 s na batida)</option>
+          <option value="longo">🖥️ Vídeo longo 16:9 (até 15 min · cada momento inteiro)</option>
         </select>
       </label>
-      <label>Música <select id="cmp-musica"></select></label>
     </div>
-    <label class="cmp-titulo">Título <input id="cmp-titulo" maxlength="100" placeholder="automático: 😂 N momentos mais engraçados no jogo"></label>
+    <p class="dica" id="cmp-explica"></p>
+    <div class="linha-botoes" style="margin:4px 0">
+      <label class="linha-check dica" style="margin:0"><input type="checkbox" id="cmp-so-aprovados"> só os que eu aprovei</label>
+      <button type="button" id="cmp-marcar-tema" class="link">marcar os do tema</button>
+      <button type="button" id="cmp-desmarcar" class="link">desmarcar todos</button>
+    </div>
+    <div id="cmp-lista" class="cmp-lista"></div>
+    <div class="grade">
+      <label>Ordem
+        <select id="cmp-ordem">
+          <option value="crescente">por nota, o melhor no FINAL (recomendado)</option>
+          <option value="comeco">o melhor no começo (gancho)</option>
+          <option value="final">o 2º melhor abre, o melhor fecha</option>
+        </select>
+      </label>
+      <label>Transição entre os momentos
+        <select id="cmp-transicao">
+          <option value="corte">corte seco (na batida)</option>
+          <option value="flash">⚡ flash branco rápido</option>
+          <option value="escurecer">🌑 escurecer rápido</option>
+        </select>
+      </label>
+    </div>
+    <div class="grade">
+      <label>Música <select id="cmp-musica"></select></label>
+      <div></div>
+    </div>
+    <label class="cmp-titulo">Título <input id="cmp-titulo" maxlength="100" placeholder="automático, pelo tema (ex.: 💀 TOP 5 FAILS no GTA 6)"></label>
     <div class="linha-botoes">
       <button type="button" id="btn-cmp-montar" class="primario">🎬 Montar compilado</button>
       <span id="cmp-resumo" class="dica"></span>
