@@ -320,6 +320,7 @@
           <label>Palavras-gatilho do jogo <span class="sublabel">(separe por vírgula — quando você fala uma delas, o trecho ganha ponto)</span>
             <textarea id="pj-gatilhos" rows="3" placeholder="polícia, explodiu, wasted"></textarea>
           </label>
+          <div class="pj-dur-presets" id="pj-dur-presets"></div>
           <div class="grade">
             <label>Duração mínima dos cortes <span class="sublabel">(segundos)</span>
               <input id="pj-dmin" type="number" min="5" max="175" step="1">
@@ -405,14 +406,9 @@
             <input name="selecao.candidatosPorHora" type="number" min="5" max="60">
           </label>
         </div>
-        <div class="grade">
-          <label>Duração mínima do trecho (s)
-            <input name="selecao.duracaoMin" type="number" min="15" max="170">
-          </label>
-          <label>Duração máxima do trecho (s)
-            <input name="selecao.duracaoMax" type="number" min="20" max="180">
-          </label>
-        </div>
+        <p class="aviso-mudou">⏱️ A <b>duração dos cortes</b> agora fica no perfil de cada jogo:
+          <b>Perfil do canal → 🎮 Jogo atual</b> (com atalhos para TikTok, Reels e Shorts).
+          <button type="button" class="link" onclick="irParaSecao('perfil-jogo')">ir para lá →</button></p>
         <div class="grade">
           <label class="linha-check"><input type="checkbox" name="selecao.usarIa"> Usar a IA para ranquear e escrever títulos (Ollama no PC ou Claude)</label>
           <label>Peso da IA no score final <span class="sublabel">(0 = só sinais locais · 1 = só a IA)</span>

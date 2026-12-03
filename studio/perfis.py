@@ -33,6 +33,28 @@ ROTULOS_CONTEUDO = {"melhores": "melhores momentos", "engracado": "momentos engr
                     "clutch": "clutch / jogadas decisivas", "compilado": "compilado"}
 DURACAO_MIN, DURACAO_MAX = 5, 180
 
+# Atalhos de duração (botões no editor do perfil). Clicar preenche mín/máx; o id fica em
+# duracao.preset só para a tela acender o botão — quem manda são sempre os números min/max.
+DURACAO_PRESETS = [
+    {"id": "tiktok", "grupo": "plataforma", "rotulo": "TikTok", "min": 15, "max": 35,
+     "dica": "o feed do TikTok pula rápido: entregue o momento e acabe antes da pessoa pensar em passar"},
+    {"id": "reels", "grupo": "plataforma", "rotulo": "Reels", "min": 10, "max": 30,
+     "dica": "Reels curtos repetem sozinhos (loop) — cada repetição conta como mais tempo assistido"},
+    {"id": "shorts", "grupo": "plataforma", "rotulo": "Shorts", "min": 20, "max": 45,
+     "dica": "o YouTube Shorts aguenta um pouco mais; histórias até 60 s ainda funcionam"},
+    {"id": "todas", "grupo": "plataforma", "rotulo": "As 3", "min": 20, "max": 35,
+     "dica": "meio-termo seguro para postar o mesmo corte no TikTok, Reels e Shorts"},
+    {"id": "momento", "grupo": "momento", "rotulo": "Um momento só", "min": 10, "max": 20,
+     "dica": "uma explosão, um fail, um grito: termina antes de pular e repete sozinho"},
+    {"id": "gancho", "grupo": "momento", "rotulo": "Gancho + desfecho", "min": 20, "max": 35,
+     "dica": "começa no auge e mostra o resultado (perseguição curta, clutch) — o padrão mais seguro"},
+    {"id": "historia", "grupo": "momento", "rotulo": "Mini-história", "min": 35, "max": 60,
+     "dica": "perseguição inteira ou sequência engraçada — só se os 2 primeiros segundos prenderem"},
+    {"id": "compilado", "grupo": "momento", "rotulo": "Compilado", "min": 45, "max": 90,
+     "dica": "vários momentos de 8–15 s cada (ex.: 5 fails no GTA 6)"},
+]
+_IDS_PRESET = {p["id"] for p in DURACAO_PRESETS}
+
 
 def _p(nome, gatilhos, pesos, dmin, dmax, conteudo):
     return {"nome": nome, "gatilhos": gatilhos, "pesos": pesos,
@@ -139,9 +161,17 @@ def validar(dados, base=None):
     if dmax < dmin + 5:
         dmax = min(DURACAO_MAX, dmin + 5)
 
+    preset = dur.get("preset") if dur.get("preset") in _IDS_PRESET else ""
+    if preset:   # números editados à mão depois do clique = personalizado
+        p = next(x for x in DURACAO_PRESETS if x["id"] == preset)
+        if (p["min"], p["max"]) != (dmin, dmax):
+            preset = ""
+
     conteudo = d.get("conteudo") if d.get("conteudo") in CONTEUDOS else base["conteudo"]
-    return {"nome": nome, "gatilhos": gatilhos, "pesos": pesos, "duracao": {"min": dmin, "max": dmax},
-            "conteudo": conteudo}
+    duracao = {"min": dmin, "max": dmax}
+    if preset:
+        duracao["preset"] = preset
+    return {"nome": nome, "gatilhos": gatilhos, "pesos": pesos, "duracao": duracao, "conteudo": conteudo}
 
 
 # ------------------------------------------------------------------ API do módulo
@@ -234,7 +264,13 @@ def excluir(pid):
         os.remove(_arquivo(pid))
 
 
+def duracao_do_canal(cfg):
+    """(mín, máx) em segundos dos cortes do canal = duração do perfil do JOGO atual."""
+    d = carregar(((cfg or {}).get("canal") or {}).get("jogo"))["duracao"]
+    return float(d["min"]), float(d["max"])
+
+
 def para_ui():
     return {"itens": listar(), "tipos": [{"id": t, "rotulo": ROTULOS_TIPO[t]} for t in TIPOS],
             "conteudos": [{"id": c, "rotulo": ROTULOS_CONTEUDO[c]} for c in CONTEUDOS],
-            "duracao": {"min": DURACAO_MIN, "max": DURACAO_MAX}}
+            "duracao": {"min": DURACAO_MIN, "max": DURACAO_MAX}, "duracaoPresets": DURACAO_PRESETS}

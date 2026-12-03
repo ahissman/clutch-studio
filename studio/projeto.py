@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Projeto de candidatos (fase A — "Real Vision" local): a partir da transcrição e
-dos sinais de áudio/vídeo do motor, gera janelas de 45–75 s alinhadas a frases,
+dos sinais de áudio/vídeo do motor, gera janelas (duração do perfil do jogo) alinhadas a frases,
 pontua cada uma (score 0–100 explicável), tira sobreposições e guarda tudo em
 `candidatos_<id>.json` na pasta da execução. Também guarda as decisões do usuário
 (aprovar/rejeitar/ajustar) e monta o `plano` do checkpoint com os aprovados.
@@ -14,7 +14,7 @@ import statistics
 import threading
 
 from . import cortes as mod_cortes
-from . import layouts, lexico
+from . import layouts, lexico, perfis
 
 _lock = threading.RLock()
 VERSAO_CANDIDATOS = 1
@@ -307,8 +307,9 @@ def _sobreposicao(a, b):
 def gerar(cfg, trans, sa, sv, duracao_total):
     """Candidatos pontuados, sem sobreposição (> 40 %), distribuídos pelo vídeo."""
     sel = cfg.get("selecao") or {}
-    dmin = float(sel.get("duracaoMin") or 45)
-    dmax = float(sel.get("duracaoMax") or 75)
+    # GameClipOS: a duração vem do PERFIL DO JOGO (Configurações → Perfil do canal → Jogo atual);
+    # os campos antigos selecao.duracaoMin/Max (45–75 s, de podcast) não são mais usados
+    dmin, dmax = perfis.duracao_do_canal(cfg)
     por_hora = float(sel.get("candidatosPorHora") or 22)
     pesos_grupo = sel.get("pesos") or {}
     frases = frases_de(trans)
@@ -317,7 +318,8 @@ def gerar(cfg, trans, sa, sv, duracao_total):
         raise RuntimeError("transcrição sem frases — nada para analisar")
     dur_total = float(duracao_total or frases[-1]["end"])
     globais = _globais(sa, sv)
-    janelas = gerar_janelas(frases, dmin, dmax)
+    # cortes curtos (10–20 s) precisam de inícios mais próximos que os 15 s do podcast
+    janelas = gerar_janelas(frases, dmin, dmax, passo_min=max(4.0, min(15.0, dmin * 0.5)))
     if not janelas:   # vídeo muito curto: uma janela com tudo
         janelas = [(0, len(frases) - 1)]
     cands = []

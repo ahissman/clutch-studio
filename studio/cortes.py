@@ -8,7 +8,7 @@ __QTD__ é resolvido por último (no podcast depende do total de blocos)."""
 import datetime as dt
 import re
 
-from . import ia
+from . import ia, perfis
 from .apis import ErroApi
 
 PROMPT = ("Você é um especialista em crescimento de canais no YouTube, focado no nicho e no estilo do canal abaixo.\n\n"
@@ -18,7 +18,7 @@ PROMPT = ("Você é um especialista em crescimento de canais no YouTube, focado 
           "Seu trabalho é analisar a transcrição de um vídeo e identificar __QTD__ trechos ideais para YouTube Shorts "
           "virais e/ou polêmicos. Se o vídeo for longo, distribua os trechos ao longo do vídeo INTEIRO (começo, meio e fim).\n\n"
           "Critérios obrigatórios para selecionar os trechos:\n"
-          "- Duração entre 45 e 73 segundos\n"
+          "- Duração entre __DMIN__ e __DMAX__ segundos\n"
           "- Começo impactante: uma afirmação forte, dado surpreendente, pergunta provocadora ou revelação — algo que prenda em 2 segundos\n"
           "- Conteúdo completo e independente: funciona sem contexto do vídeo principal\n"
           "- Entrega uma dica prática, um insight ou uma virada de mentalidade\n"
@@ -62,6 +62,8 @@ def montar_prompt(cfg, qtd):
     for chave, campo in (("__NICHO__", "nicho"), ("__PUBLICO__", "publico"), ("__TOM__", "tom"),
                          ("__LINGUAGEM__", "linguagem"), ("__TEMAS__", "temas"), ("__HASHTAGS__", "hashtags")):
         p = p.replace(chave, str(c.get(campo) or ""))
+    dmin, dmax = perfis.duracao_do_canal(cfg)   # GameClipOS: duração do perfil do jogo
+    p = p.replace("__DMIN__", str(int(dmin))).replace("__DMAX__", str(int(dmax)))
     return p.replace("__QTD__", str(qtd))
 
 

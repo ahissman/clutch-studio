@@ -945,6 +945,8 @@ function preencherPerfilJogo() {
   $("#pj-gatilhos").value = (p.gatilhos || []).join(", ");
   $("#pj-dmin").value = p.duracao.min;
   $("#pj-dmax").value = p.duracao.max;
+  presetClicado = "";
+  renderPresetsDuracao();
   $("#pj-pesos").innerHTML = perfisMeta.tipos.map((t) => {
     const v = Number((p.pesos || {})[t.id] ?? 1).toFixed(1);
     return `<label class="pj-peso">${escapa(t.rotulo)}
@@ -964,15 +966,54 @@ function coletarPerfilJogo() {
     nome: perfilJogo ? perfilJogo.nome : "",
     conteudo: $("#pj-conteudo").value,
     gatilhos: $("#pj-gatilhos").value,
-    duracao: { min: parseInt($("#pj-dmin").value || "0", 10), max: parseInt($("#pj-dmax").value || "0", 10) },
+    duracao: { min: parseInt($("#pj-dmin").value || "0", 10), max: parseInt($("#pj-dmax").value || "0", 10),
+               preset: presetDuracaoAtivo() },
     pesos,
   };
 }
+
+/* atalhos de duração: o clique preenche mín/máx; o botão fica aceso enquanto os números baterem */
+function presetDuracaoAtivo() {
+  const lista = (perfisMeta || {}).duracaoPresets || [];
+  const mn = parseInt($("#pj-dmin").value || "0", 10), mx = parseInt($("#pj-dmax").value || "0", 10);
+  const salvo = ((perfilJogo || {}).duracao || {}).preset;
+  const bate = lista.filter((p) => p.min === mn && p.max === mx);
+  // "TikTok" e "Gancho + desfecho" podem ter os mesmos números: prefere o que foi clicado/salvo
+  const escolhido = bate.find((p) => p.id === presetClicado) || bate.find((p) => p.id === salvo) || bate[0];
+  return escolhido ? escolhido.id : "";
+}
+let presetClicado = "";
+
+function renderPresetsDuracao() {
+  const caixa = $("#pj-dur-presets");
+  const lista = (perfisMeta || {}).duracaoPresets || [];
+  if (!caixa || !lista.length) return;
+  const ativo = presetDuracaoAtivo();
+  const linha = (grupo, rotulo) => `<div class="pj-dur-linha"><span class="rot">${rotulo}</span>` +
+    lista.filter((p) => p.grupo === grupo).map((p) =>
+      `<button type="button" class="pj-dur-chip${p.id === ativo ? " ativo" : ""}" data-preset="${p.id}" title="${escapa(p.dica)}">` +
+      `${escapa(p.rotulo)}<span class="seg">· ${p.min}–${p.max} s</span></button>`).join("") + `</div>`;
+  const atual = lista.find((p) => p.id === ativo);
+  caixa.innerHTML = linha("plataforma", "Para qual plataforma?") + linha("momento", "Ou pelo tipo de momento:") +
+    `<p class="pj-dur-dica">${atual ? "💡 " + escapa(atual.dica) : "✏️ duração personalizada — ou clique num atalho acima"}</p>`;
+}
+$("#pj-dur-presets").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-preset]");
+  if (!b) return;
+  const p = ((perfisMeta || {}).duracaoPresets || []).find((x) => x.id === b.dataset.preset);
+  if (!p) return;
+  presetClicado = p.id;
+  $("#pj-dmin").value = p.min;
+  $("#pj-dmax").value = p.max;
+  renderPresetsDuracao();
+  marcarPjSujo();
+});
 
 function marcarPjSujo() { pjSujo = true; $("#pj-status").textContent = "alterações não salvas"; }
 $("#perfil-jogo").addEventListener("input", (e) => {
   if (e.target.id === "sel-jogo" || e.target.id === "pj-novo-nome") return;
   if (e.target.type === "range") e.target.nextElementSibling.textContent = Number(e.target.value).toFixed(1);
+  if (e.target.id === "pj-dmin" || e.target.id === "pj-dmax") { presetClicado = ""; renderPresetsDuracao(); }
   marcarPjSujo();
 });
 

@@ -3,6 +3,19 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Duração dos cortes pelo perfil do jogo (adianta parte da Etapa 4)
+- `studio/perfis.py`: 8 atalhos de duração (`DURACAO_PRESETS`) — por plataforma: TikTok 15–35 s,
+  Reels 10–30 s, Shorts 20–45 s, As 3 20–35 s; por tipo de momento: Um momento só 10–20 s,
+  Gancho + desfecho 20–35 s, Mini-história 35–60 s, Compilado 45–90 s. O botão escolhido fica em
+  `duracao.preset` (só para acender o botão; quem manda são os números mín/máx). `duracao_do_canal(cfg)`.
+- `studio/projeto.py`: os candidatos usam a **duração do perfil do jogo** (antes: 45–75 s fixos de podcast)
+  e começam a cada metade da duração mínima (cortes curtos não ficam de fora).
+- `studio/cortes.py`: o texto para a IA diz "entre <mín> e <máx> segundos" do jogo (antes: "45 e 73").
+- Interface: atalhos com o tempo no nome em Perfil do canal → 🎮 Jogo atual (dica ao lado do botão aceso;
+  número editado à mão = personalizado). Em Seleção dos trechos os campos antigos de duração viraram um
+  aviso com link "ir para lá →".
+- Teste no clipe de 22/11 (perfil Genérico 15–45 s): 2 candidatos (15 s e 24 s) em vez de 1 de 37 s.
+
 ## Interface — títulos em destaque + busca (Ctrl+F)
 - `web/style.css`: títulos das seções (Perfil do canal, Seleção dos trechos, Cortes…) maiores, brancos,
   com barra roxa e linha embaixo; subtítulos (Transcrição, Faixas de áudio…) em roxo claro com barrinha.
