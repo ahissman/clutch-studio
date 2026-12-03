@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clutch Studio · prévia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --ground:#0E1013; --surface:#16191E; --raised:#1E2228; --line:#2B3038; --line-soft:#22262D;
+  --text:#F2F0EA; --muted:#9BA1AA; --faint:#6B717A;
+  --clutch:#C8F031; --clutch-ink:#141A05; --clutch-soft:rgba(200,240,49,.12);
+  --flare:#FF6B4A; --flare-soft:rgba(255,107,74,.14);
+  --voz:#5AB4FF; --jogo:#FF6B4A; --imagem:#C8F031;
+  --ok:#3DD68C; --warn:#F5B83D; --err:#FF5D5D;
+  --r:10px; --r-sm:7px;
+  --shadow:0 10px 30px -12px rgba(0,0,0,.6), 0 2px 6px rgba(0,0,0,.35);
+  --ease:cubic-bezier(.16,1,.3,1);
+  --display:"Barlow Condensed","Bahnschrift",system-ui,sans-serif;
+  --ui:"Figtree","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--ground);color:var(--text);font:400 14px/1.5 var(--ui);-webkit-font-smoothing:antialiased;display:flex;overflow:hidden}
+::selection{background:var(--clutch);color:var(--clutch-ink)}
+*{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+:focus-visible{outline:2px solid var(--clutch);outline-offset:2px;border-radius:6px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+input,select,textarea{font:inherit;color:var(--text);caret-color:var(--clutch)}
+h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.01em;margin:0;line-height:1.1;text-wrap:balance}
+.ico{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.num{font-variant-numeric:tabular-nums}
+
+/* ── barra lateral ─────────────────────────────────── */
+.rail{width:236px;flex:none;background:var(--surface);border-right:1px solid var(--line-soft);display:flex;flex-direction:column;padding:18px 12px 14px}
+.marca{display:flex;align-items:center;gap:10px;padding:2px 8px 20px}
+.marca svg{width:30px;height:30px}
+.marca b{font-family:var(--display);font-size:22px;letter-spacing:.02em;line-height:1}
+.marca small{display:block;color:var(--muted);font-size:11px;font-family:var(--ui);letter-spacing:0;font-weight:500;margin-top:2px}
+.grupo{color:var(--faint);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;padding:14px 10px 6px}
+.nav{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:var(--r-sm);color:var(--muted);font-weight:500;text-align:left;transition:background .15s,color .15s}
+.nav:hover{background:var(--raised);color:var(--text)}
+.nav.ativo{background:var(--clutch-soft);color:var(--clutch)}
+.nav .badge{margin-left:auto;background:var(--flare);color:#1a0a05;font-size:11px;font-weight:700;border-radius:99px;padding:0 7px;line-height:18px}
+.rail .espaco{flex:1}
+.coach{background:var(--raised);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:10px}
+.coach p{margin:0 0 8px;color:var(--muted);font-size:12.5px}
+.coach strong{display:block;font-size:13px;margin-bottom:2px}
+.barrinha{height:5px;background:var(--line);border-radius:9px;overflow:hidden;margin:8px 0 10px}
+.barrinha i{display:block;height:100%;width:33%;background:var(--clutch);border-radius:9px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:var(--r-sm);padding:9px 14px;font-weight:600;transition:background .15s,transform .1s,border-color .15s}
+.btn:active{transform:scale(.98)}
+.btn-pri{background:var(--clutch);color:var(--clutch-ink)}
+.btn-pri:hover{background:#D6F75A}
+.btn-sec{background:var(--raised);border:1px solid var(--line)}
+.btn-sec:hover{border-color:#3a414b}
+.btn-gh{color:var(--muted)}
+.btn-gh:hover{color:var(--text);background:var(--raised)}
+.btn-full{width:100%}
+.btn-lg{padding:12px 20px;font-size:15px}
+
+/* ── área principal ────────────────────────────────── */
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.topo{display:flex;align-items:center;gap:12px;padding:14px 28px;border-bottom:1px solid var(--line-soft);background:rgba(14,16,19,.85);backdrop-filter:blur(8px)}
+.topo h1{font-size:26px}
+.topo .sub{color:var(--muted);font-size:13px}
+.topo .respiro{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:12px;color:var(--muted)}
+.chip .ponto{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.rolo{flex:1;overflow:auto;padding:24px 28px 60px}
+.view{max-width:1180px;margin:0 auto;animation:entra .35s var(--ease) both}
+@keyframes entra{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.bloco{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--r);padding:20px}
+.bloco h2{font-size:21px;margin-bottom:4px}
+.dica{color:var(--muted);font-size:13px;margin:4px 0 0}
+.dica-box{display:flex;gap:10px;align-items:flex-start;background:var(--clutch-soft);border:1px solid rgba(200,240,49,.25);color:#E4F7A6;border-radius:var(--r-sm);padding:10px 12px;font-size:13px;margin-top:14px}
+.dica-box .ico{color:var(--clutch);margin-top:1px}
+.grade2{display:grid;grid-template-columns:1.35fr 1fr;gap:18px}
+.grade-3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+
+/* ── início ─────────────────────────────────────────── */
+.ola{font-size:15px;color:var(--muted);margin:0 0 18px}
+.ola b{color:var(--text);font-weight:600}
+.solta{margin-top:16px;border:1.5px dashed #3a414b;border-radius:var(--r);padding:26px;display:flex;align-items:center;gap:18px;transition:border-color .15s,background .15s}
+.solta:hover{border-color:var(--clutch);background:var(--clutch-soft)}
+.solta .circ{width:52px;height:52px;border-radius:50%;background:var(--clutch);color:var(--clutch-ink);display:grid;place-items:center;flex:none}
+.solta .circ .ico{width:24px;height:24px}
+.solta b{font-size:16px}
+.ou{display:flex;gap:8px;margin-top:12px}
+.ou input{flex:1;background:var(--ground);border:1px solid var(--line);border-radius:var(--r-sm);padding:9px 12px}
+.rascunho{display:flex;gap:14px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:var(--r);margin-top:12px;background:var(--raised)}
+.rascunho img{width:96px;height:54px;object-fit:cover;border-radius:6px}
+.rascunho .t{font-weight:600}
+.rascunho .s{color:var(--muted);font-size:12.5px}
+.aprendi li{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line-soft);font-size:13.5px}
+.aprendi li:first-child{border-top:0}
+.aprendi ul{list-style:none;margin:10px 0 0;padding:0}
+.aprendi .ico{color:var(--clutch);margin-top:2px}
+.aprendi small{display:block;color:var(--muted)}
+.prontos-strip{display:flex;gap:12px;margin-top:12px;overflow:auto;padding-bottom:4px}
+.mini-short{width:118px;flex:none}
+.mini-short .cap{aspect-ratio:9/16;border-radius:8px;background-size:cover;background-position:center;position:relative;overflow:hidden}
+.mini-short .cap span{position:absolute;left:6px;right:6px;bottom:30%;text-align:center;font:900 12px/1.1 "Arial Black",sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
+.mini-short .cap em{color:#FFE14A;font-style:normal}
+.mini-short p{margin:6px 0 0;font-size:12px;color:var(--muted);line-height:1.3}
+
+/* ── fita de momentos (a assinatura) ───────────────── */
+.fita{position:relative;height:56px;background:linear-gradient(180deg,#191c21,#121418);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:12px}
+.fita .tick{position:absolute;bottom:0;width:3px;border-radius:2px 2px 0 0;opacity:.85}
+.fita .faixa{position:absolute;top:0;bottom:0;background:rgba(200,240,49,.10);border-left:2px solid var(--clutch);border-right:2px solid var(--clutch);cursor:ew-resize}
+.fita .faixa b{position:absolute;top:4px;left:6px;font-size:11px;color:var(--clutch);font-weight:600}
+.regua{display:flex;justify-content:space-between;color:var(--faint);font-size:11px;margin-top:4px}
+.legenda-cores{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:8px}
+.legenda-cores i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+
+/* ── assistente de novo vídeo ───────────────────────── */
+.passos{display:flex;gap:6px;margin-bottom:18px}
+.passo{flex:1;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--r-sm);background:var(--surface);border:1px solid var(--line-soft);color:var(--muted);text-align:left;font-weight:500;font-size:13px}
+.passo .n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--raised);font-weight:700;font-size:12px;flex:none}
+.passo.feito .n{background:var(--ok);color:#06210f}
+.passo.atual{border-color:var(--clutch);color:var(--text)}
+.passo.atual .n{background:var(--clutch);color:var(--clutch-ink)}
+.rodape-passo{display:flex;align-items:center;gap:10px;margin-top:18px}
+.rodape-passo .salvo{color:var(--muted);font-size:12.5px;display:flex;align-items:center;gap:6px}
+.campo{margin-top:16px}
+.campo>label,.rot{display:block;font-weight:600;font-size:13.5px;margin-bottom:6px}
+.campo .dica{margin-top:6px}
+.inp{width:100%;background:var(--ground);border:1px solid var(--line);border-radius:var(--r-sm);padding:9px 12px}
+.inp:focus{border-color:var(--clutch);outline:none}
+.seg{display:inline-flex;background:var(--ground);border:1px solid var(--line);border-radius:9px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{white-space:nowrap}
+.seg button{padding:7px 14px;border-radius:6px;color:var(--muted);font-weight:500}
+.seg button.on{background:var(--raised);color:var(--text);box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 1px 3px rgba(0,0,0,.4)}
+.escolha{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.op{display:flex;gap:12px;text-align:left;padding:14px;border:1px solid var(--line);border-radius:var(--r);background:var(--ground);transition:border-color .15s,background .15s}
+.op:hover{border-color:#3a414b}
+.op.on{border-color:var(--clutch);background:var(--clutch-soft)}
+.op .ico{width:22px;height:22px;color:var(--clutch);margin-top:1px}
+.op b{display:block;margin-bottom:2px}
+.op span{color:var(--muted);font-size:12.5px}
+.refs{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+.ref{display:grid;grid-template-columns:1fr 210px 32px;gap:8px}
+.chave{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid var(--line-soft)}
+.chave:first-of-type{border-top:0}
+.chave .txt{flex:1}
+.chave .txt b{display:block;font-weight:600}
+.chave .txt span{color:var(--muted);font-size:12.5px}
+.sw{width:38px;height:22px;border-radius:99px;background:var(--line);position:relative;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#cfd3d9;transition:transform .2s var(--ease)}
+.sw.on{background:var(--clutch)}
+.sw.on::after{transform:translateX(16px);background:var(--clutch-ink)}
+.tag-exp{font-size:10.5px;font-weight:700;color:var(--warn);border:1px solid rgba(245,184,61,.4);border-radius:4px;padding:0 5px;margin-left:6px;vertical-align:1px}
+.layouts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:8px}
+.lay{border:1px solid var(--line);border-radius:var(--r-sm);padding:8px;background:var(--ground);text-align:center;font-size:12px;color:var(--muted)}
+.lay.on{border-color:var(--clutch);color:var(--text)}
+.lay .fig{aspect-ratio:9/16;max-height:92px;margin:0 auto 6px;border-radius:4px;background:#2a2f37;display:flex;flex-direction:column;gap:2px;padding:2px;overflow:hidden}
+.lay .fig i{flex:1;border-radius:2px;background:#3d4450}
+.lay .fig i.j{background:linear-gradient(135deg,#556,#334)}
+.lay .fig i.c{flex:.55;background:#6a5a4c}
+.intervalo{display:flex;align-items:center;gap:10px}
+.intervalo .inp{width:80px;text-align:center}
+
+/* ── legenda: prévia ao vivo ───────────────────────── */
+.leg{display:grid;grid-template-columns:1fr 330px;gap:22px;align-items:start}
+.presets{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.preset{border:1px solid var(--line);border-radius:var(--r-sm);background:#20242b url(quadro2.jpg) center/cover;height:74px;position:relative;overflow:hidden}
+.preset::before{content:"";position:absolute;inset:0;background:rgba(10,12,14,.55)}
+.preset span{position:relative;display:block;padding-top:16px;font:900 14px/1 "Arial Black",sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
+.preset small{position:absolute;left:0;right:0;bottom:5px;font-size:11px;color:#dfe3e8;font-family:var(--ui)}
+.preset.on{border-color:var(--clutch);box-shadow:0 0 0 1px var(--clutch)}
+.cores{display:flex;gap:8px}
+.cor{width:26px;height:26px;border-radius:50%;border:2px solid transparent}
+.cor.on{border-color:var(--text)}
+.celular{position:sticky;top:0}
+.tela9{width:300px;aspect-ratio:9/16;margin:0 auto;border-radius:26px;border:7px solid #050607;box-shadow:var(--shadow),0 0 0 1px #2b3038;position:relative;overflow:hidden;background:#000 url(quadro1.jpg) center/cover}
+.tela9 .seguro{position:absolute;background:repeating-linear-gradient(135deg,rgba(255,93,93,.22) 0 6px,rgba(255,93,93,.08) 6px 12px);border:1px dashed rgba(255,93,93,.6);transition:all .3s var(--ease)}
+.tela9 .seguro span{position:absolute;font-size:9.5px;color:#ffd2d2;background:rgba(0,0,0,.55);padding:1px 5px;border-radius:3px;left:4px;top:4px;white-space:nowrap}
+.tela9 .topo-txt{position:absolute;left:8%;right:8%;top:19%;text-align:center;font:900 15px/1.15 "Arial Black",sans-serif;color:#fff;text-shadow:0 0 4px #000,0 0 4px #000}
+.tela9 .cap{position:absolute;left:6%;right:6%;top:61%;text-align:center;color:#fff;transition:all .2s}
+.tela9 .cap .w{display:inline-block;margin:0 .12em;transition:transform .12s,color .12s}
+.tela9 .cap .w.dz{transform:scale(1.12)}
+.ui-fake{position:absolute;right:8px;bottom:22%;display:flex;flex-direction:column;gap:14px;opacity:.85}
+.ui-fake i{width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.85)}
+.ui-fake2{position:absolute;left:10px;bottom:8%;right:60px}
+.ui-fake2 i{display:block;height:7px;border-radius:4px;background:rgba(255,255,255,.75);margin-top:5px}
+.plataformas{display:flex;justify-content:center;margin:12px 0 6px}
+.nota-seg{text-align:center;color:var(--muted);font-size:12px;margin:0 10px}
+.nota-seg b{color:#ff9d9d;font-weight:600}
+
+/* ── revisar ───────────────────────────────────────── */
+.rev{display:grid;grid-template-columns:280px 1fr 300px;gap:18px;align-items:start}
+.lista-cand{display:flex;flex-direction:column;gap:6px;max-height:640px;overflow:auto}
+.cand{display:flex;gap:10px;align-items:center;padding:8px;border-radius:var(--r-sm);border:1px solid transparent;text-align:left}
+.cand:hover{background:var(--raised)}
+.cand.on{border-color:var(--clutch);background:var(--clutch-soft)}
+.cand img{width:64px;height:36px;object-fit:cover;border-radius:4px}
+.cand .t{font-weight:600;font-size:13px;line-height:1.25}
+.cand .s{font-size:11.5px;color:var(--muted)}
+.nota{font-family:var(--display);font-weight:700;font-size:20px;margin-left:auto;color:var(--clutch)}
+.cand.ap{opacity:.55}.cand.ap .nota{color:var(--ok)}
+.cand.rj{opacity:.4}.cand.rj .nota{color:var(--err)}
+.player{display:flex;flex-direction:column;align-items:center}
+.player .tela9{width:290px}
+.acoes{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;justify-content:center}
+.kbd{font-size:11px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;color:var(--muted);font-weight:600;margin-left:2px}
+.btn-ok{background:rgba(61,214,140,.14);color:#8ff0bf;border:1px solid rgba(61,214,140,.4)}
+.btn-no{background:rgba(255,93,93,.12);color:#ffaaaa;border:1px solid rgba(255,93,93,.4)}
+.porque{margin-top:10px}
+.porque li{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line-soft);font-size:13px}
+.porque ul{list-style:none;padding:0;margin:0}
+.big-nota{font-family:var(--display);font-size:54px;line-height:1;color:var(--clutch)}
+.spark{width:100%;height:46px;margin-top:10px}
+
+/* ── listas ─────────────────────────────────────────── */
+.tabela{width:100%;border-collapse:collapse}
+.tabela th{text-align:left;font-weight:600;font-size:12px;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line)}
+.tabela td{padding:10px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+.tabela img{width:40px;height:71px;object-fit:cover;border-radius:5px;display:block}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600}
+.st i{width:7px;height:7px;border-radius:50%}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px}
+.ia-card{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--ground);margin-top:10px}
+.ia-card b{display:block}
+.ia-card span{font-size:12.5px;color:var(--muted)}
+.ia-card .st{margin-left:auto}
+
+/* ── assistente (gaveta) e tutorial ─────────────────── */
+.gaveta{position:fixed;right:18px;bottom:18px;width:340px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);z-index:40;animation:sobe .3s var(--ease) both}
+@keyframes sobe{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.gaveta header{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line-soft)}
+.gaveta header b{font-family:var(--display);font-size:19px}
+.gaveta header button{margin-left:auto}
+.gaveta ol{list-style:none;margin:0;padding:8px 10px 12px}
+.gaveta li{display:flex;gap:10px;padding:9px 6px;border-radius:8px;align-items:flex-start}
+.gaveta li .n{width:22px;height:22px;border-radius:50%;background:var(--raised);display:grid;place-items:center;font-size:11px;font-weight:700;flex:none}
+.gaveta li.feito .n{background:var(--ok);color:#06210f}
+.gaveta li.agora{background:var(--clutch-soft)}
+.gaveta li.agora .n{background:var(--clutch);color:var(--clutch-ink)}
+.gaveta li b{display:block;font-size:13.5px}
+.gaveta li span{color:var(--muted);font-size:12.5px}
+.gaveta li .btn{padding:4px 10px;font-size:12px;margin-top:6px}
+.holofote{position:fixed;z-index:35;pointer-events:none;border-radius:12px;box-shadow:0 0 0 3px var(--clutch),0 0 0 9999px rgba(5,6,8,.62);transition:all .35s var(--ease)}
+.fundo{position:fixed;inset:0;background:rgba(5,6,8,.7);z-index:50;display:grid;place-items:center;animation:entra .25s var(--ease)}
+.modal{width:560px;max-width:calc(100vw - 40px);background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.modal .arte{height:190px;background:linear-gradient(180deg,rgba(14,16,19,0) 30%,var(--surface)),url(quadro2.jpg) center/cover;position:relative}
+.modal .arte .etq{position:absolute;left:24px;bottom:12px;font-family:var(--display);font-size:15px;color:var(--clutch)}
+.modal .corpo{padding:6px 24px 20px}
+.modal h3{font-size:26px;margin:4px 0 8px}
+.modal p{color:#cfd3d9;margin:0 0 6px}
+.modal footer{display:flex;align-items:center;gap:8px;padding:14px 24px;border-top:1px solid var(--line-soft)}
+.bolinhas{display:flex;gap:6px;margin-right:auto}
+.bolinhas i{width:8px;height:8px;border-radius:50%;background:var(--line);transition:background .2s,width .2s}
+.bolinhas i.on{background:var(--clutch);width:20px;border-radius:9px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:10px 16px;box-shadow:var(--shadow);z-index:60;display:flex;gap:10px;align-items:center;animation:sobe .25s var(--ease)}
+.faixa-previa{background:var(--flare-soft);color:#ffc4b5;border-bottom:1px solid rgba(255,107,74,.3);font-size:12.5px;text-align:center;padding:5px}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M12 9v6M9 12h6"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M4 7.5 12 4l8 3.5v9L12 20l-8-3.5z"/><path d="m4 7.5 8 3.5 8-3.5M12 11v9"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M4.5 4.5l1.7 1.7M17.8 17.8l1.7 1.7M2.8 12h2.4M18.8 12h2.4M4.5 19.5l1.7-1.7M17.8 6.2l1.7-1.7"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.1-2.4 3.7M12 17.2v.1"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5 13.8 9l5.7 1.8-5.7 1.9L12 18.5l-1.8-5.8L4.5 10.8 10.2 9z"/><path d="M19 3v3M17.5 4.5h3"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+  <symbol id="i-cut" viewBox="0 0 24 24"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M8.2 15 18 4M15.8 15 6 4"/></symbol>
+  <symbol id="i-brain" viewBox="0 0 24 24"><path d="M9 4.5a3 3 0 0 0-3 3v.3A3 3 0 0 0 4 10.6a3 3 0 0 0 1 4.4A3 3 0 0 0 9 19.5V4.5zM15 4.5a3 3 0 0 1 3 3v.3a3 3 0 0 1 2 2.8 3 3 0 0 1-1 4.4 3 3 0 0 1-4 4.5V4.5z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4.5 4.5 0 0 1-.5 9z"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.1"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+</svg>
+
+<!-- ═════════════ barra lateral ═════════════ -->
+<aside class="rail">
+  <div class="marca">
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <rect x="1" y="1" width="30" height="30" rx="8" fill="#C8F031"/>
+      <path d="M21.5 9.5a8 8 0 1 0 0 13" fill="none" stroke="#141A05" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M15 12.5v7l5.5-3.5z" fill="#141A05"/>
+    </svg>
+    <div><b>CLUTCH STUDIO</b><small>cortes de gameplay</small></div>
+  </div>
+
+  <div class="grupo">Criar</div>
+  <button class="nav ativo" data-v="inicio"><svg class="ico"><use href="#i-home"/></svg>Início</button>
+  <button class="nav" data-v="novo" id="nav-novo"><svg class="ico"><use href="#i-plus"/></svg>Novo vídeo</button>
+  <div class="grupo">Trabalho</div>
+  <button class="nav" data-v="revisar"><svg class="ico"><use href="#i-eye"/></svg>Revisar<span class="badge num">12</span></button>
+  <button class="nav" data-v="prontos"><svg class="ico"><use href="#i-box"/></svg>Prontos</button>
+  <button class="nav" data-v="agenda"><svg class="ico"><use href="#i-cal"/></svg>Agenda</button>
+  <div class="grupo">Ajustes</div>
+  <button class="nav" data-v="canal"><svg class="ico"><use href="#i-user"/></svg>Meu canal</button>
+  <button class="nav" data-v="programa"><svg class="ico"><use href="#i-gear"/></svg>Programa</button>
+
+  <div class="espaco"></div>
+  <div class="coach" id="coach">
+    <strong>Assistente</strong>
+    <p>Do vídeo até o Short pronto, um passo por vez.</p>
+    <div class="barrinha"><i></i></div>
+    <button class="btn btn-pri btn-full" id="abrir-assistente"><svg class="ico"><use href="#i-spark"/></svg>Me guia</button>
+  </div>
+  <button class="btn btn-sec btn-full" id="abrir-tutorial"><svg class="ico"><use href="#i-help"/></svg>Tutorial</button>
+</aside>
+
+<!-- ═════════════ principal ═════════════ -->
+<div class="main">
+  <div class="faixa-previa">PRÉVIA para aprovação: os dados são de exemplo e os botões não cortam nada de verdade.</div>
+  <header class="topo">
+    <div><h1 id="titulo">Início</h1><div class="sub" id="subtitulo">Canal Yogui · GTA 6</div></div>
+    <span class="respiro"></span>
+    <span class="chip"><span class="ponto"></span>pronto para cortar</span>
+  </header>
+  <div class="rolo" id="rolo">
+
+  <!-- ─────────── INÍCIO ─────────── -->
+  <section class="view" data-view="inicio">
+    <p class="ola">Boa noite, <b>Yogui</b>. 12 cortes esperam sua revisão.</p>
+    <div class="grade2">
+      <div class="bloco" id="alvo-novo">
+        <h2>Novo vídeo</h2>
+        <p class="dica">Solte a gravação do OBS aqui. O app acha os melhores momentos e te mostra antes de cortar.</p>
+        <button class="solta" style="width:100%;text-align:left" data-ir="novo">
+          <span class="circ"><svg class="ico"><use href="#i-up"/></svg></span>
+          <span><b>Escolher a gravação</b><br><span class="dica" style="margin:0">ou arraste o arquivo .mp4 para cá</span></span>
+        </button>
+        <div class="ou">
+          <input placeholder="…ou cole um link do YouTube/Twitch" aria-label="link do vídeo">
+          <button class="btn btn-sec" data-ir="novo"><svg class="ico"><use href="#i-link"/></svg>Usar link</button>
+        </div>
+        <div class="rascunho">
+          <img src="quadro3.jpg" alt="">
+          <div style="flex:1"><div class="t">Rascunho: academia + perseguição</div><div class="s">59 min · parou em <b style="color:var(--text)">4 · Legenda</b> · salvo há 2 h</div></div>
+          <button class="btn btn-pri" data-ir="novo" data-passo="4">Continuar</button>
+        </div>
+      </div>
+      <div class="bloco aprendi">
+        <h2>Aprendido com você</h2>
+        <p class="dica">Vem das suas decisões (aprovar, rejeitar, ajustar). Nada muda sozinho: você confirma.</p>
+        <ul>
+          <li><svg class="ico"><use href="#i-brain"/></svg><div>Prefere cortes de <b>28 a 35 s</b><small>em 41 aprovados</small></div></li>
+          <li><svg class="ico"><use href="#i-cut"/></svg><div>Começa o corte <b>1,2 s mais tarde</b> que o app<small>em 9 ajustes · aplicar daqui pra frente?</small></div></li>
+          <li><svg class="ico"><use href="#i-film"/></svg><div>Aprova mais com <b>impacto do jogo</b> (+60%)<small>peso "jogo" 1,0 → 1,6 sugerido</small></div></li>
+          <li><svg class="ico"><use href="#i-eye"/></svg><div>Legenda <b>Gameplay</b> com destaque amarelo<small>usada em 18 de 20 Shorts</small></div></li>
+        </ul>
+        <button class="btn btn-sec" data-ir="canal" style="margin-top:8px">Ver e confirmar</button>
+      </div>
+    </div>
+    <div class="bloco" style="margin-top:18px">
+      <div style="display:flex;align-items:end;gap:10px"><h2>Prontos para postar</h2><span class="dica" style="margin:0 0 2px">últimos 5</span><span style="flex:1"></span><button class="btn btn-gh" data-ir="prontos">ver todos</button></div>
+      <div class="prontos-strip" id="strip"></div>
+    </div>
+  </section>
+
+  <!-- ─────────── NOVO VÍDEO ─────────── -->
+  <section class="view" data-view="novo" hidden>
+    <nav class="passos" id="passos"></nav>
+
+    <!-- 1 vídeo -->
+    <div class="bloco passo-p" data-p="1">
+      <h2>1 · Qual vídeo?</h2>
+      <p class="dica">Primeiro diga o que você tem: uma gravação longa ou clipes que já editou.</p>
+      <div class="escolha" id="tipo-fonte">
+        <button class="op on" data-tipo="longo"><svg class="ico"><use href="#i-film"/></svg><span><b>Gravação longa</b><span>Live ou gameplay inteira. O app acha os momentos e corta.</span></span></button>
+        <button class="op" data-tipo="editados"><svg class="ico"><use href="#i-cut"/></svg><span><b>Clipes já editados</b><span>Você já cortou. O app junta ou só limpa.</span></span></button>
+      </div>
+      <div id="sub-editados" hidden>
+        <div class="campo"><span class="rot">O que fazer com os clipes?</span>
+          <div class="escolha">
+            <button class="op on"><svg class="ico"><use href="#i-film"/></svg><span><b>Compilado</b><span>Melhores momentos, engraçados, Top fails ou da semana, num vídeo só.</span></span></button>
+            <button class="op"><svg class="ico"><use href="#i-cut"/></svg><span><b>Tirar o que sobra</b><span>Corta silêncios, "é… hã" e partes paradas. Mantém a sua edição.</span></span></button>
+          </div>
+        </div>
+      </div>
+      <div class="campo">
+        <label>Arquivo ou link</label>
+        <div class="ou" style="margin-top:0"><input class="inp" value="C:\Users\…\Videos\2026-12-01 07-37-51.mp4" aria-label="vídeo"><button class="btn btn-sec"><svg class="ico"><use href="#i-folder"/></svg>Procurar</button></div>
+        <p class="dica">4 faixas de áudio encontradas: voz na faixa 2, jogo na faixa 3. A legenda sai só da sua voz.</p>
+      </div>
+      <div class="campo">
+        <label>Links de referência <span class="dica" style="font-weight:400">(opcional)</span></label>
+        <div class="refs" id="refs">
+          <div class="ref"><input class="inp" value="https://youtube.com/shorts/…" aria-label="link"><select class="inp"><option>Estilo: quero parecido com este</option><option>Baixar e usar este vídeo</option></select><button class="btn btn-gh" aria-label="remover"><svg class="ico"><use href="#i-x"/></svg></button></div>
+        </div>
+        <button class="btn btn-gh" id="add-ref" style="margin-top:6px">+ adicionar link</button>
+        <p class="dica">Um Short que você gostou ajuda a IA a imitar o ritmo, o tamanho e o tipo de título.</p>
+      </div>
+    </div>
+
+    <!-- 2 trechos -->
+    <div class="bloco passo-p" data-p="2" hidden>
+      <h2>2 · Seleção dos trechos</h2>
+      <p class="dica">Cada risquinho é um momento forte. Arraste as faixas verdes para escolher onde procurar (ou deixe o vídeo todo).</p>
+      <div class="fita" id="fita"></div>
+      <div class="regua num"><span>0:00</span><span>15:00</span><span>30:00</span><span>45:00</span><span>59:12</span></div>
+      <div class="legenda-cores"><span><i style="background:var(--voz)"></i>sua voz (grito, risada)</span><span><i style="background:var(--jogo)"></i>jogo (batida, explosão)</span><span><i style="background:var(--imagem)"></i>imagem (agito, clarão)</span></div>
+      <div class="form-grid">
+        <div class="campo"><span class="rot">Que tipo de momento?</span>
+          <div class="seg" data-seg><button class="on">Equilibrado</button><button>Mais ação</button><button>Mais falas</button></div>
+          <p class="dica">"Mais ação" pesa impactos e agito; "Mais falas" pesa o que você diz.</p></div>
+        <div class="campo"><span class="rot">Quantos Shorts?</span>
+          <div class="seg" data-seg><button class="on">Eu escolho na revisão</button><button>Os 5 melhores</button><button>Os 10 melhores</button></div></div>
+      </div>
+    </div>
+
+    <!-- 3 cortes -->
+    <div class="bloco passo-p" data-p="3" hidden>
+      <h2>3 · Cortes</h2>
+      <div class="form-grid">
+        <div class="campo"><span class="rot">Duração de cada Short</span>
+          <div class="intervalo"><input class="inp num" value="25"> até <input class="inp num" value="45"> segundos</div>
+          <p class="dica">Aprendido com você: seus aprovados ficam entre 28 e 35 s.</p></div>
+        <div class="campo"><span class="rot">Formato</span>
+          <div class="seg" data-seg><button class="on">Short 9:16</button><button>Vídeo 16:9</button></div></div>
+      </div>
+      <div class="campo"><span class="rot">Layout padrão</span>
+        <div class="layouts" id="layouts">
+          <button class="lay on"><div class="fig"><i class="j"></i></div>Gameplay com zoom</button>
+          <button class="lay"><div class="fig"><i class="j"></i><i class="j"></i></div>Inteira + zoom</button>
+          <button class="lay"><div class="fig"><i class="c"></i><i class="j"></i></div>Câmera + jogo</button>
+          <button class="lay"><div class="fig" style="justify-content:center"><i class="j" style="flex:.35"></i></div>Inteira com fundo</button>
+        </div></div>
+      <div class="campo">
+        <div class="chave"><div class="txt"><b>Terminar em frase completa</b><span>Não corta você no meio de uma palavra: o início e o fim encostam nas pausas da fala.</span></div><button class="sw on" aria-label="ligado"></button></div>
+        <div class="chave"><div class="txt"><b>Tirar "é…", "hã" e silêncios longos</b><span>Pequenos cortes secos onde não acontece nada. A legenda acompanha.</span></div><button class="sw" aria-label="desligado"></button></div>
+        <div class="chave"><div class="txt"><b>Zoom nas palavras fortes</b><span>Aproxima 10% rapidinho quando você grita uma palavra-chave.</span></div><button class="sw" aria-label="desligado"></button></div>
+      </div>
+    </div>
+
+    <!-- 4 legenda -->
+    <div class="passo-p" data-p="4" hidden>
+      <div class="leg">
+        <div class="bloco">
+          <h2>4 · Legenda</h2>
+          <p class="dica">Clique num estilo e veja ao lado como fica no celular.</p>
+          <div class="presets" id="presets"></div>
+          <div class="form-grid">
+            <div class="campo"><span class="rot">Palavras por vez</span><div class="seg" data-seg id="ppv"><button>1</button><button>2</button><button class="on">3</button><button>4</button></div></div>
+            <div class="campo"><span class="rot">Cor da palavra falada</span><div class="cores" id="cores"></div></div>
+            <div class="campo"><span class="rot">Letras</span><div class="seg" data-seg id="caixa"><button class="on" title="maiúsculas">ABC</button><button title="normal">Abc</button></div></div>
+            <div class="campo"><span class="rot">Emojis</span><div class="seg" data-seg id="emoji"><button>Sem</button><button class="on">Poucos</button></div></div>
+          </div>
+          <div class="campo"><label for="topo-in">Texto no topo <span class="dica" style="font-weight:400">(gancho dos 2 primeiros segundos)</span></label>
+            <input class="inp" id="topo-in" value="ELE NÃO ESPERAVA ISSO 😳"></div>
+          <div class="dica-box"><svg class="ico"><use href="#i-info"/></svg><span>As áreas listradas em vermelho ficam atrás dos botões do app. Deixe a legenda e o texto fora delas.</span></div>
+        </div>
+        <div class="celular">
+          <div class="plataformas"><div class="seg" id="plat"><button class="on" data-p="shorts">Shorts</button><button data-p="tiktok">TikTok</button><button data-p="reels">Reels</button></div></div>
+          <div class="tela9" id="tela-leg">
+            <div class="seguro" id="sz-top"><span>cabeçalho</span></div>
+            <div class="seguro" id="sz-bot"><span>título, canal e música</span></div>
+            <div class="seguro" id="sz-dir"><span>botões</span></div>
+            <div class="ui-fake"><i></i><i></i><i></i><i></i></div>
+            <div class="ui-fake2"><i style="width:55%"></i><i style="width:80%"></i></div>
+            <div class="topo-txt" id="topo-txt"></div>
+            <div class="cap" id="cap"></div>
+          </div>
+          <p class="nota-seg" id="nota-seg"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5 música -->
+    <div class="bloco passo-p" data-p="5" hidden>
+      <h2>5 · Música</h2>
+      <div class="chave" style="margin-top:6px"><div class="txt"><b>Música de fundo no YouTube Shorts</b><span>O TikTok/Reels recebem a versão sem música, para você pôr a música do próprio app.</span></div><button class="sw on"></button></div>
+      <div class="form-grid">
+        <div class="campo"><span class="rot">Clima</span><div class="seg" data-seg><button class="on">Combina com o momento</button><button>Tensão</button><button>Engraçado</button><button>Pesado</button></div></div>
+        <div class="campo"><span class="rot">Volume</span><input type="range" min="0" max="100" value="22" style="width:100%;accent-color:var(--clutch)"><p class="dica">22% · abaixa sozinha quando você fala</p></div>
+      </div>
+      <div class="chave"><div class="txt"><b>Drop da música no melhor momento</b><span>O pico da música cai em cima do lance principal.</span></div><button class="sw on"></button></div>
+      <div class="chave"><div class="txt"><b>Abaixar a rádio do carro do jogo</b><span class="tag-exp">EXPERIMENTAL</span><span style="display:block">Evita bloqueio por direitos autorais. Sua voz fica igual.</span></div><button class="sw"></button></div>
+    </div>
+
+    <!-- 6 publicação -->
+    <div class="bloco passo-p" data-p="6" hidden>
+      <h2>6 · Publicação</h2>
+      <p class="dica">Cada Short ganha uma pasta pronta: vídeo, 3 títulos, descrição e hashtags de cada rede.</p>
+      <div class="form-grid">
+        <div class="campo"><span class="rot">Para onde</span>
+          <div class="chave"><div class="txt"><b>YouTube Shorts</b><span>Envia pelo app (agendado)</span></div><button class="sw on"></button></div>
+          <div class="chave"><div class="txt"><b>TikTok e Instagram Reels</b><span>Arquivos e textos prontos na pasta; você posta</span></div><button class="sw on"></button></div></div>
+        <div class="campo"><span class="rot">Quando</span>
+          <div class="seg" data-seg><button>Agora</button><button class="on">Fila (1 por dia)</button><button>Só preparar</button></div>
+          <div class="campo"><span class="rot">Rotina diária</span>
+            <div class="intervalo"><input class="inp num" value="18:30"> todo dia · <input class="inp num" value="1"> Short(s)</div>
+            <p class="dica">Também fica na Agenda. O PC precisa estar ligado nesse horário.</p></div></div>
+      </div>
+      <div class="dica-box"><svg class="ico"><use href="#i-check"/></svg><span>Tudo pronto. Ao clicar em <b>Achar os momentos</b>, o app trabalha sozinho e te chama para revisar.</span></div>
+    </div>
+
+    <div class="rodape-passo">
+      <button class="btn btn-sec" id="voltar"><svg class="ico"><use href="#i-left"/></svg>Voltar</button>
+      <span class="salvo"><svg class="ico" style="width:15px;height:15px"><use href="#i-save"/></svg>Rascunho salvo agora</span>
+      <span style="flex:1"></span>
+      <button class="btn btn-pri btn-lg" id="proximo">Próximo<svg class="ico"><use href="#i-right"/></svg></button>
+    </div>
+  </section>
+
+  <!-- ─────────── REVISAR ─────────── -->
+  <section class="view" data-view="revisar" hidden>
+    <div class="rev">
+      <div class="bloco" style="padding:12px">
+        <div style="display:flex;justify-content:space-between;padding:4px 6px 10px"><b>12 momentos</b><span class="dica" style="margin:0">ordem: nota</span></div>
+        <div class="lista-cand" id="lista-cand"></div>
+      </div>
+      <div class="player">
+        <div class="tela9" style="background-image:url(quadro2.jpg)">
+          <div class="topo-txt">ELE NÃO ESPERAVA ISSO 😳</div>
+          <div class="cap" style="font:900 22px/1.15 'Arial Black',sans-serif;text-shadow:0 0 4px #000,0 0 4px #000,0 0 4px #000">AÍ <span style="color:#FFE14A">EU FALEI</span> MANO</div>
+        </div>
+        <div class="acoes">
+          <button class="btn btn-sec" data-k="ArrowLeft"><svg class="ico"><use href="#i-left"/></svg></button>
+          <button class="btn btn-ok" data-k="a"><svg class="ico"><use href="#i-check"/></svg>Aprovar <span class="kbd">A</span></button>
+          <button class="btn btn-no" data-k="r"><svg class="ico"><use href="#i-x"/></svg>Rejeitar <span class="kbd">R</span></button>
+          <button class="btn btn-sec" data-k="e"><svg class="ico"><use href="#i-pen"/></svg>Ajustar <span class="kbd">E</span></button>
+          <button class="btn btn-sec" data-k="ArrowRight"><svg class="ico"><use href="#i-right"/></svg></button>
+        </div>
+      </div>
+      <div class="bloco">
+        <span class="dica" style="margin:0">Nota</span>
+        <div class="big-nota num" id="rev-nota">87</div>
+        <p style="margin:6px 0 0;font-weight:600" id="rev-titulo">Supino que virou desastre</p>
+        <p class="dica">Por que esse momento: você grita, o jogo tem um impacto forte e a frase do começo prende.</p>
+        <div class="porque"><ul>
+          <li><span>Sua voz (grito/risada)</span><b class="num" style="color:var(--voz)">0,91</b></li>
+          <li><span>Impacto do jogo</span><b class="num" style="color:var(--jogo)">0,78</b></li>
+          <li><span>Imagem agitada</span><b class="num" style="color:var(--imagem)">0,64</b></li>
+          <li><span>Gancho no texto</span><b class="num">0,70</b></li>
+        </ul></div>
+        <svg class="spark" viewBox="0 0 200 46" preserveAspectRatio="none" aria-label="energia ao longo do corte">
+          <polyline fill="none" stroke="#5AB4FF" stroke-width="1.6" points="0,38 20,34 40,30 60,22 80,10 100,14 120,26 140,30 160,24 180,28 200,32"/>
+          <polyline fill="none" stroke="#FF6B4A" stroke-width="1.6" points="0,40 20,40 40,36 60,30 80,8 100,20 120,34 140,36 160,38 180,40 200,40"/>
+          <polyline fill="none" stroke="#C8F031" stroke-width="1.6" points="0,30 20,28 40,26 60,24 80,16 100,18 120,22 140,26 160,28 180,30 200,30"/>
+        </svg>
+        <div class="fita" style="height:30px;margin-top:12px" id="fita-mini"></div>
+        <p class="dica">Onde está no vídeo: 34:12 – 34:43</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────── PRONTOS ─────────── -->
+  <section class="view" data-view="prontos" hidden>
+    <div class="bloco">
+      <table class="tabela"><thead><tr><th></th><th>Short</th><th>Duração</th><th>Status</th><th></th></tr></thead><tbody id="tb-prontos"></tbody></table>
+    </div>
+  </section>
+
+  <!-- ─────────── AGENDA ─────────── -->
+  <section class="view" data-view="agenda" hidden>
+    <div class="grade2">
+      <div class="bloco"><h2>Fila do YouTube</h2><p class="dica">Sai 1 por dia às 18:30. Arraste para trocar a ordem.</p>
+        <table class="tabela" style="margin-top:8px"><tbody id="tb-fila"></tbody></table></div>
+      <div class="bloco"><h2>Rotina diária</h2>
+        <div class="chave"><div class="txt"><b>Ligada</b><span>Todo dia às 18:30 publica o próximo da fila.</span></div><button class="sw on"></button></div>
+        <div class="chave"><div class="txt"><b>Cota do YouTube hoje</b><span class="num">1.600 de 10.000 usados (6 envios restantes)</span></div></div>
+        <div class="chave"><div class="txt"><b>Cortar sozinho os vídeos novos</b><span>Pega o que cair na pasta do OBS e deixa para você revisar.</span></div><button class="sw"></button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────── MEU CANAL ─────────── -->
+  <section class="view" data-view="canal" hidden>
+    <div class="grade2">
+      <div class="bloco"><h2>Perfil do canal</h2><p class="dica">A IA usa isso para escolher momentos e escrever os títulos.</p>
+        <div class="form-grid">
+          <div class="campo"><label>Nome</label><input class="inp" value="Yogui"></div>
+          <div class="campo"><label>Jogo principal</label><select class="inp"><option>GTA 6</option><option>Outro…</option></select></div>
+          <div class="campo"><label>Nicho</label><input class="inp" value="gameplay engraçada de GTA"></div>
+          <div class="campo"><label>Tom</label><div class="seg" data-seg><button class="on">Divertido</button><button>Sério</button><button>Caótico</button></div></div>
+        </div>
+        <div class="campo"><label>Hashtags do canal</label><input class="inp" value="#gta6 #gtavi #gameplaybr"></div>
+        <div class="campo"><label>Palavras que valem ouro no seu jogo</label><textarea class="inp" rows="2">polícia, foge, explodiu, wasted, mano</textarea><p class="dica">Quando você ou o jogo falam isso, o momento ganha pontos.</p></div>
+      </div>
+      <div class="bloco aprendi"><h2>Aprendido com você</h2><p class="dica">Confirme o que quer aplicar. Dá para voltar atrás a qualquer hora.</p>
+        <ul>
+          <li><svg class="ico"><use href="#i-film"/></svg><div style="flex:1">Peso "impacto do jogo": 1,0 → <b>1,6</b><small>você aprova mais quando tem batida/explosão</small></div><button class="btn btn-sec" style="padding:5px 10px">Aplicar</button></li>
+          <li><svg class="ico"><use href="#i-cut"/></svg><div style="flex:1">Começar <b>1,2 s</b> mais tarde<small>média dos seus 9 ajustes</small></div><button class="btn btn-sec" style="padding:5px 10px">Aplicar</button></li>
+          <li><svg class="ico"><use href="#i-brain"/></svg><div style="flex:1">Duração 28–35 s<small>41 aprovados</small></div><button class="btn btn-sec" style="padding:5px 10px">Aplicar</button></li>
+          <li><svg class="ico"><use href="#i-eye"/></svg><div style="flex:1">Layout "Gameplay com zoom"<small>escolhido em 15 de 20</small></div><span class="st" style="color:var(--ok)"><i style="background:var(--ok)"></i>já é o padrão</span></li>
+        </ul>
+        <button class="btn btn-gh" style="margin-top:8px">Esquecer tudo o que aprendeu</button></div>
+    </div>
+  </section>
+
+  <!-- ─────────── PROGRAMA ─────────── -->
+  <section class="view" data-view="programa" hidden>
+    <div class="grade2">
+      <div class="bloco"><h2>Transcrição e IA</h2>
+        <div class="ia-card"><svg class="ico"><use href="#i-cloud"/></svg><div><b>Textos e ranking: Claude Sonnet 5.5</b><span>pela sua conta do Claude (claude -p --model sonnet)</span></div><span class="st" style="color:var(--ok)"><i style="background:var(--ok)"></i>testado</span></div>
+        <div class="ia-card"><svg class="ico"><use href="#i-eye"/></svg><div><b>Visão: qwen3-vl 8B (no seu PC)</b><span>dá o tipo do momento olhando a imagem</span></div><span class="st" style="color:var(--ok)"><i style="background:var(--ok)"></i>rodando</span></div>
+        <div class="ia-card"><svg class="ico"><use href="#i-info"/></svg><div><b>Transcrição: Whisper no seu PC</b><span>placa NVIDIA · modelo médio · português</span></div><span class="st" style="color:var(--ok)"><i style="background:var(--ok)"></i>instalado</span></div>
+        <div class="campo"><span class="rot">Plano B se a IA principal falhar</span><div class="seg" data-seg><button class="on">gemma4 12B (local)</button><button>Sem IA</button></div></div>
+        <button class="btn btn-sec" style="margin-top:14px">Testar tudo</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:18px">
+        <div class="bloco"><h2>Avançado</h2>
+          <div class="campo"><label>Pasta de trabalho</label><input class="inp" value="C:\Users\Public\GameClipStudio"></div>
+          <div class="campo"><span class="rot">Render</span><div class="seg" data-seg><button class="on">Velocidade (NVIDIA)</button><button>Qualidade máxima</button></div></div>
+        </div>
+        <div class="bloco"><h2>Atualizações</h2><p class="dica">Você está na versão 2.0.0. Nenhuma novidade agora.</p><button class="btn btn-sec" style="margin-top:10px">Procurar agora</button></div>
+      </div>
+    </div>
+  </section>
+
+  </div>
+</div>
+
+<!-- assistente -->
+<div class="gaveta" id="gaveta" hidden>
+  <header><svg class="ico" style="color:var(--clutch)"><use href="#i-spark"/></svg><b>Assistente</b><button class="btn btn-gh" id="fechar-gaveta" aria-label="fechar"><svg class="ico"><use href="#i-x"/></svg></button></header>
+  <ol id="lista-assist"></ol>
+</div>
+
+<!-- tutorial -->
+<div class="fundo" id="tutorial" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tut-t">
+    <div class="arte"><span class="etq" id="tut-etq"></span></div>
+    <div class="corpo"><h3 id="tut-t"></h3><p id="tut-p"></p></div>
+    <footer><div class="bolinhas" id="tut-b"></div><button class="btn btn-gh" id="tut-pular">Pular</button><button class="btn btn-pri" id="tut-prox">Próximo</button></footer>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const TITULOS={inicio:["Início","Canal Yogui · GTA 6"],novo:["Novo vídeo","rascunho salvo automaticamente"],revisar:["Revisar","A aprova · R rejeita · E ajusta · ← → navega"],prontos:["Prontos","cada um tem uma pasta pronta para postar"],agenda:["Agenda","fila do YouTube e rotina diária"],canal:["Meu canal","quem você é e o que o app aprendeu"],programa:["Programa","IA, transcrição, avançado e atualizações"]};
+function ir(v){
+  $$(".view").forEach(s=>s.hidden=s.dataset.view!==v);
+  $$(".nav").forEach(b=>b.classList.toggle("ativo",b.dataset.v===v));
+  $("#titulo").textContent=TITULOS[v][0]; $("#subtitulo").textContent=TITULOS[v][1];
+  $("#rolo").scrollTop=0; tirarRealce();
+}
+$$(".nav").forEach(b=>b.onclick=()=>ir(b.dataset.v));
+document.addEventListener("click",e=>{const a=e.target.closest("[data-ir]"); if(a){ir(a.dataset.ir); if(a.dataset.passo)passoIr(+a.dataset.passo);}});
+$$("[data-seg]").forEach(g=>g.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b)return; [...g.children].forEach(x=>x.classList.toggle("on",x===b));}));
+$$(".sw").forEach(s=>s.onclick=()=>s.classList.toggle("on"));
+$$(".layouts .lay").forEach(l=>l.onclick=()=>$$(".layouts .lay").forEach(x=>x.classList.toggle("on",x===l)));
+
+/* prontos (início e lista) */
+const SHORTS=[["SUPINO QUE <em>VIROU</em> DESASTRE","Supino que virou desastre","0:32","no ar","var(--ok)"],["FUGI DA <em>POLÍCIA</em> DE ESTEIRA","Fugi da polícia de esteira","0:29","agendado 18:30","var(--voz)"],["O CARA <em>NÃO</em> ACREDITOU","O cara não acreditou","0:35","pronto para postar","var(--clutch)"],["WASTED <em>EM 3</em> SEGUNDOS","Wasted em 3 segundos","0:27","pronto para postar","var(--clutch)"],["NPC MAIS <em>FORTE</em> DO MAPA","NPC mais forte do mapa","0:31","no ar","var(--ok)"]];
+const IMGS=["quadro2.jpg","quadro1.jpg","quadro3.jpg"];
+$("#strip").innerHTML=SHORTS.map((s,i)=>`<div class="mini-short"><div class="cap" style="background-image:url(${IMGS[i%3]})"><span>${s[0]}</span></div><p>${s[1]}</p></div>`).join("");
+$("#tb-prontos").innerHTML=SHORTS.map((s,i)=>`<tr><td><img src="${IMGS[i%3]}" alt=""></td><td><b>${s[1]}</b><div class="dica" style="margin:2px 0 0">3 títulos · descrição · hashtags YouTube/TikTok/Instagram</div></td><td class="num">${s[2]}</td><td><span class="st" style="color:${s[4]}"><i style="background:${s[4]}"></i>${s[3]}</span></td><td style="text-align:right;white-space:nowrap"><button class="btn btn-sec" style="padding:6px 10px"><svg class="ico"><use href="#i-folder"/></svg>Pasta para postar</button> <button class="btn btn-gh" style="padding:6px 10px"><svg class="ico"><use href="#i-copy"/></svg>Copiar textos</button></td></tr>`).join("");
+$("#tb-fila").innerHTML=SHORTS.slice(1,4).map((s,i)=>`<tr><td class="num" style="color:var(--muted)">${["hoje","amanhã","sex"][i]} 18:30</td><td><b>${s[1]}</b></td><td class="num">${s[2]}</td></tr>`).join("");
+
+/* fita de momentos */
+function fita(el,n,faixas){
+  let h="";const cores=["var(--voz)","var(--jogo)","var(--imagem)"];let seed=7;
+  const r=()=>(seed=(seed*9301+49297)%233280)/233280;
+  for(let i=0;i<n;i++){const x=r()*99, a=12+Math.pow(r(),2.2)*80;h+=`<i class="tick" style="left:${x}%;height:${a}%;background:${cores[i%3]}"></i>`;}
+  (faixas||[]).forEach(f=>h+=`<div class="faixa" style="left:${f[0]}%;width:${f[1]}%"><b>${f[2]||""}</b></div>`);
+  el.innerHTML=h;
+}
+fita($("#fita"),140,[[8,22,"trecho 1 · 4:44–17:46"],[52,30,"trecho 2 · 30:47–48:30"]]);
+fita($("#fita-mini"),60,[[57.7,1.2]]);
+
+/* assistente de novo vídeo */
+const PASSOS=["Vídeo","Trechos","Cortes","Legenda","Música","Publicação"]; let passo=1;
+function passoIr(n){
+  passo=Math.max(1,Math.min(6,n));
+  $("#passos").innerHTML=PASSOS.map((p,i)=>`<button class="passo ${i+1<passo?"feito":""} ${i+1===passo?"atual":""}" data-pp="${i+1}"><span class="n">${i+1<passo?"✓":i+1}</span>${p}</button>`).join("");
+  $$(".passo-p").forEach(d=>d.hidden=+d.dataset.p!==passo);
+  $("#voltar").style.visibility=passo===1?"hidden":"visible";
+  $("#proximo").innerHTML=passo===6?'<svg class="ico"><use href="#i-spark"/></svg>Achar os momentos':'Próximo<svg class="ico"><use href="#i-right"/></svg>';
+  $(".barrinha i").style.width=(passo/6*100)+"%";
+  montarAssist();
+}
+$("#passos").addEventListener("click",e=>{const b=e.target.closest("[data-pp]"); if(b)passoIr(+b.dataset.pp);});
+$("#voltar").onclick=()=>passoIr(passo-1);
+$("#proximo").onclick=()=>{ if(passo===6){toast("Prévia: aqui o app começaria a procurar os momentos. Você seria chamado para revisar.");ir("revisar");} else passoIr(passo+1);};
+$("#tipo-fonte").addEventListener("click",e=>{const b=e.target.closest(".op"); if(!b)return; $$("#tipo-fonte .op").forEach(x=>x.classList.toggle("on",x===b)); $("#sub-editados").hidden=b.dataset.tipo!=="editados";});
+$("#sub-editados").addEventListener("click",e=>{const b=e.target.closest(".op"); if(!b)return; $$("#sub-editados .op").forEach(x=>x.classList.toggle("on",x===b));});
+$("#add-ref").onclick=()=>{const d=$("#refs .ref").cloneNode(true); d.querySelector("input").value=""; d.querySelector("input").placeholder="cole outro link"; $("#refs").appendChild(d);};
+
+/* legenda ao vivo */
+const PRESETS={gameplay:{nome:"Gameplay",fonte:"'Arial Black'",cor:"#FFE14A",tam:22,ppv:3},classico:{nome:"Clássico",fonte:"'Arial Black'",cor:"#FFFFFF",tam:26,ppv:1},impacto:{nome:"Impacto",fonte:"Impact",cor:"#59F07A",tam:30,ppv:2},minimo:{nome:"Mínimo",fonte:"Bahnschrift",cor:"#FFFFFF",tam:17,ppv:4}};
+let est={preset:"gameplay",cor:"#FFE14A",ppv:3,mai:true,plat:"shorts"};
+$("#presets").innerHTML=Object.entries(PRESETS).map(([k,p])=>`<button class="preset ${k===est.preset?"on":""}" data-k="${k}"><span style="font-family:${p.fonte};color:${k==="classico"?"#fff":p.cor}">AÍ MANO</span><small>${p.nome}</small></button>`).join("");
+$("#presets").onclick=e=>{const b=e.target.closest(".preset"); if(!b)return; const p=PRESETS[b.dataset.k]; est.preset=b.dataset.k; est.cor=p.cor; est.ppv=p.ppv; $$(".preset").forEach(x=>x.classList.toggle("on",x===b)); [...$("#ppv").children].forEach(x=>x.classList.toggle("on",+x.textContent===p.ppv)); pintarCores(); legenda();};
+const CORES=["#FFE14A","#59F07A","#5AB4FF","#FF6B4A","#FFFFFF"];
+function pintarCores(){$("#cores").innerHTML=CORES.map(c=>`<button class="cor ${c===est.cor?"on":""}" style="background:${c}" data-c="${c}" aria-label="cor ${c}"></button>`).join("");}
+$("#cores").onclick=e=>{const b=e.target.closest(".cor"); if(!b)return; est.cor=b.dataset.c; pintarCores(); legenda();};
+$("#ppv").addEventListener("click",e=>{const b=e.target.closest("button"); if(b){est.ppv=+b.textContent; legenda();}});
+$("#caixa").addEventListener("click",e=>{const b=e.target.closest("button"); if(b){est.mai=b.textContent==="ABC"; legenda();}});
+$("#topo-in").oninput=legenda;
+const FALA="aí eu falei mano ele vai cair e ele caiu de cara no chão".split(" ");
+let iw=0;
+function legenda(){
+  const p=PRESETS[est.preset], n=est.ppv, ini=Math.floor(iw/n)*n, grupo=FALA.slice(ini,ini+n);
+  const cap=$("#cap");
+  cap.style.font=`900 ${p.tam}px/1.15 ${p.fonte},sans-serif`;
+  cap.style.textShadow=est.preset==="minimo"?"0 1px 3px rgba(0,0,0,.9)":"0 0 4px #000,0 0 4px #000,0 0 4px #000";
+  cap.innerHTML=grupo.map((w,k)=>{const t=est.mai?w.toUpperCase():w; const fal=ini+k===iw; return `<span class="w ${fal?"dz":""}" style="color:${fal&&n>1?est.cor:(n===1?est.cor:"#fff")}">${t}</span>`;}).join("");
+  $("#topo-txt").textContent=$("#topo-in").value;
+}
+setInterval(()=>{iw=(iw+1)%FALA.length; if(!$('[data-view="novo"]').hidden && passo===4)legenda();},420);
+pintarCores(); legenda();
+const ZONAS={shorts:{t:13,b:24,d:[14,38,60],nome:"YouTube Shorts"},tiktok:{t:9,b:27,d:[13,32,62],nome:"TikTok"},reels:{t:11,b:22,d:[12,40,56],nome:"Instagram Reels"}};
+function zonas(){const z=ZONAS[est.plat];
+  Object.assign($("#sz-top").style,{left:0,right:0,top:0,height:z.t+"%"});
+  Object.assign($("#sz-bot").style,{left:0,right:0,bottom:0,height:z.b+"%"});
+  Object.assign($("#sz-dir").style,{right:0,width:z.d[0]+"%",top:z.d[1]+"%",height:(100-z.b-z.d[1])+"%"});
+  $("#nota-seg").innerHTML=`${z.nome}: legenda <b>fora</b> das listras. Medidas aproximadas.`;}
+$("#plat").onclick=e=>{const b=e.target.closest("button"); if(!b)return; est.plat=b.dataset.p; [...$("#plat").children].forEach(x=>x.classList.toggle("on",x===b)); zonas();};
+zonas();
+
+/* revisar */
+const CANDS=[["Supino que virou desastre",87,"34:12 · 31 s"],["Fugi da polícia de esteira",82,"12:40 · 29 s"],["O cara não acreditou",79,"41:05 · 35 s"],["Wasted em 3 segundos",74,"08:22 · 27 s"],["NPC mais forte do mapa",71,"50:10 · 31 s"],["Erro de cálculo na rampa",66,"22:31 · 33 s"],["Risada no vestiário",61,"27:02 · 28 s"],["Briga no estacionamento",58,"45:48 · 30 s"]];
+let ic=0;
+function cands(){$("#lista-cand").innerHTML=CANDS.map((c,i)=>`<button class="cand ${i===ic?"on":""} ${c[3]||""}" data-i="${i}"><img src="${IMGS[i%3]}" alt=""><div><div class="t">${c[0]}</div><div class="s num">${c[2]}</div></div><span class="nota num">${c[1]}</span></button>`).join(""); $("#rev-nota").textContent=CANDS[ic][1]; $("#rev-titulo").textContent=CANDS[ic][0];}
+$("#lista-cand").onclick=e=>{const b=e.target.closest(".cand"); if(b){ic=+b.dataset.i; cands();}};
+function tecla(k){ if($('[data-view="revisar"]').hidden)return;
+  if(k==="ArrowRight")ic=Math.min(CANDS.length-1,ic+1); else if(k==="ArrowLeft")ic=Math.max(0,ic-1);
+  else if(k==="a"){CANDS[ic][3]="ap"; toast("Aprovado. O app anotou: você gosta deste tipo de momento."); ic=Math.min(CANDS.length-1,ic+1);}
+  else if(k==="r"){CANDS[ic][3]="rj"; toast("Rejeitado. Desfazer? (Ctrl+Z)"); ic=Math.min(CANDS.length-1,ic+1);}
+  else if(k==="e"){toast("Aqui abre o Ajustar: início/fim, layout, título e texto no topo.");}
+  cands();}
+document.addEventListener("keydown",e=>{ if(e.target.matches("input,textarea,select"))return; const k=e.key.length===1?e.key.toLowerCase():e.key; if(["a","r","e","ArrowLeft","ArrowRight"].includes(k))tecla(k); if(e.key==="Escape"){fecharTut(); $("#gaveta").hidden=true; tirarRealce();}});
+$$(".acoes [data-k]").forEach(b=>b.onclick=()=>tecla(b.dataset.k));
+cands();
+
+/* assistente (gaveta) */
+const ASSIST=[["Escolha o vídeo","Gravação do OBS ou link.","novo",1],["Marque os trechos","Ou deixe o vídeo todo.","novo",2],["Ajuste os cortes","Duração e layout.","novo",3],["Escolha a legenda","Veja no celular ao lado.","novo",4],["Música e publicação","Pode deixar no padrão.","novo",6],["Revise os momentos","A aprova, R rejeita.","revisar",0],["Poste","Abra a pasta pronta.","prontos",0]];
+function montarAssist(){ const atual=$('[data-view="novo"]').hidden?0:passo;
+  $("#lista-assist").innerHTML=ASSIST.map((a,i)=>{const feito=a[3]&&a[3]<atual, agora=atual?(a[3]===atual||(a[3]===6&&atual===5)):i===0;
+    return `<li class="${feito?"feito":""} ${agora?"agora":""}"><span class="n">${feito?"✓":i+1}</span><div><b>${a[0]}</b><span>${a[1]}</span>${agora?`<br><button class="btn btn-pri" data-mostra="${i}">Me mostra</button>`:""}</div></li>`;}).join("");}
+$("#abrir-assistente").onclick=()=>{$("#gaveta").hidden=false; montarAssist();};
+$("#fechar-gaveta").onclick=()=>{$("#gaveta").hidden=true; tirarRealce();};
+$("#lista-assist").onclick=e=>{const b=e.target.closest("[data-mostra]"); if(!b)return; const a=ASSIST[+b.dataset.mostra]; ir(a[2]); if(a[3])passoIr(a[3]);
+  const alvo=a[2]==="novo"?$(`.passo-p[data-p="${passo}"]`):$(`[data-view="${a[2]}"] .bloco`); realce(alvo);};
+let realcado=null, holo=null;
+function posHolo(){ if(!realcado||!holo)return; const r=realcado.getBoundingClientRect(); Object.assign(holo.style,{left:(r.left-6)+"px",top:(r.top-6)+"px",width:(r.width+12)+"px",height:(r.height+12)+"px"});}
+function realce(el){tirarRealce(); if(!el)return; realcado=el; holo=document.createElement("div"); holo.className="holofote"; document.body.appendChild(holo); el.scrollIntoView({block:"center"}); posHolo();}
+function tirarRealce(){ if(holo)holo.remove(); holo=null; realcado=null;}
+$("#rolo").addEventListener("scroll",posHolo); window.addEventListener("resize",posHolo);
+document.addEventListener("mousedown",e=>{ if(realcado&&!e.target.closest(".gaveta")&&!realcado.contains(e.target))tirarRealce();});
+
+/* tutorial */
+const TUT=[["1 de 5","Bem-vindo ao Clutch Studio","Você grava jogando. O app acha os melhores lances, corta em pé (9:16), põe legenda e música, e deixa tudo pronto para postar."],["2 de 5","Novo vídeo, em 6 passos","Vídeo → Trechos → Cortes → Legenda → Música → Publicação. Pode parar no meio: vira rascunho e continua depois."],["3 de 5","Você decide o que vai ao ar","Na aba Revisar: A aprova, R rejeita, E ajusta, as setas passam. Só sai o que você aprovou."],["4 de 5","Ele aprende com você","Cada decisão vira dica em \"Aprendido com você\". Nada muda sozinho: você clica em Aplicar."],["5 de 5","Travou? Chame o Assistente","O botão \"Me guia\" mostra o próximo passo e destaca onde clicar. Este tutorial fica sempre no botão Tutorial."]];
+let it=0;
+function tut(){const t=TUT[it]; $("#tut-etq").textContent=t[0]; $("#tut-t").textContent=t[1]; $("#tut-p").textContent=t[2]; $("#tut-b").innerHTML=TUT.map((_,i)=>`<i class="${i===it?"on":""}"></i>`).join(""); $("#tut-prox").textContent=it===TUT.length-1?"Começar":"Próximo";}
+$("#abrir-tutorial").onclick=()=>{it=0; tut(); $("#tutorial").hidden=false; $("#tut-prox").focus();};
+$("#tut-prox").onclick=()=>{ if(it<TUT.length-1){it++; tut();} else fecharTut();};
+$("#tut-pular").onclick=fecharTut;
+function fecharTut(){$("#tutorial").hidden=true;}
+
+passoIr(1);
+function toast(t){const d=document.createElement("div"); d.className="toast"; d.innerHTML=`<svg class="ico" style="color:var(--clutch)"><use href="#i-info"/></svg>${t}`; document.body.appendChild(d); setTimeout(()=>d.remove(),2800);}
+</script>
+</body>
+</html>

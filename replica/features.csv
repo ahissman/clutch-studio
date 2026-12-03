@@ -1,0 +1,45 @@
+feature,area,priority,original,clone,notes
+Colar link ou escolher arquivo do PC,entrada,must,todos,yes,aba Cortar
+Achar momentos por áudio + imagem + texto,seleção,must,todos,yes,sinais voz/jogo/imagem + IA
+Corte termina em frase completa (sem cortar no meio),seleção,must,reelsaw NeonClipping ClipForge,no,ajustar início/fim às pausas da fala
+Nota 0-100 com o porquê do momento,seleção,must,ClipForge reelsaw,no,hoje só a nota; mostrar o motivo em texto simples
+Layouts 9:16 de gameplay com facecam,render,must,NeonClipping ClipForge reelsaw,yes,foco jogo react dividido inteiro
+Legenda palavra a palavra com presets,legenda,must,todos,yes,Etapa 7
+Prévia ao vivo da legenda com zona segura por plataforma,legenda,must,reelsaw NeonClipping,no,pedido do usuário: imagem + prévia Shorts/TikTok/Reels
+Título/gancho no começo do vídeo,legenda,must,NeonClipping ClipForge reelsaw,yes,texto no topo
+Volume igualado -14 LUFS,áudio,must,reelsaw,yes,Etapa 7
+Revisar: aprovar/rejeitar/ajustar,revisão,must,reelsaw NeonClipping,yes,A R E
+Textos prontos por plataforma (títulos descrição hashtags),publicação,must,autoclipper ClipForge reelsaw,yes,Etapa 9
+Retomar de onde parou,operação,must,reelsaw ClipForge,yes,checkpoint
+Passo a passo simples de 4 etapas na tela inicial,ux,must,autoclipper NeonClipping,no,assistente do Novo vídeo
+Botão de ajuda/tutorial sempre visível,ux,must,NeonClipping,no,tutorial dentro do app
+Escolher trechos de um vídeo longo numa linha do tempo,entrada,should,reelsaw NeonClipping,no,área Referências/links + trechos
+Modo rápido: baixar só o áudio primeiro,entrada,should,NeonClipping,no,link longo do YouTube
+Aprender com estrelas/decisões e mostrar o que aprendeu,aprendizado,should,NeonClipping reelsaw,yes,Etapa 10 (pesos); ampliar para legenda música layout duração
+Registro de decisões que sobrevive ao projeto apagado,aprendizado,should,reelsaw,yes,historico_decisoes.json na pasta base
+Remover "é/hã" e silêncios longos (jump cut),edição,should,ClipForge reelsaw,no,usar tempos de palavra do Whisper
+Mistura de momentos: equilibrado / ação / falas,seleção,should,NeonClipping,no,vira escolha simples no Novo vídeo
+Ajustar um corte pronto sem refazer tudo,edição,should,NeonClipping reelsaw,yes,Ajustar (E) + re-render
+Aplicar estilo a todos os cortes do vídeo,edição,should,NeonClipping reelsaw,no,botão "usar em todos"
+Fade de entrada/saída e transições,render,should,reelsaw ClipForge,yes,compilado tem corte/flash/escurecer
+Música de fundo que abaixa na voz,áudio,should,todos,yes,musica.py com sidechain
+Compilados por tema,compilado,should,NeonClipping (timeline),yes,Etapa 8
+Modo só clipes já editados (compilado ou tirar sobras),entrada,should,NeonClipping timeline studio,no,pedido do usuário
+Perfil do canal separado,ux,should,reelsaw project defaults,no,área Meu canal
+Rascunhos (salvar e voltar depois),ux,should,reelsaw,no,Novo vídeo guarda o que foi escolhido
+Zoom de ênfase nas palavras-chave,render,could,ClipForge reelsaw,no,1.08-1.12x curto
+Exportar legenda .srt,legenda,could,NeonClipping reelsaw,no,
+Lixeira com desfazer,operação,could,reelsaw,no,
+Biblioteca de intro/outro/logo,render,could,reelsaw NeonClipping,no,
+Marca d'água / crédito,render,could,autoclipper NeonClipping,no,
+Capa (thumbnail) com título,publicação,could,NeonClipping,yes,thumb já existe; falta o título
+Atalho Ctrl+K para buscar projetos,ux,could,reelsaw,no,
+Relatar problema com diagnóstico sem segredos,ux,could,NeonClipping reelsaw,no,
+Avisar modelo de IA que vai sair do ar,ia,could,reelsaw,no,mostrar o modelo atual (Sonnet) é suficiente
+Contas usuários cobrança,hospedagem,skip,reelsaw,skip,app pessoal e local
+Webhooks MCP CLI de operador,automação,skip,reelsaw,skip,não precisa para uso pessoal
+Clipagem ao vivo por pico do chat,ao vivo,skip,NeonClipping,skip,outro produto
+Controle pelo celular,ao vivo,skip,NeonClipping,skip,fora do escopo agora
+Bancos de mídia pagos (Pexels Giphy),biblioteca,skip,reelsaw ClipForge,skip,precisa de chaves e licenças
+Dublagem por IA,áudio,skip,ClipForge,skip,canal é em português
+Upload direto TikTok/Instagram,publicação,skip,NeonClipping,skip,exige app aprovado pelas plataformas
