@@ -503,7 +503,9 @@ h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.01em;margin:
           <div class="presets" id="presets"></div>
           <div class="form-grid">
             <div class="campo"><span class="rot">Posição</span><div class="seg" id="c-pos"><button data-v="topo">Topo</button><button data-v="centro">Centro</button><button data-v="rodape">Rodapé</button></div>
-              <p class="dica">Topo e rodapé se ajustam sozinhos para não ficar embaixo dos botões do app.</p></div>
+              <p class="dica">Topo e rodapé se ajustam sozinhos para não ficar embaixo dos botões do app.</p>
+              <div style="margin-top:10px"><span class="rot" style="font-weight:500">Ajuste fino: mais para cima ↔ mais para baixo <span class="dica num" id="aj-v" style="font-weight:400"></span></span>
+              <input type="range" id="c-aj" min="-12" max="12" step="1" value="0" style="width:100%;accent-color:var(--clutch)"></div></div>
             <div class="campo"><span class="rot">Tamanho da letra <span class="dica num" id="tam-v" style="font-weight:400"></span></span><input type="range" id="c-tam" min="14" max="36" style="width:100%;accent-color:var(--clutch)"></div>
             <div class="campo"><span class="rot">Palavras por vez</span><div class="seg" id="c-ppv"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
             <div class="campo"><span class="rot">Cor da palavra falada</span><div class="cores" id="cores"></div></div>
@@ -591,10 +593,11 @@ h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.01em;margin:
         <div class="lista-cand" id="lista-cand"></div>
       </div>
       <div class="player">
-        <div class="tela9" style="background-image:url(quadro2.jpg)">
-          <div class="topo-txt">ELE NÃO ESPERAVA ISSO 😳</div>
-          <div class="cap" style="font:900 22px/1.15 'Arial Black',sans-serif;text-shadow:0 0 4px #000,0 0 4px #000,0 0 4px #000">AÍ <span style="color:#FFE14A">EU FALEI</span> MANO</div>
+        <div class="tela9" id="rev-tela" style="background-image:url(quadro2.jpg)">
+          <div class="topo-txt" id="rev-topo"></div>
+          <div class="cap" id="rev-cap"></div>
         </div>
+        <p class="dica" id="rev-leg-nota" style="text-align:center;max-width:300px"></p>
         <div class="acoes">
           <button class="btn btn-sec" data-k="ArrowLeft"><svg class="ico"><use href="#i-left"/></svg></button>
           <button class="btn btn-ok" data-k="a"><svg class="ico"><use href="#i-check"/></svg>Aprovar <span class="kbd">A</span></button>
@@ -719,7 +722,7 @@ function ir(v){
   $$(".view").forEach(s=>s.hidden=s.dataset.view!==v);
   $$(".nav").forEach(b=>b.classList.toggle("ativo",b.dataset.v===v));
   $("#titulo").textContent=TITULOS[v][0]; $("#subtitulo").textContent=TITULOS[v][1];
-  $("#rolo").scrollTop=0; tirarRealce();
+  $("#rolo").scrollTop=0; tirarRealce(); if(v==="revisar")requestAnimationFrame(legendaRevisar);
 }
 $$(".nav").forEach(b=>b.onclick=()=>ir(b.dataset.v));
 document.addEventListener("click",e=>{const a=e.target.closest("[data-ir]"); if(a){ir(a.dataset.ir); if(a.dataset.passo)passoIr(+a.dataset.passo);}});
@@ -773,7 +776,7 @@ const PRESETS={
   neon:{nome:"Neon",fonte:"Impact",cor:"#FF4FD8",tam:28,ppv:2,contorno:1,corContorno:"#2A0030",fundo:0,op:60,efeito:"neon",modo:""},
   sombra:{nome:"Sombra",fonte:"Bahnschrift",cor:"#FFE14A",tam:23,ppv:3,contorno:0,corContorno:"#000000",fundo:0,op:60,efeito:"sombra",modo:""},
   minimo:{nome:"Mínimo",fonte:"Bahnschrift",cor:"#FFFFFF",tam:17,ppv:4,contorno:1,corContorno:"#000000",fundo:0,op:60,efeito:"",modo:""}};
-let est=Object.assign({preset:"gameplay",pos:"rodape",mai:1,emoji:"poucos",plat:"todas"},PRESETS.gameplay);
+let est=Object.assign({ajuste:0,preset:"gameplay",pos:"rodape",mai:1,emoji:"poucos",plat:"todas"},PRESETS.gameplay);
 function sombras(e){const sh=[]; if(+e.contorno){const w=+e.contorno===1?1.5:3; for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]])sh.push(`${(dx*w).toFixed(1)}px ${(dy*w).toFixed(1)}px 0 ${e.corContorno}`);}
   if(e.efeito==="neon")sh.push(`0 0 8px ${e.cor}`,`0 0 18px ${e.cor}`); if(e.efeito==="sombra")sh.push("0 4px 8px rgba(0,0,0,.95)","0 2px 2px rgba(0,0,0,.8)"); return sh.join(",")||"none";}
 function rgbaFundo(e){return `rgba(0,0,0,${(e.op/100).toFixed(2)})`;}
@@ -785,12 +788,13 @@ function marcar(id,v){[...$(id).children].forEach(x=>x.classList.toggle("on",x.d
 function sincronizar(){
   $$(".preset").forEach(x=>x.classList.toggle("on",x.dataset.k===est.preset));
   marcar("#c-pos",est.pos); marcar("#c-ppv",est.ppv); marcar("#c-contorno",est.contorno); marcar("#c-fundo",est.fundo); marcar("#c-mai",est.mai); marcar("#c-emoji",est.emoji);
-  $("#c-tam").value=est.tam; $("#tam-v").textContent=est.tam+" px"; $("#c-op").value=est.op; $("#op-v").textContent=`transparência: ${100-est.op}%`;
+  $("#c-aj").value=est.ajuste; $("#aj-v").textContent=est.ajuste?(est.ajuste>0?"+":"")+est.ajuste:"0"; $("#c-tam").value=est.tam; $("#tam-v").textContent=est.tam+" px"; $("#c-op").value=est.op; $("#op-v").textContent=`transparência: ${100-est.op}%`;
   $("#op-wrap").hidden=!+est.fundo; $("#cores-contorno").hidden=!+est.contorno;
   $("#cores").innerHTML=CORES.map(c=>`<button class="cor ${c===est.cor?"on":""}" style="background:${c}" data-c="${c}" aria-label="cor ${c}"></button>`).join("");
   $("#cores-contorno").innerHTML=CORES_C.map(c=>`<button class="cor cor-p ${c===est.corContorno?"on":""}" style="background:${c};outline:1px solid #444" data-c="${c}" aria-label="contorno ${c}"></button>`).join("");}
 function ligarSeg(id,campo,num){$(id).addEventListener("click",e=>{const b=e.target.closest("button"); if(!b)return; est[campo]=num?+b.dataset.v:b.dataset.v; sincronizar(); legenda();});}
 ligarSeg("#c-pos","pos"); ligarSeg("#c-ppv","ppv",1); ligarSeg("#c-contorno","contorno",1); ligarSeg("#c-fundo","fundo",1); ligarSeg("#c-mai","mai",1); ligarSeg("#c-emoji","emoji");
+$("#c-aj").oninput=e=>{est.ajuste=+e.target.value; sincronizar(); legenda();};
 $("#c-tam").oninput=e=>{est.tam=+e.target.value; sincronizar(); legenda();};
 $("#c-op").oninput=e=>{est.op=+e.target.value; sincronizar(); legenda();};
 $("#cores").onclick=e=>{const b=e.target.closest(".cor"); if(b){est.cor=b.dataset.c; sincronizar(); legenda();}};
@@ -807,9 +811,10 @@ function zonas(){const z=zonaAtual();
   Object.assign($("#sz-top").style,{left:0,right:0,top:0,height:z.t+"%"});
   Object.assign($("#sz-bot").style,{left:0,right:0,bottom:0,height:z.b+"%"});
   Object.assign($("#sz-dir").style,{right:0,width:z.r+"%",top:z.rt+"%",height:(100-z.b-z.rt)+"%"});}
-function legenda(){
-  const n=est.ppv, ini=Math.floor(iw/n)*n, grupo=FALA.slice(ini,ini+n), cap=$("#cap"), tt=$("#topo-txt"), tela=$("#tela-leg");
-  cap.style.font=`900 ${est.tam}px/1.25 ${est.fonte},sans-serif`; cap.style.textShadow=sombras(est);
+function desenhar(tela,cap,tt,nota){
+  const n=est.ppv, ini=Math.floor(iw/n)*n, grupo=FALA.slice(ini,ini+n);
+  cap.style.font=`900 ${est.tam*tela.clientWidth/300}px/1.25 ${est.fonte},sans-serif`; cap.style.textShadow=sombras(est);
+  tt.style.fontSize=(15*tela.clientWidth/300)+"px";
   let html=grupo.map((w,k)=>{const idx=ini+k, t=est.mai?w.toUpperCase():w, fal=idx===iw;
     const cor=est.modo==="karaoke"?(idx<=iw?est.cor:"#fff"):(n===1||fal?est.cor:"#fff");
     const emo=est.emoji==="muitos"&&EMO[w]?`<span style="text-shadow:none"> ${EMO[w]}</span>`:"";
@@ -820,14 +825,23 @@ function legenda(){
   const H=tela.clientHeight, z=zonaAtual(), topoY=H*z.t/100+8;
   tt.style.top=topoY+"px";
   cap.style.left=cap.style.right="6%";
-  const calc=()=>est.pos==="topo"?topoY+(tt.textContent?tt.offsetHeight+10:0):est.pos==="rodape"?H*(1-z.b/100)-cap.offsetHeight-8:H*.5-cap.offsetHeight/2;
+  const calc=()=>(est.pos==="topo"?topoY+(tt.textContent?tt.offsetHeight+10:0):est.pos==="rodape"?H*(1-z.b/100)-cap.offsetHeight-8:H*.5-cap.offsetHeight/2)+H*est.ajuste/100;
   let y=calc();
   if(y+cap.offsetHeight>H*z.rt/100 && y<H*(1-z.b/100)){cap.style.left=cap.style.right=(z.r+2)+"%"; y=calc();}
+  y=Math.max(4,Math.min(H-cap.offsetHeight-4,y));
   cap.style.top=y+"px";
+  // quem cobre a legenda?
+  const ks=est.plat==="todas"?[...sel].filter(k=>ZONAS[k]):[est.plat], cobre=[];
+  ks.forEach(k=>{const a=ZONAS[k]; if(y+cap.offsetHeight>H*(1-a.b/100)+2||y<H*a.t/100-2)cobre.push(a.nome);});
   const onde={topo:"logo abaixo do cabeçalho",centro:"no meio, longe dos botões",rodape:"logo acima do título e do nome do canal"}[est.pos];
-  $("#nota-seg").innerHTML=`<span class="pos-ok">✓ Legível em ${z.nomes.join(", ")}</span>: fica ${onde}. Listras = área coberta pelo app (medidas aproximadas).`;
+  if(nota)nota.innerHTML=cobre.length?`<span style="color:var(--warn)">⚠ Fica embaixo do título/cabeçalho no ${cobre.join(" e ")}.</span> ${cobre.length<ks.length?"Nas outras redes aparece.":""} Suba um pouco no ajuste fino.`
+    :`<span class="pos-ok">✓ Legível em ${z.nomes.join(", ")}</span>: fica ${onde}${est.ajuste?` (ajuste fino ${est.ajuste>0?"+":""}${est.ajuste})`:""}.`;
 }
-setInterval(()=>{iw=(iw+1)%FALA.length; if(!$('[data-view="novo"]').hidden && passo===4)legenda();},420);
+function legenda(){ desenhar($("#tela-leg"),$("#cap"),$("#topo-txt"),$("#nota-seg")); }
+function legendaRevisar(){ desenhar($("#rev-tela"),$("#rev-cap"),$("#rev-topo"),null);
+  const P={topo:"Topo",centro:"Centro",rodape:"Rodapé"}[est.pos];
+  $("#rev-leg-nota").innerHTML=`Legenda <b>${PRESETS[est.preset]?.nome||"sua"}</b> · ${P}${est.ajuste?` ${est.ajuste>0?"+":""}${est.ajuste}`:""} (a que você escolheu no passo 4 · Legenda)`;}
+setInterval(()=>{iw=(iw+1)%FALA.length; if(!$('[data-view="novo"]').hidden && passo===4)legenda(); if(!$('[data-view="revisar"]').hidden)legendaRevisar();},420);
 $("#plat").onclick=e=>{const b=e.target.closest("button"); if(!b)return; est.plat=b.dataset.p; [...$("#plat").children].forEach(x=>x.classList.toggle("on",x===b)); zonas(); legenda();};
 
 /* formato, plataformas e duração */
