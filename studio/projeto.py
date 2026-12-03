@@ -204,6 +204,12 @@ def sinais_brutos(ini, fim, frases_janela, palavras, sa, sv, globais, dur_total)
         rms_ini = _fatia(sa.get("rms") or [], hop, ini, ini + 2.0)
         energia_ini = min(1.5, _media(rms_ini) / med) / 1.5
         s["gancho"] = min(1.0, 0.7 * lexico.forca_gancho(texto_ini) + 0.3 * energia_ini + bonus_gancho)
+        # Etapa 4: ação nos primeiros 3 s (batida, explosão, grito, risada) também é gancho
+        acao_ini = globais.get("acao")
+        if acao_ini:
+            h = globais.get("acaoHop") or 0.5
+            pico_ini = max(acao_ini[int(ini / h):int((ini + 3.0) / h) + 1] or [0.0])
+            s["gancho"] = max(s["gancho"], min(1.0, 0.85 * pico_ini + 0.15 * energia_ini))
         # GameClipOS: gritos (faixa da voz) e impactos/agito (faixa do jogo); vídeo antigo sem eles = ignora
         if sa.get("grito") is not None:
             grito = _fatia(sa.get("grito") or [], hop, ini, fim)
@@ -339,6 +345,119 @@ def pontuar(cand, pesos_grupo):
     return int(max(0, min(100, score))), motivos
 
 
+# ------------------------------------------------------------------ Etapa 4: foco na ação
+ACAO_HOP = 0.5
+CONTEXTO_PADRAO = 2.5        # segundos ANTES do pico (regra do usuário: no máximo 2–3 s de contexto)
+PICO_ACAO = 0.45             # força mínima para contar como pico de ação
+
+
+def curva_acao(sa, sv, dur_total):
+    """Força da ação a cada 0,5 s (0–1): o maior entre impacto do jogo, clarão, grito e risada."""
+    n = int(max(1.0, float(dur_total or 0)) / ACAO_HOP) + 1
+    a = [0.0] * n
+    fontes = []
+    if sa:
+        h = float(sa.get("hop") or 0.5)
+        fontes += [(sa.get("impacto"), h, 1.0), (sa.get("grito"), h, 0.9), (sa.get("riso"), h, 0.9)]
+    if sv:
+        fontes.append((sv.get("clarao"), 1.0 / float(sv.get("fps") or 2.0), 0.8))
+    for arr, h, peso in fontes:
+        for k, v in enumerate(arr or []):
+            idx = int(k * h / ACAO_HOP)
+            if idx < n and v:
+                a[idx] = max(a[idx], float(v) * peso)
+    return a
+
+
+def _parado(sv, globais, ini, fim):
+    """Fração do trecho com a TELA PARADA (mapa, menu, pausa, parado na rua): movimento quase nenhum."""
+    if not sv or sv.get("movTela") is None or fim <= ini:
+        return 0.0
+    h = 1.0 / float(sv.get("fps") or 2.0)
+    mt = _fatia(sv.get("movTela") or [], h, ini, fim)
+    med = globais.get("movTelaMediana") or 1e-6
+    return sum(1 for v in mt if v < 0.3 * med) / max(1, len(mt))
+
+
+def _fala_por_s(palavras, ini, fim):
+    if fim <= ini:
+        return 0.0
+    return sum(1 for w in palavras if ini <= w["start"] < fim) / (fim - ini)
+
+
+def focar_na_acao(ini, fim, acao, frases, palavras, sv, globais, dmin, dur_total, contexto=CONTEXTO_PADRAO):
+    """Regra do usuário: se o trecho tem ação, foca NELA — corta a parte parada (mapa, menu, parado na rua,
+    silêncio) do começo, deixando só `contexto` s antes do 1º pico, e a cauda parada do fim.
+    Fala no começo é contexto (não corta). Nunca deixa o corte abaixo de `dmin`. Devolve (ini, fim, foco|None)."""
+    ks = list(range(max(0, int(ini / ACAO_HOP)), min(len(acao), int(fim / ACAO_HOP) + 1)))
+    if not ks:
+        return ini, fim, None
+    forte = max(acao[k] for k in ks)
+    if forte < PICO_ACAO:
+        return ini, fim, None                     # sem ação clara: é um momento de conversa, fica como está
+    limiar = max(PICO_ACAO, 0.6 * forte)
+    p1 = next(k for k in ks if acao[k] >= limiar) * ACAO_HOP
+    pu = max(k for k in ks if acao[k] >= limiar) * ACAO_HOP
+    novo_ini, novo_fim, cortes = ini, fim, []
+    # começo: corta se antes da ação está parado OU quase sem fala
+    if p1 - contexto - ini >= 2.0:
+        alvo = p1 - contexto
+        if _parado(sv, globais, ini, alvo) >= 0.4 or _fala_por_s(palavras, ini, alvo) < 1.0:
+            f = next((f for f in frases if f["start"] < alvo < f["end"]), None)
+            if f and alvo - f["start"] <= 1.5:     # não começa no meio de uma frase curta
+                alvo = f["start"]
+            cortes.append(f"{alvo - ini:.0f} s de {'tela parada' if _parado(sv, globais, ini, alvo) >= 0.4 else 'enrolação'} no começo")
+            novo_ini = alvo
+    # fim: corta a cauda PARADA depois da última ação (deixa 5 s de reação)
+    alvo_fim = pu + 5.0
+    if fim - alvo_fim >= 3.0 and _parado(sv, globais, alvo_fim, fim) >= 0.5:
+        f = next((f for f in frases if f["start"] < alvo_fim < f["end"]), None)
+        if f:
+            alvo_fim = min(fim, f["end"])           # termina a frase
+        if fim - alvo_fim >= 2.0:
+            cortes.append(f"{fim - alvo_fim:.0f} s de tela parada no fim")
+            novo_fim = alvo_fim
+    if novo_fim - novo_ini < dmin:                 # ficou curto: completa com o que vem DEPOIS (a reação)
+        novo_fim = min(float(dur_total or novo_fim), novo_ini + dmin)
+        if novo_fim - novo_ini < dmin:
+            novo_ini = max(0.0, novo_fim - dmin)
+    if not cortes:
+        return ini, fim, None
+    return round(novo_ini, 2), round(novo_fim, 2), {
+        "antes": [round(ini, 2), round(fim, 2)], "pico": round(p1, 2),
+        "motivo": "✂️ focado na ação: cortei " + " e ".join(cortes)}
+
+
+def janelas_de_acao(acao, frases, dmin, dmax, dur_total, contexto=CONTEXTO_PADRAO):
+    """Etapa 4: picos de ação viram janelas MESMO SEM FALA: começa `contexto` s antes do pico e vai enquanto
+    a ação continua (mín. dmin, máx. dmax), terminando a frase se alguém estiver falando."""
+    picos = []
+    for k in range(1, len(acao) - 1):
+        if acao[k] >= PICO_ACAO and acao[k] >= acao[k - 1] and acao[k] >= acao[k + 1]:
+            picos.append((acao[k], k * ACAO_HOP))
+    picos.sort(reverse=True)
+    escolhidos = []
+    for v, t in picos:
+        if all(abs(t - e) >= dmin * 0.75 for e in escolhidos):
+            escolhidos.append(t)
+    saida = []
+    for t in sorted(escolhidos):
+        ini = max(0.0, t - contexto)
+        fim = ini + dmin
+        while fim + 1.0 <= ini + dmax:              # estica enquanto a ação continua nos próximos 4 s
+            prox = acao[int(fim / ACAO_HOP):int((fim + 4.0) / ACAO_HOP) + 1]
+            if max(prox or [0.0]) < PICO_ACAO:
+                break
+            fim += 1.0
+        f = next((f for f in frases if f["start"] < fim < f["end"]), None)
+        if f and f["end"] - ini <= dmax:
+            fim = f["end"]
+        fim = min(float(dur_total or fim), fim)
+        if fim - ini >= min(dmin, 8.0):
+            saida.append((round(ini, 2), round(fim, 2)))
+    return saida
+
+
 def _sobreposicao(a, b):
     inter = max(0.0, min(a["end"], b["end"]) - max(a["start"], b["start"]))
     return inter / max(1.0, min(a["end"] - a["start"], b["end"] - b["start"]))
@@ -362,12 +481,28 @@ def gerar(cfg, trans, sa, sv, duracao_total):
     janelas = gerar_janelas(frases, dmin, dmax, passo_min=max(4.0, min(15.0, dmin * 0.5)))
     if not janelas:   # vídeo muito curto: uma janela com tudo
         janelas = [(0, len(frases) - 1)]
+    # Etapa 4: curva de ação (impacto, clarão, grito, risada) — base do foco e das janelas sem fala
+    acao = curva_acao(sa, sv, dur_total)
+    globais["acao"], globais["acaoHop"] = acao, ACAO_HOP
+    focar = bool(sel.get("focarAcao", True))
+    contexto = max(1.0, min(5.0, float(sel.get("contextoAcao") or CONTEXTO_PADRAO)))
+    intervalos = [(frases[i]["start"], frases[j]["end"], None) for i, j in janelas]
+    intervalos += [(a, b, "acao") for a, b in janelas_de_acao(acao, frases, dmin, dmax, dur_total, contexto)]
     cands = []
-    for i, j in janelas:
-        ini, fim = frases[i]["start"], frases[j]["end"]
-        bruto = sinais_brutos(ini, fim, frases[i:j + 1], palavras, sa, sv, globais, dur_total)
-        cands.append({"start": round(ini, 2), "end": round(fim, 2), "fi": i, "fj": j,
-                      "texto": " ".join(f["texto"] for f in frases[i:j + 1]), "_bruto": bruto, "sinais": {}})
+    vistos = set()
+    for ini0, fim0, origem in intervalos:
+        ini, fim, foco = (focar_na_acao(ini0, fim0, acao, frases, palavras, sv, globais, dmin, dur_total, contexto)
+                          if focar else (ini0, fim0, None))
+        chave = (round(ini, 1), round(fim, 1))
+        if chave in vistos:
+            continue
+        vistos.add(chave)
+        dentro = [k for k, f in enumerate(frases) if f["end"] > ini and f["start"] < fim]
+        fi, fj = (dentro[0], dentro[-1]) if dentro else (None, None)
+        fr = frases[fi:fj + 1] if dentro else []
+        bruto = sinais_brutos(ini, fim, fr, palavras, sa, sv, globais, dur_total)
+        cands.append({"start": round(ini, 2), "end": round(fim, 2), "fi": fi, "fj": fj, "origem": origem,
+                      "foco": foco, "texto": " ".join(f["texto"] for f in fr), "_bruto": bruto, "sinais": {}})
     _normalizar(cands)
     for c in cands:
         c["scoreLocal"], c["motivos"] = pontuar(c, pesos_grupo)
@@ -394,12 +529,12 @@ def gerar(cfg, trans, sa, sv, duracao_total):
     escolhidos.sort(key=lambda c: (-c["score"], c["start"]))
     saida = []
     for k, c in enumerate(escolhidos):
-        texto = c["texto"]
-        primeira = frases[c["fi"]]["texto"]
+        primeira = frases[c["fi"]]["texto"] if c["fi"] is not None else ""
         saida.append({
             "id": f"c{k + 1:02d}", "start": c["start"], "end": c["end"],
             "startOriginal": c["start"], "endOriginal": c["end"],
-            "texto": texto[:1200], "scoreLocal": c["scoreLocal"], "scoreIa": None, "score": c["score"],
+            "texto": c["texto"][:1200], "origem": c.get("origem"), "foco": c.get("foco"),
+            "scoreLocal": c["scoreLocal"], "scoreIa": None, "score": c["score"],
             "sinais": c["sinais"], "motivos": c["motivos"], "motivoIa": "",
             "title": primeira[:60].strip(), "hook": primeira[:120].strip(), "description": "",
             "status": "sugerido", "index": None, "ajustado": False, "decididoEm": None,

@@ -865,3 +865,7 @@ h4.musica-saidas { margin-top: 14px; }
 .cmp-item .nota { font-size: 12px; color: var(--muted); }
 .modal-caixa.compilado .grade label, .modal-caixa.compilado .cmp-titulo { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #CBD5E1; }
 .cmp-titulo input { width: 100%; }
+
+/* ═══════════ GameClipOS Etapa 4 — foco na ação ═══════════ */
+.cand-porque.foco { color: #67E8F9; font-size: 12px; }
+.sublabel-campo { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #CBD5E1; margin: 6px 0 6px 26px; }

@@ -412,6 +412,8 @@
           <button type="button" class="link" onclick="irParaSecao('perfil-jogo')">ir para lá →</button></p>
         <div class="grade">
           <label class="linha-check"><input type="checkbox" name="selecao.usarIa"> Usar a IA para ranquear e escrever títulos (Ollama no PC ou Claude)</label>
+          <label class="linha-check"><input type="checkbox" name="selecao.focarAcao"> ✂️ Focar na ação: corta a parte parada (mapa, menu, parado na rua) e começa o corte perto do pico <span class="sublabel">(trechos de ação sem fala também viram candidatos)</span></label>
+          <label class="sublabel-campo">Contexto antes do pico (s) <input type="number" name="selecao.contextoAcao" min="1" max="5" step="0.5" style="width:80px"> <span class="sublabel">2–3 s: dá para entender a cena sem enrolar</span></label>
           <label class="linha-check"><input type="checkbox" name="selecao.visaoMomentos"> 👁️ A IA de visão olha a tela e diz o tipo do momento (perseguição, explosão, bug, engraçado…) <span class="sublabel">(~10–30 s por candidato no PC; o peso de cada tipo fica no Perfil do jogo)</span></label>
           <label>Peso da IA no score final <span class="sublabel">(0 = só sinais locais · 1 = só a IA)</span>
             <input name="selecao.pesoIa" type="number" min="0" max="1" step="0.1">

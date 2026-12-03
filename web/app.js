@@ -1717,6 +1717,8 @@ function renderCandidatos() {
         <div class="cand-nome" title="${escapa(c.title || "")}">${escapa(c.title || "(sem título)")}</div>
         <div class="cand-porque">${escapa(c.motivoIa || c.motivoVisao || c.hook || "")}</div>
         ${c.motivoVisao && c.motivoIa ? `<div class="cand-porque visao">👁️ ${escapa(c.motivoVisao)}</div>` : ""}
+        ${c.foco && c.foco.motivo ? `<div class="cand-porque foco" title="antes: ${formataDuracao(c.foco.antes[0])}–${formataDuracao(c.foco.antes[1])}">${escapa(c.foco.motivo)}</div>` : ""}
+        ${c.origem === "acao" ? `<div class="cand-porque foco">🎯 pico de ação (achado sem precisar de fala)</div>` : ""}
         ${sparkline(c)}
         <div class="cand-motivos">${motivos}${c.scoreIa != null ? `<span class="badge tag">IA ${c.scoreIa}</span>` : ""}${c.scoreVisao != null ? `<span class="badge tag" title="nota da visão ${c.notaVisao}/10 × peso do tipo ${c.pesoTipo}">👁️ visão ${c.scoreVisao}</span>` : ""}<span class="badge">local ${c.scoreLocal}</span></div>
         <div class="cand-acoes">${acoes}</div>
