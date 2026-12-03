@@ -3,6 +3,12 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 📘 FINAL: documentação
+- `README.md` reescrito para o GameClipOS (era o do ClipOS): identidade, fluxo, abas, o que cada etapa acrescentou.
+- `LEIAME-PRIMEIRO.txt`: o uso no dia a dia (OBS → Cortar → Candidatos → 📂 postar, compilado, configurações).
+- **Novo `CLAUDE.md`**: as regras do projeto e a arquitetura, para qualquer sessão futura do Claude seguir.
+- `docs/ARQUITETURA.md`: tabela "arquivos por etapa" atualizada com o que foi feito de verdade.
+
 ## 🧠 Etapa 10: aprender com o uso
 - **Novo `studio/aprendizado.py`**. Cada decisão sua na aba Candidatos (✅ A aprova, ❌ R rejeita, ✎ E ajusta
   início/fim) vira uma linha em `<pasta base>\historico_decisoes.json`, com os sinais do candidato.

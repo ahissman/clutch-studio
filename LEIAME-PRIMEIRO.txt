@@ -1,34 +1,58 @@
-ClipOS — Windows
+GameClipOS - uso no dia a dia
 ================================================================
 
-COMO INSTALAR (3 passos)
+ABRIR
+    Clique 2x em "GameClipOS.bat" (ou no atalho da Area de Trabalho).
+    O app abre em http://localhost:8480
+    Fechar a janela NAO desliga. Para desligar: "encerrar o app" na
+    tela inicial.
 
- 1) Extraia esta pasta para um lugar fixo, por exemplo
-    C:\Users\<voce>\Documents\clipos
-    (nao rode de dentro do zip.)
+ANTES DE GRAVAR (OBS)
+    Grave voz e jogo em FAIXAS SEPARADAS (Saida > Gravacao > Faixas
+    de audio). O app descobre sozinho qual e a voz e qual e o jogo:
+    a legenda sai so da sua voz e os impactos do jogo contam na nota.
+    Se puder, desligue a radio do carro no jogo (direitos autorais).
 
- 2) Clique 2x em  "Instalar ClipOS.bat"
-    Ele cria o atalho na Area de Trabalho e instala, pelo winget,
-    o Python 3.12, o ffmpeg e o deno. Se algo falhar vira AVISO na
-    tela: da para rodar de novo quando quiser, ele so completa o
-    que faltou.
+1) CORTAR
+    Aba Cortar > "Arquivo do meu PC" > escolha a gravacao > Cortar.
+    Em "Quantos Shorts" escolha "escolher eu mesmo" para revisar.
 
- 3) Com o app aberto, clique em "Instalar dependencias" (card
-    Primeiros passos). Isso cria o motor pesado em
-    C:\Users\Public\CortesStudio\venv-cortes  (~300 MB).
-    Marque "incluir a transcricao gratis no PC" para o Whisper local
-    e "usar a placa NVIDIA" se voce tiver uma placa da NVIDIA.
+2) REVISAR (aba Candidatos)
+    A = aprova    R = rejeita    E = ajusta    <- -> = navega
+    No Ajustar (E): inicio/fim, layout, camera, titulo e o
+    "Texto no topo" (frase de gancho dos 2 primeiros segundos).
+    Layouts bons para gameplay: "so a gameplay com zoom" (segue a
+    acao) e "inteira em cima + zoom embaixo".
+    Depois clique em renderizar os aprovados.
 
-NO DIA A DIA
-    Abra pelo atalho "ClipOS" da Area de Trabalho.
-    Fechar a janela do app NAO desliga nada: o servidor continua.
-    Para desligar de verdade use "encerrar o app" na tela inicial.
+3) POSTAR (aba Historico)
+    "📂 postar" abre a pasta pronta:
+       Publico\GameClipStudio\<jogo>\AAAA-MM-DD_tema\
+         youtube_shorts.mp4   (com musica)
+         tiktok_reels.mp4     (sem musica: ponha a musica no app)
+         titulo.txt           (3 opcoes)
+         descricao.txt
+         hashtags_youtube.txt / hashtags_tiktok.txt / hashtags_instagram.txt
+    O upload para o YouTube continua pelo app (Publicar / Fila /
+    rotina diaria na aba Programacao).
 
-O QUE PRECISA DE VOCE
-  - cookies.txt do YouTube em C:\Users\Public\CortesStudio
-    (sem ele alguns videos falham no download).
-  - Chave da OpenAI nas Configuracoes, OU deixe todas as funcoes de
-    IA no modo "no meu PC" (Ollama + Whisper local) e rode sem chave.
+COMPILADO
+    Aba Cortar > "🎞️ Compilado". Escolha o tema (Top fails,
+    engracados, semana...), o formato (Short ate 60 s ou video longo
+    16:9) e a transicao. O melhor momento fica no final.
+
+DEIXAR O APP COM A SUA CARA (Configuracoes)
+    Legenda: escolha um preset (Gameplay, Impacto...) ou monte o seu
+             e clique "Salvar este estilo como preset".
+    Audio:   "Igualar o volume" ligado (padrao). "Musica de radio no
+             som do jogo" e EXPERIMENTAL.
+    Render:  "Velocidade" (placa NVIDIA) ou "Qualidade maxima".
+    Pesos:   depois de umas 10 decisoes (A/R), clique
+             "Ajustar pesos pelo meu historico". O app SO SUGERE;
+             confira e clique em Salvar configuracoes.
 
 SE DER PROBLEMA
-    O arquivo app.log, dentro desta pasta, tem o erro de inicializacao.
+    - app.log (nesta pasta): erro ao abrir o app.
+    - execucao.log e comandos.log (na pasta do projeto): erro num corte.
+    - Para voltar uma mudanca: git log --oneline e
+      git checkout <commit> -- <arquivo>

@@ -156,10 +156,10 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
 | 4 Duração e gancho | `studio/projeto.py` (janelas por picos sem fala, ajuste de gancho), `config.py` (15–45 s, máx. 180), `app.js` (`pularFrase` → também picos) |
 | 5 Layouts 9:16 | `studio/layouts.py` (novos: crop-movimento, dividida, blur), `motor/layout_cena.py`, `motor/write_layout.py`, `pipeline._processar_corte`, `app.js` (opções no ✎ Ajustar) |
 | 6 Render rápido | `motor/write_crop.py`, `motor/write_layout.py`, `studio/legenda.py` (queimar), `pipeline.previa_candidato`, `config.py` (`render.modo`), Configurações na UI |
-| 7 Legendas e áudio | `studio/legenda.py` (estilos, destaque, emojis, texto de gancho), `config.py`, UI; filtro de áudio (loudnorm / abaixar música) no render final |
-| 8 Compilados | **novo** `studio/compilado.py`, `pipeline.py` (modo compilado), `app.py` (rota), aba Cortar na UI |
-| 9 Publicação | `pipeline._escrever_publicacao` → `titulo.txt`/`descricao.txt`/`hashtags_*.txt`, **novo** gerador via Ollama, estrutura de pastas `<base>/<jogo>/AAAA-MM-DD_tema/` |
-| 10 Aprender | `studio/projeto.py` (`decidir`/`ajustar` registram em `historico_decisoes.json`), **novo** `studio/aprendizado.py`, `app.py` + Configurações |
+| 7 Legendas e áudio | `studio/legenda.py` (presets, destaque, emojis, texto no topo), **novo** `studio/audio_final.py` + `motor/radio.py`, `musica.mixar(radio=)`, `config.py` (`legenda.*`, `textoTopo`, `audio.normalizar/radio`), UI |
+| 8 Compilados | `studio/compilado.py` (TEMAS, ordem crescente, `_transicao`, `_sobreposicao`, `_planejar_longo`), `app.py` (`/api/compilado/*`), botão 🎞️ na aba Cortar + modal |
+| 9 Publicação | **novo** `studio/publicar_textos.py` (`<base>/<jogo>/AAAA-MM-DD_tema/`, hardlinks, IA → 3 títulos/descrição/hashtags), `pipeline._processar_corte`, `compilado.montar`, `/api/abrir-publicar`, botão 📂 postar |
+| 10 Aprender | **novo** `studio/aprendizado.py` (`historico_decisoes.json`, `sugerir`), `projeto.decidir(lote=)`/`ajustar`, `/api/aprendizado/sugestao`, botão 🧠 nas Configurações |
 | Final | `README.md`, `LEIAME-PRIMEIRO.txt`, `CLAUDE.md`, `CHANGELOG.md` |
 
 ## Ordem combinada com o usuário (2026-12-03)
