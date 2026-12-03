@@ -284,6 +284,17 @@ h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.01em;margin:
 .fundo-leg{padding:.12em .35em;border-radius:8px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .pos-ok{color:#8ff0bf}
 .mus-p{margin-top:10px}
+.mini-acoes{display:inline-flex;gap:10px;margin-left:8px}
+.mini-acoes button{font-size:12px;font-weight:600;color:var(--clutch)}
+.mini-acoes button.tira{color:#ffaaaa}
+.rot-linha{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.rot-linha label{margin:0;font-weight:600;font-size:13.5px}
+.rot-linha .respiro{flex:1}
+.link-sug{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--clutch);padding:3px 8px;border-radius:6px}
+.link-sug:hover{background:var(--clutch-soft)}
+.link-sug .ico{width:15px;height:15px}
+.caixa-sug{margin-top:8px}
+.tom-novo{width:130px;padding:6px 10px}
 .faixa-previa{background:var(--flare-soft);color:#ffc4b5;border-bottom:1px solid rgba(255,107,74,.3);font-size:12.5px;text-align:center;padding:5px}
 </style>
 </head>
@@ -429,6 +440,16 @@ h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.01em;margin:
         </div>
         <button class="btn btn-gh" id="add-ref" style="margin-top:6px">+ adicionar link</button>
         <p class="dica">Um Short que você gostou ajuda a IA a imitar o ritmo, o tamanho e o tipo de título.</p>
+      </div>
+      <div class="campo">
+        <label for="edicao">Como você quer a edição? <span class="dica" style="font-weight:400">(opcional)</span></label>
+        <textarea class="inp" id="edicao" rows="4" placeholder="Escreva do seu jeito. Exemplos:
+- Ritmo rápido, sem partes paradas
+- Tirar as telas de carregamento e os menus
+- Zoom quando eu gritar
+- Colocar efeito sonoro nos fails"></textarea>
+        <div class="chips" id="edicao-sug" style="margin-top:8px"></div>
+        <p class="dica">Clique numa sugestão para pôr na caixa (clique de novo para tirar). A IA lê isso junto com os links de referência na hora de escolher e montar os cortes.</p>
       </div>
     </div>
 
@@ -632,15 +653,15 @@ h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.01em;margin:
           <div class="campo"><label>Nome</label><input class="inp" value="Yogui"></div>
           <div class="campo"><label for="jogo">Jogo principal</label><input class="inp" id="jogo" list="jogos" value="GTA 6" placeholder="escreva o nome do jogo"><datalist id="jogos"><option>GTA 6</option><option>Dead by Daylight</option><option>Fortnite</option><option>Minecraft</option><option>Valorant</option><option>EA Sports FC 26</option></datalist></div>
           <div class="campo"><label for="f-nicho">Nicho</label><input class="inp" id="f-nicho" value="gameplay engraçada de GTA"></div>
-          <div class="campo"><label>Tom</label><div class="seg" data-seg id="f-tom"><button class="on">Divertido</button><button>Sério</button><button>Caótico</button></div></div>
+          <div class="campo" style="grid-column:1/-1"><label>Tom</label><div class="seg" id="f-tom"></div><p class="dica" id="tom-dica">Como o canal fala com quem assiste. Pode criar o seu em "+ outro".</p></div>
         </div>
         <div class="sug" id="sug-box">
           <button class="btn btn-sec" id="buscar-sug"><svg class="ico"><use href="#i-spark"/></svg>Buscar sugestões na internet para este jogo</button>
           <span class="dica" id="sug-status">Pesquisa o jogo e sugere nicho, tom, hashtags e palavras que valem ouro. <b>Nada é aplicado sozinho:</b> você clica no que quiser usar.</span>
           <div id="sug-res"></div>
         </div>
-        <div class="campo"><label for="f-tags">Hashtags do canal</label><input class="inp" id="f-tags" value="#gta6 #gtavi #gameplaybr"></div>
-        <div class="campo"><label for="f-palavras">Palavras que valem ouro no seu jogo</label><textarea class="inp" id="f-palavras" rows="2">polícia, foge, explodiu, wasted, mano</textarea><p class="dica">Quando você ou o jogo falam isso, o momento ganha pontos.</p></div>
+        <div class="campo"><div class="rot-linha"><label for="f-tags">Hashtags do canal</label><span class="respiro"></span><button class="link-sug" data-buscar="tags"><svg class="ico"><use href="#i-spark"/></svg>Sugerir da internet</button></div><input class="inp" id="f-tags" value="#gta6 #gtavi #gameplaybr"><div class="caixa-sug" id="sug-tags"></div></div>
+        <div class="campo"><div class="rot-linha"><label for="f-palavras">Palavras que valem ouro no seu jogo</label><span class="respiro"></span><button class="link-sug" data-buscar="palavras"><svg class="ico"><use href="#i-spark"/></svg>Sugerir da internet</button></div><textarea class="inp" id="f-palavras" rows="2">polícia, foge, explodiu, wasted, mano</textarea><div class="caixa-sug" id="sug-palavras"></div><p class="dica">Quando você ou o jogo falam isso, o momento ganha pontos.</p></div>
       </div>
       <div class="bloco aprendi"><h2>Aprendido com você</h2><p class="dica">Confirme o que quer aplicar. Dá para voltar atrás a qualquer hora.</p>
         <ul>
@@ -832,26 +853,61 @@ $("#usar-sug").onclick=()=>{const sg=sugestao(); $("#dmin").value=sg[0]; $("#dma
 /* música */
 $("#mus-fonte").onclick=e=>{const b=e.target.closest("button"); if(!b)return; [...$("#mus-fonte").children].forEach(x=>x.classList.toggle("on",x===b)); $$(".mus-p").forEach(d=>d.hidden=d.dataset.m!==b.dataset.v);};
 
+/* novo vídeo: como quero a edição */
+const ED_SUG=["Ritmo rápido, sem partes paradas","Tirar telas de carregamento e menus","Começar direto na ação","Terminar no clímax ou na risada","Zoom quando eu gritar","Efeito sonoro nos fails","Mostrar a câmera só nas reações","Não cortar minhas falas no meio","Sem palavrão na legenda"];
+function edLinhas(){return $("#edicao").value.split("\n").map(l=>l.replace(/^-\s*/,"").trim()).filter(Boolean);}
+function edChips(){const ls=edLinhas(); $("#edicao-sug").innerHTML=ED_SUG.map(t=>{const u=ls.includes(t); return `<button class="chipz ${u?"usado":""}" data-ed="${t}" title="${u?"clique para tirar":"clique para pôr"}">${u?"✓":"+"} ${t}</button>`;}).join("");}
+$("#edicao-sug").onclick=e=>{const b=e.target.closest("[data-ed]"); if(!b)return; const t=b.dataset.ed, ls=edLinhas(), k=ls.indexOf(t); if(k>=0)ls.splice(k,1); else ls.push(t); $("#edicao").value=ls.map(l=>"- "+l).join("\n"); edChips();};
+$("#edicao").oninput=edChips; edChips();
+
+/* meu canal: tom */
+const TONS=["Divertido","Zoeira","Caótico","Tenso","Épico","Competitivo","Relaxado","Informativo","Sério"];
+let tom="Divertido", jogoAtual=$("#jogo").value.trim();
+function renderTom(){ $("#f-tom").innerHTML=TONS.map(t=>`<button data-tom="${t}" class="${t===tom?"on":""}">${t}</button>`).join("")+`<button data-novo>+ outro</button>`;}
+$("#f-tom").onclick=e=>{const b=e.target.closest("button"); if(!b)return;
+  if(b.hasAttribute("data-novo")){b.outerHTML=`<input class="inp tom-novo" placeholder="nome do tom" aria-label="novo tom">`; const inp=$("#f-tom .tom-novo"); inp.focus();
+    inp.onkeydown=ev=>{ if(ev.key==="Enter"&&inp.value.trim()){const t=inp.value.trim(); if(!TONS.includes(t))TONS.push(t); tom=t; renderTom(); atualizarChips();} if(ev.key==="Escape")renderTom();}; inp.onblur=()=>setTimeout(()=>{if(document.body.contains(inp))renderTom();},150); return;}
+  tom=b.dataset.tom===tom?null:b.dataset.tom; renderTom(); atualizarChips();};
+function trocouJogo(){const j=$("#jogo").value.trim(); if(!j||j===jogoAtual)return; jogoAtual=j; tom=null; renderTom();
+  $("#tom-dica").innerHTML=`<span style="color:var(--warn)">Você trocou o jogo para <b>${j}</b>: o tom foi zerado.</span> Escolha de novo ou busque sugestões.`;
+  $("#sug-res").innerHTML=""; $("#sug-tags").innerHTML=""; $("#sug-palavras").innerHTML="";
+  $("#sug-status").innerHTML='Pesquisa o jogo e sugere nicho, tom, hashtags e palavras que valem ouro. <b>Nada é aplicado sozinho:</b> você clica no que quiser usar.';}
+$("#jogo").addEventListener("change",trocouJogo);
+$("#jogo").addEventListener("input",()=>{ if([...$("#jogos").options].some(o=>o.value===$("#jogo").value))trocouJogo();});
+renderTom();
+
 /* meu canal: sugestões da internet */
 const SUG={
-  "dead by daylight":{nicho:["perseguições e jogadas de survivor","fails e momentos engraçados de killer","dicas rápidas de loop"],tom:["Tenso","Divertido","Caótico"],tags:["#deadbydaylight","#dbd","#dbdclips","#dbdmemes","#dbdkiller","#dbdsurvivor","#jogodeterror","#gameplaybr"],palavras:["gerador","gancho","pallet","loop","tunelou","camperou","portão","escapei","4k","lanterna","mori"]},
-  "gta 6":{nicho:["gameplay engraçada de GTA","perseguições e fugas da polícia","fails e física maluca"],tom:["Divertido","Caótico"],tags:["#gta6","#gtavi","#gta","#vicecity","#gtaclips","#gameplaybr"],palavras:["polícia","foge","explodiu","wasted","perseguição","estrela","capotou","mano"]},
-  "fortnite":{nicho:["jogadas de build e vitórias","fails e momentos engraçados","dicas rápidas de temporada"],tom:["Divertido","Competitivo"],tags:["#fortnite","#fortniteclips","#fortnitebr","#victoryroyale","#gameplaybr"],palavras:["vitória","build","eliminei","tempestade","boss","último","dancinha"]}};
+  "dead by daylight":{nicho:["perseguições e jogadas de survivor","fails e momentos engraçados de killer","dicas rápidas de loop"],tom:["Tenso","Zoeira","Caótico"],tags:["#deadbydaylight","#dbd","#dbdclips","#dbdmemes","#dbdkiller","#dbdsurvivor","#jogodeterror","#gameplaybr"],palavras:["gerador","gancho","pallet","loop","tunelou","camperou","portão","escapei","4k","lanterna","mori"]},
+  "gta 6":{nicho:["gameplay engraçada de GTA","perseguições e fugas da polícia","fails e física maluca"],tom:["Divertido","Caótico","Zoeira"],tags:["#gta6","#gtavi","#gta","#vicecity","#gtaclips","#gameplaybr"],palavras:["polícia","foge","explodiu","wasted","perseguição","estrela","capotou","mano"]},
+  "fortnite":{nicho:["jogadas de build e vitórias","fails e momentos engraçados","dicas rápidas de temporada"],tom:["Competitivo","Divertido","Épico"],tags:["#fortnite","#fortniteclips","#fortnitebr","#victoryroyale","#gameplaybr"],palavras:["vitória","build","eliminei","tempestade","boss","último","dancinha"]}};
 const CAMPO={nicho:"f-nicho",tags:"f-tags",palavras:"f-palavras"};
-$("#buscar-sug").onclick=()=>{const jogo=$("#jogo").value.trim(); if(!jogo){toast("Escreva o nome do jogo primeiro."); return;}
-  $("#sug-status").innerHTML=`<span class="carregando"></span>Pesquisando "${jogo}" na internet…`; $("#sug-res").innerHTML="";
-  setTimeout(()=>{const d=SUG[jogo.toLowerCase()];
-    if(!d){$("#sug-status").innerHTML=`Na prévia só tenho exemplos de Dead by Daylight, GTA 6 e Fortnite. No app de verdade, funciona com qualquer jogo.`; return;}
-    $("#sug-status").innerHTML=`Sugestões para <b>${jogo}</b> (pesquisa na internet, hoje). Clique para usar; o resto fica de fora.`;
-    const grupo=(k,rot,lista,multi)=>`<div class="sug-grupo" data-g="${k}"><span class="rot">${rot}${multi?` <button data-todas="${k}">usar todas</button>`:""}</span><div class="chips">${lista.map(v=>`<button class="chipz" data-g="${k}" data-v="${v}">+ ${v}</button>`).join("")}</div></div>`;
-    $("#sug-res").innerHTML=grupo("nicho","Nicho (escolha um)",d.nicho)+grupo("tom","Tom",d.tom)+grupo("tags","Hashtags",d.tags,1)+grupo("palavras","Palavras que valem ouro",d.palavras,1);},1300);};
-function usarSug(g,v,b){
-  if(g==="nicho"){$("#f-nicho").value=v; $$('#sug-res .chipz[data-g="nicho"]').forEach(x=>{x.classList.remove("usado"); x.textContent="+ "+x.dataset.v;});}
-  else if(g==="tom"){const seg=$("#f-tom"); let alvo=[...seg.children].find(x=>x.textContent===v); if(!alvo){alvo=document.createElement("button"); alvo.textContent=v; seg.appendChild(alvo);} [...seg.children].forEach(x=>x.classList.toggle("on",x===alvo)); $$('#sug-res .chipz[data-g="tom"]').forEach(x=>{x.classList.remove("usado"); x.textContent="+ "+x.dataset.v;});}
-  else {const el=$("#"+CAMPO[g]), sep=g==="tags"?" ":", ", atual=el.value.split(g==="tags"?/\s+/:/\s*,\s*/).filter(Boolean); if(!atual.includes(v)){atual.push(v); el.value=atual.join(sep);}}
-  b.classList.add("usado"); b.textContent="✓ "+v;}
-$("#sug-res").onclick=e=>{const t=e.target.closest("[data-todas]"); if(t){$$(`#sug-res .chipz[data-g="${t.dataset.todas}"]`).forEach(b=>usarSug(b.dataset.g,b.dataset.v,b)); return;}
-  const b=e.target.closest(".chipz"); if(b&&!b.classList.contains("usado"))usarSug(b.dataset.g,b.dataset.v,b);};
+const ROT={nicho:"Nicho (escolha um)",tom:"Tom",tags:"Hashtags",palavras:"Palavras que valem ouro"};
+function lista(g){return $("#"+CAMPO[g]).value.split(g==="tags"?/\s+/:/\s*,\s*/).map(x=>x.trim()).filter(Boolean);}
+function gravar(g,a){$("#"+CAMPO[g]).value=a.join(g==="tags"?" ":", ");}
+function noCampo(g,v){ if(g==="nicho")return $("#f-nicho").value.trim()===v; if(g==="tom")return tom===v; return lista(g).includes(v);}
+function atualizarChips(){ $$("#sug-res .chipz, .caixa-sug .chipz").forEach(b=>{const u=noCampo(b.dataset.g,b.dataset.v); b.classList.toggle("usado",u); b.textContent=(u?"✓ ":"+ ")+b.dataset.v; b.title=u?"clique para retirar":"clique para usar";});}
+function alternar(g,v){
+  if(g==="nicho")$("#f-nicho").value=noCampo(g,v)?"":v;
+  else if(g==="tom"){ if(!TONS.includes(v))TONS.push(v); tom=tom===v?null:v; renderTom();}
+  else {const a=lista(g), k=a.indexOf(v); if(k>=0)a.splice(k,1); else a.push(v); gravar(g,a);}
+  atualizarChips();}
+function todas(g,usar){ const vals=[...new Set($$(`.chipz[data-g="${g}"]`).map(b=>b.dataset.v))]; let a=lista(g);
+  a=usar?a.concat(vals.filter(v=>!a.includes(v))):a.filter(v=>!vals.includes(v)); gravar(g,a); atualizarChips();}
+function grupoHTML(k,d,comTitulo){const multi=k==="tags"||k==="palavras";
+  return `<div class="sug-grupo"><span class="rot">${comTitulo?ROT[k]:""}${multi?`<span class="mini-acoes"><button data-todas="${k}">usar todas</button><button class="tira" data-retirar="${k}">retirar todas</button></span>`:""}</span><div class="chips">${d[k].map(v=>`<button class="chipz" data-g="${k}" data-v="${v}">+ ${v}</button>`).join("")}</div></div>`;}
+function pesquisar(alvoStatus,depois){const jogo=$("#jogo").value.trim(); if(!jogo){toast("Escreva o nome do jogo primeiro."); return;}
+  alvoStatus.innerHTML=`<span class="dica"><span class="carregando"></span>Pesquisando "${jogo}" na internet…</span>`;
+  setTimeout(()=>{const d=SUG[jogo.toLowerCase()]; if(!d){alvoStatus.innerHTML=`<span class="dica">Na prévia só tenho exemplos de Dead by Daylight, GTA 6 e Fortnite. No app de verdade, funciona com qualquer jogo.</span>`; return;} depois(d,jogo); atualizarChips();},1100);}
+$("#buscar-sug").onclick=()=>{ $("#sug-res").innerHTML=""; pesquisar($("#sug-status"),(d,jogo)=>{
+  $("#sug-status").innerHTML=`Sugestões para <b>${jogo}</b> (pesquisa na internet, hoje). Clique para usar e clique de novo para retirar.`;
+  $("#sug-res").innerHTML=["nicho","tom","tags","palavras"].map(k=>grupoHTML(k,d,1)).join("");});};
+$$("[data-buscar]").forEach(b=>b.onclick=()=>{const g=b.dataset.buscar, box=$("#sug-"+g); pesquisar(box,d=>{box.innerHTML=grupoHTML(g,d,0)+`<span class="dica">Clique para usar e clique de novo para retirar.</span>`;});});
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-todas]"); if(t){todas(t.dataset.todas,true); return;}
+  const r=e.target.closest("[data-retirar]"); if(r){todas(r.dataset.retirar,false); return;}
+  const c=e.target.closest(".chipz[data-g]"); if(c)alternar(c.dataset.g,c.dataset.v);});
+["f-nicho","f-tags","f-palavras"].forEach(id=>$("#"+id).addEventListener("input",atualizarChips));
 
 /* revisar */
 const CANDS=[["Supino que virou desastre",87,"34:12 · 31 s"],["Fugi da polícia de esteira",82,"12:40 · 29 s"],["O cara não acreditou",79,"41:05 · 35 s"],["Wasted em 3 segundos",74,"08:22 · 27 s"],["NPC mais forte do mapa",71,"50:10 · 31 s"],["Erro de cálculo na rampa",66,"22:31 · 33 s"],["Risada no vestiário",61,"27:02 · 28 s"],["Briga no estacionamento",58,"45:48 · 30 s"]];
