@@ -94,10 +94,14 @@ def ollama_iniciar(cfg, espera=12):
 
 CTX_MIN, CTX_MAX = 4096, 32768
 SAIDA_RESERVADA = 2048       # tokens que a resposta pode ocupar
+# GameClipOS: o qwen3-vl:8b instalado é a versão "thinking" — ele PENSA antes de responder mesmo com
+# think=false (o Ollama 0.40 ignora o pedido para esse modelo). Medido no vídeo de 59 min: 600–3.500 tokens
+# só de raciocínio; com 2.048 de folga, 2–4 de 15 candidatos estouravam e voltavam VAZIOS (done_reason length).
+SAIDA_RESERVADA_IMAGENS = 8192
 TOKENS_POR_IMAGEM = 1300     # custo aproximado de um frame no encoder de visão
 
 
-def num_ctx_para(mensagens, imagens=None):
+def num_ctx_para(mensagens, imagens=None, reserva=None):
     """Janela de contexto necessária, em tokens.
 
     POR QUE isto existe: o Ollama usa uma janela pequena por padrão e, quando o prompt
@@ -105,7 +109,9 @@ def num_ctx_para(mensagens, imagens=None):
     `done_reason: "length"`. Medido no ranking (12 candidatos): sem `num_ctx` o modelo
     viu 2.990 dos 10.471 tokens e respondeu nada; com 16.384 respondeu o JSON inteiro."""
     chars = sum(len(str(m.get("content") or "")) for m in mensagens)
-    precisa = chars / 3.0 + SAIDA_RESERVADA + TOKENS_POR_IMAGEM * len(imagens or [])
+    if reserva is None:
+        reserva = SAIDA_RESERVADA_IMAGENS if imagens else SAIDA_RESERVADA
+    precisa = chars / 3.0 + reserva + TOKENS_POR_IMAGEM * len(imagens or [])
     passo = 2048
     return max(CTX_MIN, min(CTX_MAX, int(-(-precisa // passo) * passo)))
 
@@ -138,6 +144,12 @@ def _ollama_chat(cfg, modelo, mensagens, json_saida=True, timeout=600, imagens=N
                 raise ErroApi(f"Ollama HTTP {e.code}: {corpo_erro}")
             corpo.pop("think")          # modelo/versão do Ollama que não aceita o campo: tenta sem
             resp = _post(corpo)
+        pensou = len(((resp.get("message") or {}).get("thinking") or ""))
+        if (not ((resp.get("message") or {}).get("content") or "").strip() and resp.get("done_reason") == "length"
+                and pensou and corpo["options"]["num_ctx"] < CTX_MAX):
+            # pensou tanto que não sobrou espaço para a resposta: tenta UMA vez com o dobro de espaço
+            corpo["options"]["num_ctx"] = min(CTX_MAX, corpo["options"]["num_ctx"] * 2)
+            resp = _post(corpo)
     except urllib.error.HTTPError as e:
         corpo_erro = e.read()[:300].decode("utf-8", "replace")
         raise ErroApi(f"Ollama HTTP {e.code}: {corpo_erro}")
@@ -146,9 +158,11 @@ def _ollama_chat(cfg, modelo, mensagens, json_saida=True, timeout=600, imagens=N
     saida = ((resp.get("message") or {}).get("content") or "").strip()
     if not saida:
         # vazio nunca é resposta: levanta para o plano B (nuvem) entrar em ação
+        pensou = len(((resp.get("message") or {}).get("thinking") or ""))
+        dica = (f"ele pensou demais ({pensou} letras de raciocínio) e não sobrou espaço para a resposta"
+                if pensou and resp.get("done_reason") == "length" else "texto grande demais para ele?")
         raise ErroApi(f"o modelo local '{modelo}' devolveu resposta vazia "
-                      f"(motivo: {resp.get('done_reason') or 'desconhecido'}) — "
-                      "texto grande demais para ele?")
+                      f"(motivo: {resp.get('done_reason') or 'desconhecido'}) — {dica}")
     return saida
 
 

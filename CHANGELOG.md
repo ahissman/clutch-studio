@@ -3,6 +3,16 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Correção: visão local voltando vazia ("motivo: length")
+- Causa (medida no vídeo de 59 min): o `qwen3-vl:8b` instalado é a versão *thinking* e **raciocina mesmo com
+  `think: false`** (o Ollama 0.40.19 ignora o pedido para esse modelo): 600–3.500 tokens de raciocínio. O pedido
+  (4 imagens + texto) ocupava ~4.700 dos 8.192 de contexto; quando o raciocínio passava dos ~3.490 que sobravam,
+  a resposta era cortada antes do JSON → vazia → plano B (Claude). 2–4 de 15 candidatos por vídeo.
+- `ia.py`: pedidos com imagem reservam 8.192 tokens para a resposta (`SAIDA_RESERVADA_IMAGENS`); se ainda assim
+  voltar vazio por falta de espaço depois de pensar, tenta 1 vez com o dobro antes do Claude. A mensagem de erro
+  agora diz "ele pensou demais" em vez de "texto grande demais".
+- Teste: c02 e c12 (que falhavam) e c09 voltaram do modelo local em 14–28 s.
+
 ## 😂 Compilado engraçado
 - **Novo** `studio/compilado.py` + botão **😂 Compilado engraçado** na aba Candidatos.
 - A janela lista os momentos de **todos os projetos** que ainda têm o vídeo original: "engraçado" primeiro
