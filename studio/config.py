@@ -133,6 +133,7 @@ PADRAO = {
         "horaPrimeiroPost": "06:00",  # publishAt do 1º Short do lote (amanhã)
         "intervaloHoras": 3,
         "categoria": "20",            # GameClipOS: 20 = Jogos (no ClipOS era 27 = Educação)
+        "pastaOrganizada": True,      # Etapa 9: <base>/<jogo>/AAAA-MM-DD_tema/ com vídeos + textos por plataforma
     },
     "youtube": {
         "clientId": "",
@@ -460,6 +461,7 @@ def atualizar(parcial, canal_id=None):
         p["modo"] = p.get("modo") if p.get("modo") in MODOS_PUBLICACAO else "nenhuma"
         p["porDia"] = _int(p.get("porDia"), 5, 1, 6)
         p["intervaloHoras"] = _int(p.get("intervaloHoras"), 3, 1, 12)
+        p["pastaOrganizada"] = bool(p.get("pastaOrganizada", True))
         lg = novo["legenda"]
         lg["tamanho"] = _int(lg.get("tamanho"), 96, 24, 200)
         lg["contorno"] = _int(lg.get("contorno"), 8, 0, 30)

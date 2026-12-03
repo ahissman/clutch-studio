@@ -19,7 +19,7 @@ import shutil
 
 from . import config as mod_config
 from . import cortes as mod_cortes
-from . import audio_final, encoder, estado, faixas, fila, ia, layouts, legenda, musica, proc, projeto, ranking, transcricao, video, visao_momentos, youtube
+from . import audio_final, encoder, estado, faixas, fila, ia, layouts, legenda, musica, proc, projeto, publicar_textos, ranking, transcricao, video, visao_momentos, youtube
 
 MOTOR = os.path.join(mod_config.RAIZ, "motor")
 ARQ_CHECKPOINT = "checkpoint.json"
@@ -628,6 +628,9 @@ def _processar_corte(cfg, pasta, cp, c, total):
     st["final"] = _final_nome(vid, i)
     st["duracao"] = round(proc.duracao_midia(final) or (fim - ini), 1)
     st["thumb"] = _thumb(pasta, st["final"], i)
+    # Etapa 9: pasta organizada para postar (<base>/<jogo>/AAAA-MM-DD_tema/) + textos por plataforma
+    estado.etapa("finalizar", "rodando", f"{rot}: textos para YouTube/TikTok/Instagram…")
+    publicar_textos.escrever(cfg, pasta, c, st, rot)
     st["concluidoEm"] = dt.datetime.now().isoformat(timespec="seconds")
     _salvar_cp(pasta, cp)
     estado.etapa("finalizar", "ok", f"{rot} ✓ {st['final']}")

@@ -24,7 +24,7 @@ import shutil
 import subprocess
 
 from . import audio_final, cortes as mod_cortes, encoder, estado, faixas, layouts, legenda, musica, perfis, \
-    pipeline, proc, projeto
+    pipeline, proc, projeto, publicar_textos
 
 PECA_MIN, PECA_MAX, TOTAL_MAX = 8.0, 15.0, 60.0
 LONGO_PECA_MAX, LONGO_TOTAL_MAX, LONGO_MAX_ITENS = 60.0, 900.0, 30
@@ -539,6 +539,10 @@ def montar(cfg, escolha, ordem="crescente", musica_nome="canal", titulo="", tema
             st["youtubeTxt"] = os.path.basename(musica.escrever_youtube_txt(
                 cfg, pasta, vid, 1, c_plano, mod_cortes.tags_de(cfg), item, dur, final_nome, st["sincronia"]))
         st["thumb"] = pipeline._thumb(pasta, final_nome, 1)
+        publicar_textos.escrever(cfg, pasta, {**c_plano, "tipo": (TEMAS.get(tema) or {}).get("tipos", [""])[:1][0]
+                                              if (TEMAS.get(tema) or {}).get("tipos") else "",
+                                              "tipoRotulo": f"compilado — {(TEMAS.get(tema) or TEMAS['livre'])['rotulo']}"},
+                                 st, "compilado")
         cp = {"videoId": vid, "videoTitle": titulo_v, "tipo": "compilado", "manual": True, "origem": "compilado",
               "fonte": f"compilado de {n} momentos", "publicacao": "nenhuma", "duracao": plano["total"],
               "criadoEm": agora.isoformat(timespec="seconds"), "concluido": True,

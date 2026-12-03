@@ -727,6 +727,7 @@ function shortCard(c, pastaNome, idx, compacto) {
       ${c.final ? `<button class="secundario" onclick="abrirArquivo('${p}', '${escapa(c.final)}')" title="${c.musica ? "versão YouTube Shorts com música: " + escapa(c.musica) + (c.sincronia ? " — " + escapa(c.sincronia) : "") : ""}">▶ abrir${c.musica ? " 🎵" : ""}</button>` : ""}
       ${c.semMusica ? `<button class="secundario" onclick="abrirArquivo('${p}', '${escapa(c.semMusica)}')" title="versão TikTok/Reels, sem música">📱 sem música</button>` : ""}
       ${c.youtubeTxt ? `<button class="secundario" onclick="abrirArquivo('${p}', '${escapa(c.youtubeTxt)}')" title="título, descrição, hashtags e dicas do YouTube">📝 youtube.txt</button>` : ""}
+      ${c.publicar ? `<button class="secundario" onclick="abrirPublicar('${p}', ${c.index})" title="vídeos + 3 títulos + descrição + hashtags do YouTube, TikTok e Instagram${c.titulos ? ": " + escapa(c.titulos.join(" | ")) : ""}">📂 postar</button>` : ""}
       ${pub}
       <button class="secundario perigo-suave" onclick="excluirCorte(this, '${p}', ${c.index})">🗑</button>
     </div>`;
@@ -2919,3 +2920,9 @@ $("#btn-cmp-montar").addEventListener("click", async () => {
   toast("Montando o compilado 🎬 — acompanhe aqui na aba Cortar. Quando terminar, ele aparece no Histórico.");
   irParaAba("cortar");
 });
+
+/* GameClipOS Etapa 9: abre a pasta organizada do Short (<base>/<jogo>/AAAA-MM-DD_tema/) */
+async function abrirPublicar(pasta, index) {
+  const r = await post("/api/abrir-publicar", { pasta, index });
+  if (r.erro) toast(r.erro);
+}

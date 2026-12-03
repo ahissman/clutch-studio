@@ -249,6 +249,8 @@ def _historico(cfg):
                                and os.path.exists(os.path.join(caminho, st["semMusica"])) else None,
                                "youtubeTxt": st.get("youtubeTxt") if final and st.get("youtubeTxt")
                                and os.path.exists(os.path.join(caminho, st["youtubeTxt"])) else None,
+                               "publicar": bool(final and st.get("publicar") and os.path.isdir(st["publicar"])),
+                               "titulos": (st.get("textos") or {}).get("titulos") if final else None,
                                "naFila": (nome, c["index"]) in pendentes, "t": 0})
             proj = cp.get("projeto") or {}
             itens.append({
@@ -1090,6 +1092,17 @@ class Handler(BaseHTTPRequestHandler):
                 alvo = os.path.join(base, os.path.basename(str(corpo.get("pasta") or "")))
                 alvo = alvo if os.path.isdir(alvo) else base
                 os.makedirs(alvo, exist_ok=True)
+                _abrir_no_sistema(alvo)
+                return self._json({"ok": True})
+            if rota == "/api/abrir-publicar":            # GameClipOS Etapa 9: a pasta organizada do Short
+                corpo = self._ler_corpo()
+                base = config.carregar()["avancado"]["pastaBase"]
+                pasta_p = os.path.join(base, os.path.basename(str(corpo.get("pasta") or "")))
+                st = ((pipeline._ler_cp(pasta_p) or {}).get("cortes") or {}).get(str(corpo.get("index"))) or {}
+                alvo = str(st.get("publicar") or "")
+                dentro = os.path.abspath(alvo).lower().startswith(os.path.abspath(base).lower() + os.sep)
+                if not alvo or not dentro or not os.path.isdir(alvo):
+                    return self._json({"erro": "este Short ainda não tem a pasta organizada"})
                 _abrir_no_sistema(alvo)
                 return self._json({"ok": True})
             if rota == "/api/abrir-arquivo":

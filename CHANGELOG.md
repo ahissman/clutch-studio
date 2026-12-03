@@ -3,6 +3,19 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 📂 Etapa 9: publicação multiplataforma
+- **Novo `studio/publicar_textos.py`**. Cada Short pronto (e cada compilado) ganha uma pasta organizada:
+  `<pasta base>\<jogo>\AAAA-MM-DD_tema\` com `youtube_shorts.mp4` (com música), `tiktok_reels.mp4` (sem música),
+  `titulo.txt` (**3 opções**: direto, pergunta, meme), `descricao.txt` (gancho + contexto + pergunta para comentar)
+  e `hashtags_youtube.txt` / `hashtags_tiktok.txt` / `hashtags_instagram.txt`.
+- Os textos vêm da IA local (Ollama; o Claude é o plano B), seguindo o Perfil do jogo e o nicho/tom do canal.
+  Sem IA, monta tudo do título/gancho do ranking. `#shorts` só no YouTube; hashtags nunca na descrição.
+- Os vídeos da pasta são **hardlinks**: não ocupam espaço de novo.
+- Histórico: botão **📂 postar** abre essa pasta (passe o mouse para ver os 3 títulos).
+- Configurações → Publicação → "📂 Pasta organizada para postar" (ligado por padrão). O upload para o YouTube
+  continua igual; TikTok e Instagram só ganham os arquivos.
+- Teste com o gemma4:12b: 6 s por Short.
+
 ## 🎞️ Etapa 8: compilados
 - **Aba Cortar → "🎞️ Compilado"** (o botão na aba Candidatos continua). Junta momentos de um ou de vários vídeos.
 - **Temas**: 😂 Momentos engraçados, 💀 Top fails, 💥 Top momentos de ação, 📅 Melhores da semana, 🎬 Sem tema.
