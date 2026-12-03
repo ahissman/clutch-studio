@@ -19,7 +19,7 @@ import shutil
 
 from . import config as mod_config
 from . import cortes as mod_cortes
-from . import encoder, estado, faixas, fila, ia, layouts, legenda, musica, proc, projeto, ranking, transcricao, video, visao_momentos, youtube
+from . import audio_final, encoder, estado, faixas, fila, ia, layouts, legenda, musica, proc, projeto, ranking, transcricao, video, visao_momentos, youtube
 
 MOTOR = os.path.join(mod_config.RAIZ, "motor")
 ARQ_CHECKPOINT = "checkpoint.json"
@@ -537,24 +537,28 @@ def render_vertical(cfg, pasta, vid, ini, fim, layout, formato, caixa, cam_manua
     return usado
 
 
-def legenda_trecho(cfg, pasta, vid, i, ini, fim, largura, altura, rot, cb, reaproveitar=True):
-    """Legenda palavra a palavra do trecho → clip_audio_<vid>_<i>.ass (na pasta do vídeo). Devolve o caminho."""
+def legenda_trecho(cfg, pasta, vid, i, ini, fim, largura, altura, rot, cb, reaproveitar=True, topo=None):
+    """Legenda palavra a palavra do trecho → clip_audio_<vid>_<i>.ass (na pasta do vídeo). Devolve o caminho.
+    Etapa 7: o .ass é SEMPRE remontado (é instantâneo) — estilo/texto do topo mudam sem refazer o Whisper;
+    o que se aproveita são as palavras (words_<vid>_<i>.json). Legenda desligada = só o texto do topo."""
     ass_path = os.path.join(pasta, f"clip_audio_{vid}_{i}.ass")
-    if reaproveitar and os.path.exists(ass_path):
+    words_path = os.path.join(pasta, f"words_{vid}_{i}.json")
+    if not cfg["legenda"].get("ativa", True):
+        legenda.salvar_ass(pasta, vid, i, legenda.montar_ass(cfg, [], largura, altura, topo=topo))
+        return ass_path
+    if reaproveitar and os.path.exists(words_path):
+        with open(words_path, encoding="utf-8") as f:
+            words = json.load(f).get("words") or []
+        legenda.salvar_ass(pasta, vid, i, legenda.montar_ass(cfg, words, largura, altura, topo=topo))
         estado.etapa("legendar", "ok", f"{rot}: aproveitada ✓")
         return ass_path
     estado.etapa("legendar", "rodando", f"{rot}: extraindo áudio…")
     cb("legendando…")
-    words_path = os.path.join(pasta, f"words_{vid}_{i}.json")
-    if reaproveitar and os.path.exists(words_path):
-        with open(words_path, encoding="utf-8") as f:
-            words = json.load(f).get("words") or []
-    else:
-        transcricao.extrair_wav_corte(pasta, vid, i, ini, fim)
-        estado.etapa("legendar", detalhe=f"{rot}: Whisper palavra a palavra…")
-        words = transcricao.palavras_corte(cfg, pasta, vid, i,
-                                           lambda d: estado.etapa("legendar", detalhe=f"{rot}: {d}"))
-    legenda.salvar_ass(pasta, vid, i, legenda.montar_ass(cfg, words, largura, altura))
+    transcricao.extrair_wav_corte(pasta, vid, i, ini, fim)
+    estado.etapa("legendar", detalhe=f"{rot}: Whisper palavra a palavra…")
+    words = transcricao.palavras_corte(cfg, pasta, vid, i,
+                                       lambda d: estado.etapa("legendar", detalhe=f"{rot}: {d}"))
+    legenda.salvar_ass(pasta, vid, i, legenda.montar_ass(cfg, words, largura, altura, topo=topo))
     estado.etapa("legendar", "ok", f"{rot}: {len(words)} palavras")
     return ass_path
 
@@ -583,10 +587,14 @@ def _processar_corte(cfg, pasta, cp, c, total):
     # ---- ramo B (vem ANTES desde a Etapa 6): legenda palavra a palavra, feita do vídeo ORIGINAL —
     # assim ela é queimada no mesmo render do enquadramento (um render a menos, sem perda de geração)
     ass = None
-    if cfg["legenda"].get("ativa", True):
-        ass = legenda_trecho(cfg, pasta, vid, i, ini, fim, largura, altura, rot, lambda d: estado.corte(i, detalhe=d))
+    topo = (c.get("textoTopo") or "").strip() if (cfg.get("textoTopo") or {}).get("ativo", True) else ""
+    if cfg["legenda"].get("ativa", True) or topo:
+        ass = legenda_trecho(cfg, pasta, vid, i, ini, fim, largura, altura, rot, lambda d: estado.corte(i, detalhe=d),
+                             topo=topo or None)
         st["legendado"] = True
         _salvar_cp(pasta, cp)
+        if not cfg["legenda"].get("ativa", True):
+            estado.etapa("legendar", "ok", f"{rot}: legenda desligada — só o texto do topo")
     else:
         estado.etapa("legendar", "pulado", "legenda desligada")
 
@@ -611,6 +619,11 @@ def _processar_corte(cfg, pasta, cp, c, total):
     estado.etapa("finalizar", "rodando", f"{rot}: gravando o Short final…")
     estado.corte(i, detalhe="finalizando…")
     legenda.queimar(pasta, bruto, final, None if st.get("legendaNoRender") else ass, cfg=cfg)
+    # Etapa 7: rádio do jogo (experimental) + volume igualado — só o áudio, a imagem é copiada
+    radio = audio_final.radio_trechos(cfg, pasta, vid, ini, fim, i, rot)
+    st["radio"] = radio
+    if audio_final.finalizar(cfg, pasta, vid, ini, fim, final, radio, rot):
+        st["audioFinal"] = {"normalizado": audio_final.opcoes(cfg)[0], "radio": len(radio)}
     _musica_no_corte(cfg, pasta, c, st, vid, i, ini, fim, final, rot)
     st["final"] = _final_nome(vid, i)
     st["duracao"] = round(proc.duracao_midia(final) or (fim - ini), 1)
@@ -649,7 +662,7 @@ def _musica_no_corte(cfg, pasta, c, st, vid, i, ini, fim, final, rot):
     os.replace(final, sem_musica)
     try:
         info = musica.mixar(cfg, pasta, vid, ini, fim, sem_musica, final, item, offset=sinc["offset"],
-                            log_arquivo=os.path.join(pasta, "comandos.log"))
+                            log_arquivo=os.path.join(pasta, "comandos.log"), radio=st.get("radio"))
     except estado.Cancelado:
         os.replace(sem_musica, final)
         raise

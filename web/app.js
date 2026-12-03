@@ -864,7 +864,50 @@ function preencherConfig(cfg) {
   renderModelosLocais();
   renderWhisperGpu();
   renderSelJogo();   // GameClipOS (Etapa 2)
+  carregarPresetsLegenda(cfg).catch(() => {});   // Etapa 7
 }
+
+/* ───────────────── GameClipOS Etapa 7: presets de estilo da legenda ───────── */
+let presetsLegenda = null;
+async function carregarPresetsLegenda(cfg) {
+  presetsLegenda = await getJson("/api/legenda/presets");
+  const lg = (cfg || configAtual || {}).legenda || {};
+  const fonte = $("#legenda-fonte");
+  fonte.innerHTML = presetsLegenda.fontes.map((f) => `<option value="${escapa(f)}">${escapa(f)}</option>`).join("");
+  fonte.value = lg.fonte || "Arial Black";
+  const sel = $("#legenda-preset");
+  const op = Object.entries(presetsLegenda.presets).map(([k, p]) => `<option value="${escapa(k)}">${escapa(p.rotulo)}</option>`);
+  Object.keys(presetsLegenda.meus || {}).forEach((k) => op.push(`<option value="meu:${escapa(k)}">⭐ ${escapa(k)}</option>`));
+  op.push(`<option value="personalizado">personalizado (do meu jeito)</option>`);
+  sel.innerHTML = op.join("");
+  sel.value = lg.preset || "classico";
+  if (!sel.value) sel.value = "personalizado";
+}
+function aplicarPresetLegenda(chave) {
+  if (!presetsLegenda) return;
+  const p = chave.startsWith("meu:") ? (presetsLegenda.meus || {})[chave.slice(4)] : presetsLegenda.presets[chave];
+  if (!p) return;
+  const f = F();
+  presetsLegenda.campos.forEach((k) => {
+    const el = f.elements["legenda." + k];
+    if (!el || p[k] === undefined) return;
+    if (el.type === "checkbox") el.checked = !!p[k];
+    else el.value = (k === "corDestaque" && !p[k]) ? "#FFFFFF" : p[k];
+  });
+  $("#legenda-preset-dica").textContent = "campos preenchidos — clique em Salvar para valer";
+}
+$("#legenda-preset").addEventListener("change", (e) => aplicarPresetLegenda(e.target.value));
+$("#btn-legenda-salvar-preset").addEventListener("click", async () => {
+  const nome = (prompt("Nome do seu preset de legenda:") || "").trim().slice(0, 40);
+  if (!nome) return;
+  const cfg = coletarConfig().legenda || {};
+  const meu = {};
+  (presetsLegenda ? presetsLegenda.campos : []).forEach((k) => { if (cfg[k] !== undefined) meu[k] = cfg[k]; });
+  const r = await post("/api/config", { legenda: { meusPresets: { [nome]: meu }, preset: "meu:" + nome } });
+  if (r.erro) return toast(r.erro);
+  if (r.config) preencherConfig(r.config);
+  toast(`Preset "${nome}" salvo ⭐`);
+});
 
 /* ───────────────── IA local (Ollama): status e modelos instalados ───────── */
 function opcoesModelo(sel, instalados, atual, sugeridos) {
@@ -1112,6 +1155,7 @@ function atualizarCondicionais() {
     "cortes-fixo": v("cortes.modo") !== "auto",
     "cortes-auto": v("cortes.modo") === "auto",
     legenda: !!v("legenda.ativa"),
+    topo: !!v("textoTopo.ativo"),
     publicacao: v("publicacao.modo") !== "nenhuma",
     "transcricao-local": v("transcricao.modo") === "local",
     "ia-texto-local": v("ia.texto") === "local",
@@ -1802,6 +1846,8 @@ function abrirAjuste(id) {
   $("#ajustar-fim").value = c.end;
   $("#ajustar-title").value = c.title || "";
   $("#ajustar-hook").value = c.hook || "";
+  $("#ajustar-topo").value = c.textoTopo || "";
+  $("#ajustar-topo").dataset.antes = c.textoTopo || "";
   $("#ajustar-description").value = c.description || "";
   $("#ajustar-texto").textContent = c.texto || "";
   $("#ajustar-status").textContent = "";
@@ -1858,6 +1904,7 @@ $("#btn-ajustar-salvar").addEventListener("click", async () => {
   const r = await post("/api/projeto/ajustar", {
     pasta: candPastaAtual, id: ajusteId, start: $("#ajustar-inicio").value, end: $("#ajustar-fim").value,
     title: $("#ajustar-title").value, hook: $("#ajustar-hook").value, description: $("#ajustar-description").value,
+    ...($("#ajustar-topo").value !== $("#ajustar-topo").dataset.antes ? { textoTopo: $("#ajustar-topo").value } : {}),
   });
   if (r.erro) { $("#ajustar-status").textContent = "⚠ " + r.erro; return; }
   $("#ajustar-status").textContent = `salvo ✅ — score recalculado: ${r.candidato.score}`;

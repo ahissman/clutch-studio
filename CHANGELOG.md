@@ -3,6 +3,19 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 💬 Etapa 7: legendas de gameplay, texto no topo e áudio
+- **Estilos de legenda** (Configurações → Legenda): fonte (Arial Black, Impact, Bahnschrift, Segoe UI Black),
+  palavras por vez (1 a 5, a falada destacada em outra cor e um pouco maior), TUDO EM MAIÚSCULAS e emojis
+  automáticos (😂 no "kkkk", 💥 em "explodiu", 🚓 em "polícia"…).
+- **Presets**: Clássico, Gameplay, Impacto, Mínimo. Escolher um preenche os campos; "⭐ Salvar este estilo como
+  preset" guarda o seu.
+- **Texto no topo**: frase de gancho grande e amarela nos 2 primeiros segundos (ex.: "ELE NÃO ESPERAVA ISSO 😂").
+  A IA sugere; dá para trocar em ✎ Ajustar → "Texto no topo" (vazio = nenhum). Funciona com a legenda desligada.
+- **Áudio do Short** (seção nova): "Igualar o volume" (loudnorm, -14 LUFS, ligado por padrão) e "Música de rádio
+  no som do jogo" (EXPERIMENTAL, desligado por padrão): acha trechos com batida de música na faixa do jogo e
+  abaixa/silencia só eles. Precisa das faixas separadas do OBS.
+- Correção: a câmera que você arrastava no ✎ Ajustar (📷) não chegava ao render final. Agora chega.
+
 ## ⚡ Etapa 6: render rápido
 - **Novo `studio/encoder.py`**: um lugar só decide como o vídeo é codificado. Configurações → Cortes →
   **Render do vídeo**: "⚡ Velocidade" (padrão: `h264_nvenc` na RTX, preset p5 + AQ, CQ 21) ou "💎 Qualidade

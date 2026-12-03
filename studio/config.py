@@ -60,7 +60,17 @@ PADRAO = {
         "corContorno": "#000000",
         "contorno": 8,
         "posicao": "baixo",           # baixo | centro
+        # GameClipOS Etapa 7: estilo (o preset preenche os campos; dá para salvar os seus em meusPresets)
+        "preset": "classico",
+        "fonte": "Arial Black",
+        "palavrasPorVez": 1,
+        "maiusculas": False,
+        "corDestaque": "",            # "" = sem destaque | "#FFE600" = palavra falada em amarelo
+        "emojis": False,
+        "meusPresets": {},
     },
+    # Etapa 7: texto do gancho no topo da tela nos primeiros segundos (IA escreve; dá para editar no Ajustar)
+    "textoTopo": {"ativo": True, "segundos": 2.0, "cor": "#FFE600"},
     "transcricao": {
         "modo": "local",              # GameClipOS: sempre local (faster-whisper, grátis) — o Claude não transcreve áudio
         "modeloLocal": "small",
@@ -84,6 +94,9 @@ PADRAO = {
         "faixas": "auto",             # auto = descobre sozinho | manual = usa os números abaixo | misturado = ignora
         "faixaVoz": 2,                # padrão do OBS do usuário: 1 = mistura, 2 = microfone, 3 = jogo
         "faixaJogo": 3,
+        # Etapa 7: áudio final — volume igualado (loudnorm, padrão do YouTube) e rádio do jogo
+        "normalizar": True,
+        "radio": "normal",            # normal | abaixar | silenciar (trechos com música de rádio no som do jogo)
     },
     "musica": {
         # GameClipOS (Música, parte 1): música de fundo dos Shorts — desligada por padrão
@@ -450,6 +463,23 @@ def atualizar(parcial, canal_id=None):
         lg = novo["legenda"]
         lg["tamanho"] = _int(lg.get("tamanho"), 96, 24, 200)
         lg["contorno"] = _int(lg.get("contorno"), 8, 0, 30)
+        lg["palavrasPorVez"] = _int(lg.get("palavrasPorVez"), 1, 1, 5)
+        lg["maiusculas"] = bool(lg.get("maiusculas", False))
+        lg["emojis"] = bool(lg.get("emojis", False))
+        lg["fonte"] = lg.get("fonte") if lg.get("fonte") in ("Arial Black", "Impact", "Bahnschrift", "Segoe UI Black")             else "Arial Black"
+        lg["corDestaque"] = lg.get("corDestaque") if re.match(r"^#[0-9a-fA-F]{6}$", str(lg.get("corDestaque") or "")) else ""
+        lg["preset"] = str(lg.get("preset") or "classico")[:50]
+        lg["meusPresets"] = {str(k)[:40]: v for k, v in (lg.get("meusPresets") or {}).items()
+                             if isinstance(v, dict)} if isinstance(lg.get("meusPresets"), dict) else {}
+        tt = novo.setdefault("textoTopo", {})
+        tt["ativo"] = bool(tt.get("ativo", True))
+        try:
+            tt["segundos"] = max(1.0, min(6.0, float(tt.get("segundos", 2.0))))
+        except (TypeError, ValueError):
+            tt["segundos"] = 2.0
+        au = novo.setdefault("audio", {})
+        au["normalizar"] = bool(au.get("normalizar", True))
+        au["radio"] = au.get("radio") if au.get("radio") in ("normal", "abaixar", "silenciar") else "normal"
         se = novo["selecao"]
         se["modo"] = se.get("modo") if se.get("modo") in ("aprovar", "automatico") else "aprovar"
         se["candidatosPorHora"] = _int(se.get("candidatosPorHora"), 22, 5, 60)

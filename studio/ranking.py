@@ -23,10 +23,12 @@ INSTRUCOES = (
     "na tela PODE pontuar alto. Avalie cada candidato pelos critérios acima, pela tela e pela fala, "
     "e devolva para TODOS eles: scoreIa (0–100, potencial de viralizar como Short), motivo (1 frase curta em "
     "português dizendo por que funciona ou não), title (máx. 60 chars, no estilo do canal, sem clickbait vazio), "
-    "hook (frase de abertura que prende) e description (máx. 200 chars, com CTA e as hashtags). Use os sinais como "
+    "hook (frase de abertura que prende), topo (texto CURTÍSSIMO que aparece no topo da tela nos 2 primeiros "
+    "segundos: 2 a 5 palavras em MAIÚSCULAS + 1 emoji no fim, ex.: \"ELE NÃO ESPERAVA ISSO 😂\") "
+    "e description (máx. 200 chars, com CTA e as hashtags). Use os sinais como "
     "apoio, não como regra: menu, mapa, loading ou conversa sem nada acontecendo deve pontuar baixo.\n\n"
     "Responda APENAS com JSON válido: {\"ranking\": [{\"id\": \"c01\", \"scoreIa\": 0, \"motivo\": \"\", "
-    "\"title\": \"\", \"hook\": \"\", \"description\": \"\"}]}"
+    "\"title\": \"\", \"hook\": \"\", \"topo\": \"\", \"description\": \"\"}]}"
 )
 
 
@@ -174,6 +176,9 @@ def aplicar(cfg, dados, resp):
             v = str(it.get(campo) or "").strip()
             if v:
                 c[campo] = v[:lim]
+        topo = str(it.get("topo") or "").strip()
+        if topo and not c.get("topoManual"):          # Etapa 7: nunca passa por cima do texto escrito à mão
+            c["textoTopo"] = topo[:60]
         combinar(cfg, c)
         n += 1
     dados["candidatos"] = sorted(dados.get("candidatos") or [], key=lambda c: (-int(c.get("score") or 0), c["start"]))

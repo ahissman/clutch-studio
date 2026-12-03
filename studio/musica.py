@@ -128,11 +128,14 @@ def _f(v):
     return f"{float(v):.3f}"
 
 
-def mixar(cfg, pasta, vid, ini, fim, video_entrada, saida, musica_item, offset=0.0, log_arquivo=None):
+def mixar(cfg, pasta, vid, ini, fim, video_entrada, saida, musica_item, offset=0.0, log_arquivo=None, radio=None):
     """Grava `saida` = imagem de `video_entrada` (copiada, sem re-render) + áudio novo:
        voz (faixa do microfone) + jogo (× volumeJogo) + música (× volume, abaixa quando você fala).
     Sem faixas separadas: áudio original + música (sem abaixar na fala — não dá para saber quem é a voz).
-    `offset` = de que segundo da música começar (a Parte 3, sincronia, escolhe esse número)."""
+    `offset` = de que segundo da música começar (a Parte 3, sincronia, escolhe esse número).
+    Etapa 7: `radio` = trechos com música de rádio no som do jogo (abaixados/silenciados) e, com
+    "Igualar o volume" ligado, loudnorm no fim (-14 LUFS)."""
+    from . import audio_final
     m = (cfg or {}).get("musica") or {}
     dur = max(1.0, float(fim) - float(ini))
     vol_m = max(0, min(100, int(m.get("volume", 25)))) / 100.0
@@ -145,26 +148,27 @@ def mixar(cfg, pasta, vid, ini, fim, video_entrada, saida, musica_item, offset=0
     fmt = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo"
     corte = f"atrim=start={_f(ini)}:end={_f(fim)},asetpts=PTS-STARTPTS,{fmt}"
     fade_out = max(0.0, dur - 1.5)
+    fim_audio = ("," + audio_final.LOUDNORM if audio_final.opcoes(cfg)[0] else "") + "[aout]"
     musica = (f"[2:a]atrim=start={_f(offset)},asetpts=PTS-STARTPTS,{fmt},atrim=end={_f(dur)},"
               f"volume={_f(vol_m)},afade=t=in:d=0.4,afade=t=out:st={_f(fade_out)}:d=1.5[mus]")
     if separado:
         partes = [f"[1:a:{int(fx['voz']) - 1}]{corte},asplit=2[voz][vozsc]",
-                  f"[1:a:{int(fx['jogo']) - 1}]{corte},volume={_f(vol_j)}[jogo]", musica]
+                  f"[1:a:{int(fx['jogo']) - 1}]{corte},volume={_f(vol_j)}{audio_final.filtro_jogo(cfg, radio)}[jogo]", musica]
         if m.get("abaixarNaFala", True):
             # sidechain: quando a SUA voz toca, a música desce ~10–15 dB (calibrado no clipe de 19/11: fala normal
             # rms 0,02–0,07 na faixa do microfone) e volta em ~0,5 s depois que você para
             partes.append("[mus][vozsc]sidechaincompress=threshold=0.01:ratio=3:level_sc=3:attack=20:release=450[musd]")
         else:
             partes.append("[vozsc]anullsink;[mus]anull[musd]")
-        partes.append("[voz][jogo][musd]amix=inputs=3:normalize=0:duration=first,alimiter=limit=0.95[aout]")
+        partes.append("[voz][jogo][musd]amix=inputs=3:normalize=0:duration=first,alimiter=limit=0.95" + fim_audio)
         entradas = ["-i", video_entrada, "-i", original]
     else:
         partes = [f"[0:a:0]{fmt}[base]", musica,
-                  "[base][mus]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95[aout]"]
+                  "[base][mus]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95" + fim_audio]
         entradas = ["-i", video_entrada, "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
     args = (["ffmpeg", "-y", "-v", "error"] + entradas + ["-stream_loop", "-1", "-i", musica_item["caminho"],
             "-filter_complex", ";".join(partes), "-map", "0:v:0", "-map", "[aout]",
-            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", _f(dur), "-movflags", "+faststart", saida])
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", _f(dur), "-movflags", "+faststart", saida])
     proc.rodar(args, log_arquivo=log_arquivo, timeout=1800)
     if not os.path.exists(saida) or os.path.getsize(saida) == 0:
         raise RuntimeError("o ffmpeg não gerou o Short com música")

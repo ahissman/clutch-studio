@@ -67,8 +67,18 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
 
 ### Legenda
 - Palavras do corte: `transcricao.palavras_corte` (Whisper palavra a palavra).
-- `studio/legenda.py`: `montar_ass` (1 palavra por vez, Arial Black, cor/contorno/posição
-  da config) → `queimar` (ffmpeg `ass=`, reencoda com libx264 padrão).
+- `studio/legenda.py`: `montar_ass` → .ass queimado no próprio render (Etapa 6).
+- Etapa 7: `estilo(cfg)` = preset (`PRESETS`: classico, gameplay, impacto, minimo, ou os do usuário em
+  `legenda.meusPresets`) + campos; grupos de N palavras (`_grupos`, quebra em pausa > 0,6 s), a falada com
+  `corDestaque` e 112 %; maiúsculas; emojis (`EMOJIS`, fonte Segoe UI Emoji); estilo **Topo** = texto de gancho
+  nos `textoTopo.segundos` iniciais. O texto vem do ✎ Ajustar (`topoManual`), da IA (`ranking`, campo `topo`) ou
+  de `texto_topo_auto` (1ª frase do gancho + emoji do tipo). Rota GET `/api/legenda/presets`.
+
+### Áudio final (Etapa 7)
+- `studio/audio_final.py`: depois do render (vídeo copiado) e antes da música. `loudnorm=I=-14:TP=-1.5:LRA=11`
+  se `audio.normalizar`; `audio.radio` = abaixar (15 %) / silenciar só a faixa do JOGO nos trechos que
+  `motor/radio.py` acusa (batida 70–180 BPM ≥ 0,5 por ≥ 5 s; EXPERIMENTAL, precisa das faixas separadas).
+  `musica.mixar(..., radio=)` aplica o mesmo filtro e o loudnorm na versão com música.
 
 ### Faixas de áudio (Etapa 3a)
 - `studio/faixas.py` decide voz/jogo por vídeo (`faixas_<id>.json`), usando `motor/faixas_audio.py` no modo automático.

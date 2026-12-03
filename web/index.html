@@ -499,7 +499,59 @@
               <option value="centro">bem no centro</option>
             </select>
           </label>
+          <label>Fonte
+            <select name="legenda.fonte" id="legenda-fonte"></select>
+          </label>
         </div>
+        <div class="grade" data-cond="legenda">
+          <label>Estilo pronto (preset) <span class="sublabel">(escolher preenche os campos)</span>
+            <select name="legenda.preset" id="legenda-preset"></select>
+          </label>
+          <label>Palavras por vez <span class="sublabel">(1 = uma a uma; 3 = frase curta com a falada destacada)</span>
+            <input name="legenda.palavrasPorVez" type="number" min="1" max="5">
+          </label>
+        </div>
+        <div class="grade" data-cond="legenda">
+          <label>Cor da palavra falada <span class="sublabel">(destaque; com 1 palavra por vez não aparece)</span>
+            <input name="legenda.corDestaque" type="color">
+          </label>
+          <div>
+            <label class="linha-check"><input type="checkbox" name="legenda.maiusculas"> TUDO EM MAIÚSCULAS</label>
+            <label class="linha-check"><input type="checkbox" name="legenda.emojis"> Emojis automáticos (😂 no "kkkk", 💥 em "explodiu"…)</label>
+          </div>
+        </div>
+        <div class="linha-botoes" data-cond="legenda">
+          <button type="button" id="btn-legenda-salvar-preset" class="secundario">⭐ Salvar este estilo como preset</button>
+          <span class="dica" id="legenda-preset-dica"></span>
+        </div>
+        <h4>🔝 Texto no topo (gancho)</h4>
+        <label class="linha-check"><input type="checkbox" name="textoTopo.ativo"> Texto grande no topo nos primeiros segundos (ex.: "ELE NÃO ESPERAVA ISSO 😂")</label>
+        <div class="grade" data-cond="topo">
+          <label>Quanto tempo fica na tela (s)
+            <input name="textoTopo.segundos" type="number" min="1" max="6" step="0.5">
+          </label>
+          <label>Cor
+            <input name="textoTopo.cor" type="color">
+          </label>
+        </div>
+        <p class="dica" data-cond="topo">A IA escreve o texto de cada corte (dá para trocar em ✎ Ajustar → "Texto no topo"). Funciona mesmo com a legenda desligada.</p>
+      </div>
+
+      <div class="painel" id="sec-audio-final">
+        <h3>🔊 Áudio do Short</h3>
+        <label class="linha-check"><input type="checkbox" name="audio.normalizar"> Igualar o volume (padrão do YouTube/TikTok: -14 LUFS) — nenhum Short sai baixinho ou estourado</label>
+        <div class="grade">
+          <label>Música de rádio no som do jogo <span class="sublabel">(EXPERIMENTAL · risco de Content ID)</span>
+            <select name="audio.radio">
+              <option value="normal">deixar como está</option>
+              <option value="abaixar">abaixar a rádio (fica bem baixinha)</option>
+              <option value="silenciar">silenciar a rádio</option>
+            </select>
+          </label>
+          <div></div>
+        </div>
+        <p class="dica">📻 O app procura trechos com batida de música no <b>som do jogo</b> (rádio do carro) e abaixa/silencia só eles — a sua voz fica.
+          Precisa das <b>faixas separadas do OBS</b> (voz e jogo). É experimental: pode não pegar músicas calmas.</p>
       </div>
 
       <div class="painel" id="sec-musica">
@@ -950,6 +1002,7 @@
         </div>
         <label>Título <input id="ajustar-title" maxlength="100"></label>
         <label>Gancho (1ª frase da descrição) <input id="ajustar-hook" maxlength="200"></label>
+        <label>Texto no topo <span class="sublabel">(2 primeiros segundos; vazio = nenhum)</span> <input id="ajustar-topo" maxlength="60"></label>
         <label>Descrição <textarea id="ajustar-description" rows="3" maxlength="500"></textarea></label>
         <p id="ajustar-texto" class="ajustar-texto"></p>
         <div class="linha-botoes">

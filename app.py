@@ -40,7 +40,7 @@ else:
         pass
 
 from studio import (NOME, VERSAO, atualizacoes, compilado, config, cortes as mod_cortes, encoder, estado, fila, ia,  # noqa: E402
-                    instalar_deps, musica, perfis, pipeline, proc, projeto, ranking, video, youtube)
+                    instalar_deps, legenda, musica, perfis, pipeline, proc, projeto, ranking, video, youtube)
 
 PASTA_WEB = os.path.join(RAIZ, "web")
 PORTA_PADRAO = 8480            # GameClipOS (8479 = ClipOS original — nunca usar)
@@ -457,7 +457,8 @@ def _projeto_ajustar(cfg, pasta_nome, corpo):
                         layout=corpo.get("layout") if "layout" in corpo else None,
                         formato=(corpo.get("formato") or None) if "formato" in corpo else None,
                         caixa=corpo.get("caixa"), usar_caixa=("caixa" in corpo),
-                        cam=corpo.get("cam"), usar_cam=("cam" in corpo))
+                        cam=corpo.get("cam"), usar_cam=("cam" in corpo),
+                        texto_topo=corpo.get("textoTopo") if "textoTopo" in corpo else None)
     return {k: v for k, v in c.items() if not k.startswith("_")}
 
 
@@ -479,7 +480,7 @@ def _projeto_limpar(cfg, pasta_nome=None, concluidos=False):
         if estado.rodando() and (estado.estado.get("pasta") or "").lower() == caminho.lower():
             raise RuntimeError("esse projeto está rodando agora — cancele antes de limpar")
         for arq in os.listdir(caminho):
-            if arq.startswith(("candidatos_", "ranking_", "previa_cand_", "thumb_cand_", "layout_", "movimento_cand_")):
+            if arq.startswith(("candidatos_", "ranking_", "previa_cand_", "thumb_cand_", "layout_", "movimento_cand_", "radio_")):
                 try:
                     os.remove(os.path.join(caminho, arq))
                     apagados += 1
@@ -754,6 +755,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(_ia_status(config.carregar()))
             if rota == "/api/render/status":
                 return self._json(encoder.estado_ui(config.carregar()))
+            if rota == "/api/legenda/presets":          # GameClipOS Etapa 7
+                lg = config.carregar().get("legenda") or {}
+                return self._json({"fontes": list(legenda.FONTES), "presets": legenda.PRESETS,
+                                   "meus": lg.get("meusPresets") or {}, "campos": list(legenda.CAMPOS_ESTILO)})
             # GameClipOS (Etapa 2): perfis de jogo
             if rota == "/api/perfis":
                 return self._json(perfis.para_ui())

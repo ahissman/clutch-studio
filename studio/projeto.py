@@ -14,7 +14,7 @@ import statistics
 import threading
 
 from . import cortes as mod_cortes
-from . import layouts, lexico, perfis
+from . import layouts, legenda, lexico, perfis
 
 _lock = threading.RLock()
 VERSAO_CANDIDATOS = 1
@@ -711,7 +711,7 @@ def definir_layout_todos(pasta, vid, layout=None, formato=None, caixa=None, usar
 
 def ajustar(pasta, vid, cid, start=None, end=None, title=None, hook=None, description=None,
             trans=None, sa=None, sv=None, cfg=None, layout=None, formato=None,
-            caixa=None, usar_caixa=False, cam=None, usar_cam=False):
+            caixa=None, usar_caixa=False, cam=None, usar_cam=False, texto_topo=None):
     """Ajuste manual: início/fim (5–180 s), metadados e layout/formato. Re-pontua localmente na hora."""
     with _lock:
         dados = carregar(pasta, vid)
@@ -777,6 +777,9 @@ def ajustar(pasta, vid, cid, start=None, end=None, title=None, hook=None, descri
         for campo, val in (("title", title), ("hook", hook), ("description", description)):
             if val is not None:
                 c[campo] = str(val).strip()[:500 if campo == "description" else 120]
+        if texto_topo is not None:                 # Etapa 7: texto do topo escrito à mão (vazio = nenhum)
+            c["textoTopo"] = str(texto_topo).strip()[:60]
+            c["topoManual"] = True
         salvar(pasta, vid, dados)
         return c
 
@@ -815,7 +818,13 @@ def montar_plano(cfg, cp, dados):
                       "layout": c.get("layout") or "auto", "formato": c.get("formato") or None,
                       "caixaConteudo": c.get("caixaConteudo") or None,
                       "layoutSugerido": c.get("layoutSugerido") or "foco",
-                      "layoutConfianca": c.get("layoutConfianca") or 0.0})
+                      "layoutConfianca": c.get("layoutConfianca") or 0.0,
+                      # câmera ajustada à mão no Ajustar (faltava aqui: o render nunca a recebia)
+                      "camManual": c.get("camManual") or None,
+                      # Etapa 7: texto do topo (manual, da IA ou automático pelo gancho)
+                      "textoTopo": c.get("textoTopo") if c.get("topoManual") or c.get("textoTopo")
+                      else legenda.texto_topo_auto(c),
+                      "tipo": c.get("visaoTipo") or c.get("tipo")})
     cp.setdefault("cortes", {})
     return len(novos)
 
