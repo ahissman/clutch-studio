@@ -736,8 +736,9 @@ form [data-cond] { transition: opacity .2s; }
 .grade-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 /* modal ajustar */
 .modal-caixa.ajustar { width: min(980px, 100%); max-height: min(90vh, 900px); }
-.ajustar-corpo { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; overflow: auto; }
-.ajustar-previa { position: relative; aspect-ratio: 9 / 16; background: var(--bg); border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--border); max-height: 540px; }
+.ajustar-corpo { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 18px; overflow: auto; }
+.ajustar-esquerda { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ajustar-previa { position: relative; aspect-ratio: 16 / 9; background: var(--bg); border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--border); }
 .ajustar-previa video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
 .ajustar-previa-vazia { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; text-align: center; }
 .ajustar-campos label { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; font-size: 13px; color: #CBD5E1; }
@@ -748,7 +749,7 @@ form [data-cond] { transition: opacity .2s; }
 .ajustar-texto { color: var(--muted); font-size: 12px; line-height: 1.5; max-height: 120px; overflow: auto; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md); padding: 8px 10px; margin: 8px 0; }
 @media (max-width: 900px) {
   .ajustar-corpo { grid-template-columns: 1fr; }
-  .ajustar-previa { max-height: 360px; aspect-ratio: auto; height: 360px; }
+  .ajustar-previa { aspect-ratio: 16 / 9; }
   .grade-4 { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 600px) {
@@ -834,3 +835,17 @@ form [data-cond] { transition: opacity .2s; }
 .musica-item.escolhida { border-color: rgba(139, 92, 246, .7); background: rgba(139, 92, 246, .08); }
 .musica-item button.secundario { padding: 4px 0; }
 h4.musica-saidas { margin-top: 14px; }
+
+/* ═══════════ GameClipOS — prévia vertical + câmera manual no Ajustar ═══════════ */
+.ajustar-celular { display: flex; gap: 12px; align-items: flex-start; }
+.ajustar-celular canvas { width: 180px; border-radius: 14px; border: 3px solid #2A3142; background: #000; flex: none; }
+.celular-lado { display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: 13px; }
+.celular-lado .dica { line-height: 1.4; }
+.cam-zoom { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: #CBD5E1; }
+.cam-quadro {
+  position: absolute; z-index: 4; border: 2px solid #22D3EE; background: rgba(34, 211, 238, .10);
+  box-shadow: 0 0 0 9999px rgba(11, 14, 20, .45); pointer-events: none; touch-action: none;
+}
+.cam-quadro span { position: absolute; left: 4px; top: 2px; font-size: 11px; color: #22D3EE; text-shadow: 0 1px 2px #000; }
+.cam-quadro.editando { pointer-events: auto; cursor: move; }
+.cam-quadro:not(.editando) { box-shadow: none; border-style: dashed; background: none; }

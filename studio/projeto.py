@@ -426,7 +426,7 @@ def _campos_layout(sv, ini, fim):
     if not s:
         return {"layout": "auto", "formato": None, "layoutSugerido": "foco", "layoutConfianca": 0.0, "layoutMotivo": ""}
     return {"layout": "auto", "formato": None, "layoutSugerido": s["layout"], "layoutConfianca": s["confianca"],
-            "layoutMotivo": s.get("motivo") or ""}
+            "layoutMotivo": s.get("motivo") or "", "camSugerida": s.get("camJogo")}
 
 
 def _serie_energia(sa, ini, fim, n=40, chave="rms"):
@@ -531,12 +531,30 @@ def _validar_caixa(caixa):
     return [round(x, 4), round(y, 4), round(w, 4), round(h, 4)]
 
 
-def definir_layout_todos(pasta, vid, layout=None, formato=None, caixa=None, usar_caixa=False):
+def _validar_cam(cam):
+    """Quadro da câmera [x, y, w, h] (normalizado no vídeo original), marcado à mão no Ajustar.
+    None = voltar ao automático (o app segue o rosto)."""
+    if cam in (None, "", [], {}):
+        return None
+    try:
+        v = [float(x) for x in cam]
+    except (TypeError, ValueError):
+        raise RuntimeError("quadro da câmera inválido")
+    if len(v) != 4:
+        raise RuntimeError("o quadro da câmera precisa de 4 números (x, y, largura, altura)")
+    x, y = max(0.0, min(0.97, v[0])), max(0.0, min(0.97, v[1]))
+    w, h = max(0.03, min(1.0 - x, v[2])), max(0.03, min(1.0 - y, v[3]))
+    return [round(x, 4), round(y, 4), round(w, 4), round(h, 4)]
+
+
+def definir_layout_todos(pasta, vid, layout=None, formato=None, caixa=None, usar_caixa=False,
+                         cam=None, usar_cam=False):
     """Aplica layout/formato (e opcionalmente a caixa) a todos os candidatos ainda
     não renderizados — a janela costuma estar no mesmo lugar no vídeo inteiro."""
     with _lock:
         dados = carregar(pasta, vid)
         cx = _validar_caixa(caixa) if usar_caixa else None
+        qc = _validar_cam(cam) if usar_cam else None
         n = 0
         for c in dados.get("candidatos") or []:
             if c.get("status") in ("renderizando", "pronto"):
@@ -547,6 +565,10 @@ def definir_layout_todos(pasta, vid, layout=None, formato=None, caixa=None, usar
                 c["formato"] = formato if formato in layouts.FORMATOS else None
             if usar_caixa:
                 c["caixaConteudo"] = cx
+            if usar_cam:
+                c["camManual"] = qc
+                if qc and layout in (None, "auto"):
+                    c["layout"] = "jogo"
             n += 1
         salvar(pasta, vid, dados)
         return n
@@ -554,7 +576,7 @@ def definir_layout_todos(pasta, vid, layout=None, formato=None, caixa=None, usar
 
 def ajustar(pasta, vid, cid, start=None, end=None, title=None, hook=None, description=None,
             trans=None, sa=None, sv=None, cfg=None, layout=None, formato=None,
-            caixa=None, usar_caixa=False):
+            caixa=None, usar_caixa=False, cam=None, usar_cam=False):
     """Ajuste manual: início/fim (5–180 s), metadados e layout/formato. Re-pontua localmente na hora."""
     with _lock:
         dados = carregar(pasta, vid)
@@ -608,6 +630,11 @@ def ajustar(pasta, vid, cid, start=None, end=None, title=None, hook=None, descri
                 c["layout"] = "react"
             elif not c["caixaConteudo"] and (c.get("layout") in layouts.PRECISA_CAIXA) and layout is None:
                 c["layout"] = "auto"
+        if usar_cam:
+            c["camManual"] = _validar_cam(cam)
+            # câmera ajustada à mão = este corte é "gameplay + webcam"
+            if c["camManual"] and layout in (None, "auto"):
+                c["layout"] = "jogo"
         if layout is not None:
             c["layout"] = layout if layout in layouts.LAYOUTS else "auto"
         if formato is not None:

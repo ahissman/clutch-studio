@@ -456,7 +456,8 @@ def _projeto_ajustar(cfg, pasta_nome, corpo):
                         trans=trans, sa=sa, sv=sv, cfg=cfg,
                         layout=corpo.get("layout") if "layout" in corpo else None,
                         formato=(corpo.get("formato") or None) if "formato" in corpo else None,
-                        caixa=corpo.get("caixa"), usar_caixa=("caixa" in corpo))
+                        caixa=corpo.get("caixa"), usar_caixa=("caixa" in corpo),
+                        cam=corpo.get("cam"), usar_cam=("cam" in corpo))
     return {k: v for k, v in c.items() if not k.startswith("_")}
 
 
@@ -929,7 +930,8 @@ class Handler(BaseHTTPRequestHandler):
                 alvo, cp, vid, dados = _projeto(config.carregar(), str(corpo.get("pasta") or ""))
                 n = projeto.definir_layout_todos(alvo, vid, layout=corpo.get("layout"),
                                                  formato=(corpo.get("formato") or None),
-                                                 caixa=corpo.get("caixa"), usar_caixa=("caixa" in corpo))
+                                                 caixa=corpo.get("caixa"), usar_caixa=("caixa" in corpo),
+                                                 cam=corpo.get("cam"), usar_cam=("cam" in corpo))
                 return self._json({"ok": True, "alterados": n})
             if rota == "/api/projeto/limpar":
                 corpo = self._ler_corpo()

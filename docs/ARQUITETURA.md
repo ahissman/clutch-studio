@@ -100,6 +100,9 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
 - Música: `studio/musica.py` (lista/baixa/escolhe; `mixar` = `-c:v copy` + filter_complex voz/jogo/música com
   `sidechaincompress` threshold 0,01 ratio 3 level_sc 3) chamado por `pipeline._musica_no_corte` depois do
   `legenda.queimar`. Saídas `final_short_*` (com música), `tiktok_reels_*` (sem), `youtube_*.txt`.
+  Câmera manual (Ajustar): candidato `camManual` [x,y,w,h] → `pipeline` força layout `jogo`, grava no
+  `layout_<vid>_<i>.json` `regioes.cam` + `regioes.camManual=True` + `janela=None` → `write_layout.recorte_fixo`.
+  A prévia 📱 do `web/app.js` (`desenharCelular`) replica `recorte_cam`/`recorte_jogo` no canvas.
   Parte 3: `motor/batida.py` → `musica.analisar_batida` (cache `_musicas/_batidas/<sha1>.json`) →
   `plano_sincronia(cfg, analise, pico_do_corte(sa, sv, ini, fim), dur)` → `offset` do `mixar`.
   Limiares: `CLAREZA_MARCADA = 0.6`, `PICO_FORTE = 0.4` (calibrados em músicas geradas; ajustar com músicas reais).

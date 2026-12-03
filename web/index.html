@@ -840,6 +840,7 @@
       <button type="button" class="voltar" id="ajustar-fechar" title="fechar">✕</button>
     </div>
     <div class="ajustar-corpo">
+      <div class="ajustar-esquerda">
       <div class="ajustar-previa" id="ajustar-previa-caixa">
         <video id="ajustar-video" controls playsinline preload="metadata"></video>
         <div id="marcador" class="marcador" hidden>
@@ -850,6 +851,20 @@
           <button type="button" id="btn-ajustar-previa" class="secundario">▶ Gerar prévia (480p, ~5 s)</button>
           <span class="dica" id="ajustar-previa-dica"></span>
         </div>
+        <div id="cam-quadro" class="cam-quadro" hidden><span>🎥 câmera</span></div>
+      </div>
+      <div class="ajustar-celular">
+        <canvas id="celular-canvas" width="180" height="320"></canvas>
+        <div class="celular-lado">
+          <strong>📱 Como fica no Short</strong>
+          <span id="celular-dica" class="dica"></span>
+          <button type="button" id="btn-cam-ajustar" class="secundario">🎥 Ajustar a câmera</button>
+          <label id="cam-zoom-rotulo" class="cam-zoom" hidden>🔍 Zoom da câmera
+            <input id="cam-zoom" type="range" min="0" max="100" step="1"></label>
+          <button type="button" id="btn-cam-auto" class="mini" hidden>↺ voltar ao automático</button>
+          <span id="cam-status" class="dica"></span>
+        </div>
+      </div>
       </div>
       <div class="ajustar-campos">
         <div class="grade">

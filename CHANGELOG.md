@@ -3,6 +3,19 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Ajustar: prévia vertical 📱 + câmera ajustada à mão 🎥
+- No **Ajustar** do candidato, o vídeo agora aparece em 16:9 e, embaixo, um **celular** mostra ao vivo como fica
+  o Short (câmera na faixa de cima, jogo embaixo — o mesmo cálculo do `write_layout.py`). Formatos 9:16, 4:5,
+  1:1 e 16:9.
+- **🎥 Ajustar a câmera**: aparece um quadro azul sobre o vídeo (já no lugar que o automático usaria).
+  Arrastar = mover; rodinha do mouse ou o zoom = aproximar/afastar. **↺ voltar ao automático** desfaz.
+- Salvo no candidato como `camManual` [x, y, w, h] (normalizado). Câmera ajustada = layout "gameplay + webcam";
+  no render a faixa de cima usa esse quadro fixo (`recorte_fixo`) e a tela fica sempre dividida.
+- "aplicar layout, formato e janela a todos" leva a câmera junto (a webcam fica no mesmo lugar no vídeo todo).
+- A análise guarda a webcam achada (`camSugerida`) para a prévia do automático ficar parecida com o render.
+- Salvar só câmera/textos não apaga mais a prévia (só some quando o início/fim mudam).
+- Testado no clipe de 19/11: quadro arrastado na prévia → o render 9:16 saiu com a câmera nesse mesmo recorte.
+
 ## Música — parte 3: sincronia com a batida (automático | sempre | só a música)
 - **Novo** `motor/batida.py` (só numpy): mede o **BPM**, a **clareza da batida** (0–1: bateria marcada ≈ 1,0;
   acordes calmos ≈ 0,4), a grade de batidas e o **drop** (maior subida de energia, refinada na onda em 5 ms).

@@ -390,6 +390,9 @@ def _processar_corte(cfg, pasta, cp, c, total):
         formato = "9:16"
     layout = c.get("layout") or "auto"
     caixa = c.get("caixaConteudo") or None
+    cam_manual = c.get("camManual") or None
+    if layout == "auto" and cam_manual:          # câmera enquadrada à mão no Ajustar
+        layout = "jogo"
     if layout == "auto":
         layout = ("react" if caixa else (c.get("layoutSugerido") or "foco")) \
             if (cfg.get("selecao") or {}).get("layoutAuto", True) else "foco"
@@ -415,6 +418,14 @@ def _processar_corte(cfg, pasta, cp, c, total):
         try:
             with open(lay_json, encoding="utf-8") as f:
                 lay = json.load(f)
+            if layout == "jogo" and cam_manual:
+                # o quadro marcado à mão manda: câmera fixa nele, tela sempre dividida
+                lay["layout"] = "jogo"
+                lay["regioes"] = dict(lay.get("regioes") or {}, cam=cam_manual, camManual=True)
+                lay["janela"] = None
+                with open(lay_json, "w", encoding="utf-8") as f:
+                    json.dump(lay, f)
+                estado.log(f"{rot}: 🎥 câmera no quadro que você ajustou")
             st["layout"] = lay.get("layout") or layout
             if st["layout"] != layout:
                 estado.log(f"{rot}: layout '{rotulo}' não se aplica a esta cena ({lay.get('motivo')}) — usando foco", "aviso")

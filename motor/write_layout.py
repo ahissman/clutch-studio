@@ -143,6 +143,23 @@ def recorte_cam(frame, tr, cam, tw, th):
     return cv2.resize(frame[y0:y0 + int(ch), x0:x0 + int(cw)], (tw, th), interpolation=cv2.INTER_LANCZOS4)
 
 
+def recorte_fixo(frame, rect, tw, th):
+    """Quadro marcado à mão (x, y, w, h normalizados): respeita a LARGURA e o centro
+    escolhidos; só acerta a altura para o aspecto tw:th (caso o formato tenha mudado)."""
+    h, w = frame.shape[:2]
+    x, y, rw, rh = rect
+    cx, cy = (x + rw / 2.0) * w, (y + rh / 2.0) * h
+    aspect = tw / float(th)
+    pw = clamp(rw * w, 8, w)
+    ph = pw / aspect
+    if ph > h:
+        ph = h
+        pw = ph * aspect
+    x0 = int(clamp(cx - pw / 2, 0, w - pw))
+    y0 = int(clamp(cy - ph / 2, 0, h - ph))
+    return cv2.resize(frame[y0:y0 + int(ph), x0:x0 + int(pw)], (tw, th), interpolation=cv2.INTER_LANCZOS4)
+
+
 def recorte_jogo(frame, cam, tw, th):
     """Jogo cobrindo o tile (altura inteira do quadro), deslocado para fora da webcam
     quando couber — assim o canto da cam não aparece duplicado embaixo."""
@@ -311,7 +328,9 @@ def compor(frame, f):
         tid = regioes.get("track")
         tr = next((t for t in (lay.get("tracks") or []) if t.get("id") == tid), None)
         cam = regioes.get("cam") or [0.0, 0.0, 0.3, 0.3]
-        if tr:
+        if regioes.get("camManual"):
+            canvas[:ht, :] = recorte_fixo(frame, cam, W, ht)
+        elif tr:
             canvas[:ht, :] = recorte_cam(frame, tr, cam, W, ht)
         else:
             canvas[:ht, :] = recorte_rect(frame, cam, W, ht)

@@ -281,6 +281,7 @@ def decidir(amostras, forcar=None, caixa=None):
         "confianca": round(pontos.get(escolhido, 0.3), 2),
         "motivo": motivo.get(escolhido, "sem rosto estável — enquadramento central"),
         "regioes": regioes.get(escolhido, {}),
+        "camJogo": (regioes.get("jogo") or {}).get("cam"),   # webcam achada (mesmo se outro layout ganhou)
         "alternativas": {k: round(v, 2) for k, v in pontos.items()},
         "tracks": [{k: (round(v, 4) if isinstance(v, float) else v) for k, v in t.items() if not k.startswith("_")}
                    for t in tracks],
@@ -389,4 +390,4 @@ def sugerir(sv, ini, fim):
         return None
     d = decidir(amostras)
     return {"layout": d["layout"], "confianca": d["confianca"], "motivo": d["motivo"],
-            "alternativas": d["alternativas"]}
+            "alternativas": d["alternativas"], "camJogo": d.get("camJogo")}

@@ -1837,15 +1837,20 @@ $("#btn-ajustar-previa").addEventListener("click", async (e) => {
 });
 $("#btn-ajustar-salvar").addEventListener("click", async () => {
   $("#ajustar-status").textContent = "salvando…";
+  const antes = candAtual();
+  const mudouTrecho = !antes || Math.abs(parseFloat($("#ajustar-inicio").value) - antes.start) > 0.01
+    || Math.abs(parseFloat($("#ajustar-fim").value) - antes.end) > 0.01;
   const r = await post("/api/projeto/ajustar", {
     pasta: candPastaAtual, id: ajusteId, start: $("#ajustar-inicio").value, end: $("#ajustar-fim").value,
     title: $("#ajustar-title").value, hook: $("#ajustar-hook").value, description: $("#ajustar-description").value,
   });
   if (r.erro) { $("#ajustar-status").textContent = "⚠ " + r.erro; return; }
   $("#ajustar-status").textContent = `salvo ✅ — score recalculado: ${r.candidato.score}`;
-  toast("Ajuste salvo. Gere a prévia de novo para ver o novo trecho.");
-  const v = $("#ajustar-video"); v.hidden = true; v.removeAttribute("src"); v.load();
-  $("#ajustar-previa-vazia").hidden = false;
+  if (mudouTrecho) {
+    toast("Ajuste salvo. Gere a prévia de novo para ver o novo trecho.");
+    const v = $("#ajustar-video"); v.hidden = true; v.removeAttribute("src"); v.load();
+    $("#ajustar-previa-vazia").hidden = false;
+  } else toast("Ajuste salvo.");
   await carregarProjeto(candPastaAtual);
 });
 function fecharAjuste() { $("#modal-ajustar").hidden = true; try { $("#ajustar-video").pause(); } catch (e) {} }
@@ -2194,7 +2199,7 @@ abrirAjuste = function (id) {
 /* salvar: manda a caixa junto (o handler base já salva início/fim/textos e layout) */
 $("#btn-ajustar-salvar").addEventListener("click", async () => {
   if (!ajusteId) return;
-  const r = await post("/api/projeto/ajustar", { pasta: candPastaAtual, id: ajusteId, caixa: caixaAtual });
+  const r = await post("/api/projeto/ajustar", { pasta: candPastaAtual, id: ajusteId, caixa: caixaAtual, cam: camAtual });
   if (r.erro) { $("#ajustar-status").textContent = "⚠ " + r.erro; return; }
   await carregarProjeto(candPastaAtual);
 });
@@ -2206,10 +2211,10 @@ $("#btn-layout-todos").addEventListener("click", async (e) => {
   if (!cliqueConfirmado(e.currentTarget)) return;
   const r = await post("/api/projeto/layout-todos", {
     pasta: candPastaAtual, layout: $("#ajustar-layout").value,
-    formato: $("#ajustar-formato").value, caixa: caixaAtual,
+    formato: $("#ajustar-formato").value, caixa: caixaAtual, cam: camAtual,
   });
   if (r.erro) return toast(r.erro);
-  toast(`Aplicado a ${r.alterados} candidato(s): ${LAYOUT_ROTULO[$("#ajustar-layout").value]}${caixaAtual ? " + janela marcada" : ""}.`);
+  toast(`Aplicado a ${r.alterados} candidato(s): ${LAYOUT_ROTULO[$("#ajustar-layout").value]}${caixaAtual ? " + janela marcada" : ""}${camAtual ? " + câmera ajustada" : ""}.`);
   await carregarProjeto(candPastaAtual);
 });
 
@@ -2435,3 +2440,220 @@ $("#btn-musica-baixar").addEventListener("click", async (e) => {
   renderMusicas();
   toast(`Baixada: ${r.musica.nome} (${_mmssMusica(r.musica.duracao)})`);
 });
+
+
+/* ═════════ GameClipOS — prévia vertical (📱) + câmera ajustada à mão no Ajustar ═════════
+   A prévia desenha, a partir do vídeo 16:9, o MESMO recorte que o write_layout.py faz:
+   câmera na faixa de cima (44 % da altura) + jogo embaixo. Com o quadro manual o
+   resultado é exato; no automático é aproximado (lá o app segue o rosto quadro a quadro). */
+const FORMATOS_PX = { "9:16": [1080, 1920], "1:1": [1080, 1080], "4:5": [1080, 1350], "16:9": [1920, 1080] };
+const FAIXA_CAM = 0.44;
+let camAtual = null;          // [x,y,w,h] normalizado no vídeo original (null = automático)
+let camEditando = false;
+let celularLoop = null;
+
+const _limitar = (v, a, b) => Math.max(a, Math.min(b, v));
+function formatoAjuste() { return $("#ajustar-formato").value || (candDados && candDados.formatoCanal) || "9:16"; }
+function layoutAjuste() {
+  const v = $("#ajustar-layout").value;
+  if (v && v !== "auto") return v;
+  if (camAtual) return "jogo";
+  const c = candAtual();
+  return c ? layoutEfetivo(c).layout : "foco";
+}
+function aspectoCam() { const [W, H] = FORMATOS_PX[formatoAjuste()] || FORMATOS_PX["9:16"]; return W / Math.round(H * FAIXA_CAM); }
+function videoPronto() { const v = $("#ajustar-video"); return !v.hidden && v.videoWidth > 0 && v.readyState >= 2; }
+
+/* recortes em pixels do vídeo: [sx, sy, sw, sh] */
+function cropFixo(rect, vw, vh, A) {
+  let pw = _limitar(rect[2] * vw, 8, vw), ph = pw / A;
+  if (ph > vh) { ph = vh; pw = ph * A; }
+  const cx = (rect[0] + rect[2] / 2) * vw, cy = (rect[1] + rect[3] / 2) * vh;
+  return [_limitar(cx - pw / 2, 0, vw - pw), _limitar(cy - ph / 2, 0, vh - ph), pw, ph];
+}
+function camAuto() {
+  /* webcam achada pela análise (camSugerida) ou, sem ela, o canto de cima à esquerda */
+  const c = candAtual();
+  return (c && c.camSugerida) || [0, 0, 0.3, 0.3];
+}
+function cropCamAuto(vw, vh, A) {
+  /* mesmo cálculo do recorte_cam (rosto ≈ 52 % da altura da faixa), a partir do rosto estimado */
+  const cam = camAuto();
+  const cx = (cam[0] + cam[2] / 2) * vw, cy = (cam[1] + cam[3] / 2) * vh;
+  const face = Math.max(8, (cam[3] / 2.4) * vh);
+  let ch = _limitar(face / 0.52, 0.2 * vh, vh), cw = ch * A;
+  if (cw > vw) { cw = vw; ch = cw / A; }
+  const x1 = (cam[0] + cam[2]) * vw, y1 = (cam[1] + cam[3]) * vh, x0c = cam[0] * vw, y0c = cam[1] * vh;
+  const x0 = cx < vw / 2 ? _limitar(cx - cw / 2, 0, Math.max(0, x1 - cw)) : _limitar(cx - cw / 2, Math.min(vw - cw, x0c), vw - cw);
+  const y0 = cy < vh / 2 ? _limitar(cy - 0.42 * ch, 0, Math.max(0, y1 - ch)) : _limitar(cy - 0.42 * ch, Math.min(vh - ch, y0c), vh - ch);
+  return [x0, y0, cw, ch];
+}
+function cropJogo(cam, vw, vh, A) {
+  /* recorte_jogo: altura inteira, empurrado para fora da webcam quando couber */
+  let ch = vh, cw = Math.min(vw, ch * A);
+  if (cw < ch * A) ch = cw / A;
+  let x0 = (vw - cw) / 2;
+  if (cam && cam[2] < 0.6) {
+    const ccx = cam[0] + cam[2] / 2, cx0 = cam[0] * vw, cx1 = (cam[0] + cam[2]) * vw;
+    if (ccx < 0.5 && vw - cx1 >= cw) x0 = Math.max(x0, cx1);
+    else if (ccx >= 0.5 && cx0 >= cw) x0 = Math.min(x0, cx0 - cw);
+  }
+  return [_limitar(x0, 0, vw - cw), _limitar((vh - ch) / 2, 0, vh - ch), cw, ch];
+}
+
+function desenharCelular() {
+  const cv = $("#celular-canvas"), ctx = cv.getContext("2d");
+  const [W, H] = FORMATOS_PX[formatoAjuste()] || FORMATOS_PX["9:16"];
+  const cw = 180, chh = Math.round(cw * H / W);
+  if (cv.width !== cw || cv.height !== chh) { cv.width = cw; cv.height = chh; }
+  const v = $("#ajustar-video");
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, cw, chh);
+  if (!videoPronto()) {
+    ctx.fillStyle = "#94A3B8"; ctx.font = "12px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("gere a prévia", cw / 2, chh / 2 - 6); ctx.fillText("para ver aqui", cw / 2, chh / 2 + 10);
+    return;
+  }
+  const vw = v.videoWidth, vh = v.videoHeight, lay = layoutAjuste(), fmt = formatoAjuste();
+  if (fmt === "16:9") {
+    const e = Math.min(cw / vw, chh / vh);
+    ctx.drawImage(v, (cw - vw * e) / 2, (chh - vh * e) / 2, vw * e, vh * e);
+    return;
+  }
+  if (lay === "jogo") {
+    const ht = Math.round(chh * FAIXA_CAM), A = aspectoCam();
+    const cima = camAtual ? cropFixo(camAtual, vw, vh, A) : cropCamAuto(vw, vh, A);
+    ctx.drawImage(v, ...cima, 0, 0, cw, ht);
+    ctx.drawImage(v, ...cropJogo(camAtual || camAuto(), vw, vh, cw / (chh - ht)), 0, ht, cw, chh - ht);
+    ctx.fillStyle = "rgba(255,255,255,.25)"; ctx.fillRect(0, ht - 1, cw, 2);
+    return;
+  }
+  /* foco e os outros layouts: recorte central (aproximado — no render segue o rosto) */
+  const A = cw / chh;
+  let sh = vh, sw = sh * A;
+  if (sw > vw) { sw = vw; sh = sw / A; }
+  ctx.drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, cw, chh);
+}
+
+function textosCamera() {
+  const lay = layoutAjuste();
+  const dica = $("#celular-dica");
+  if (!videoPronto()) dica.textContent = "A prévia aparece quando o vídeo do candidato estiver carregado.";
+  else if (lay === "jogo" && camAtual) dica.textContent = "Exato: câmera no quadro que você ajustou + jogo embaixo.";
+  else if (lay === "jogo") dica.textContent = "Aproximado: no automático o app segue o seu rosto. Câmera torta? Clique em Ajustar a câmera.";
+  else dica.textContent = "Aproximado (layout " + (LAYOUT_ROTULO[lay] || lay) + "). Para câmera em cima + jogo embaixo, clique em Ajustar a câmera.";
+  $("#btn-cam-ajustar").textContent = camEditando ? "✓ Pronto" : (camAtual ? "🎥 Mexer na câmera" : "🎥 Ajustar a câmera");
+  $("#btn-cam-auto").hidden = !camAtual;
+  $("#cam-zoom-rotulo").hidden = !camEditando;
+  const st = $("#cam-status");
+  if (camEditando) st.textContent = "Arraste o quadro azul até a sua câmera. Rodinha do mouse ou o zoom = aproximar/afastar.";
+  else if (camAtual && lay !== "jogo") st.textContent = "⚠ o quadro só vale no layout gameplay + webcam.";
+  else if (camAtual) st.textContent = "câmera ajustada à mão — clique em 💾 Salvar ajuste para valer no vídeo.";
+  else st.textContent = "";
+}
+
+function desenharQuadroCam() {
+  const el = $("#cam-quadro");
+  if (!camAtual || !videoPronto()) { el.hidden = true; return; }
+  const a = areaVideo();
+  el.hidden = false;
+  el.classList.toggle("editando", camEditando);
+  el.style.left = (a.left + camAtual[0] * a.w) + "px";
+  el.style.top = (a.top + camAtual[1] * a.h) + "px";
+  el.style.width = (camAtual[2] * a.w) + "px";
+  el.style.height = (camAtual[3] * a.h) + "px";
+}
+
+function camLarguraMax(vw, vh) { return Math.min(1, aspectoCam() * vh / vw); }
+function camComLargura(w, cx, cy) {
+  /* novo quadro com a largura w (normalizada), centro (cx, cy), no aspecto da faixa de cima */
+  const v = $("#ajustar-video"), vw = v.videoWidth, vh = v.videoHeight;
+  w = _limitar(w, 0.06, camLarguraMax(vw, vh));
+  const h = Math.min(1, w * vw / (aspectoCam() * vh));
+  const x = _limitar(cx - w / 2, 0, 1 - w), y = _limitar(cy - h / 2, 0, 1 - h);
+  return [x, y, w, h].map((n) => Math.round(n * 10000) / 10000);
+}
+function sincronizarZoom() {
+  if (!camAtual || !videoPronto()) return;
+  const v = $("#ajustar-video"), max = camLarguraMax(v.videoWidth, v.videoHeight);
+  $("#cam-zoom").value = Math.round(100 * (max - camAtual[2]) / Math.max(0.0001, max - 0.06));
+}
+
+$("#btn-cam-ajustar").addEventListener("click", () => {
+  if (!videoPronto()) { toast("Gere a prévia primeiro — o ajuste é feito em cima dela."); return; }
+  if (camEditando) { camEditando = false; textosCamera(); desenharQuadroCam(); return; }
+  const v = $("#ajustar-video"), vw = v.videoWidth, vh = v.videoHeight;
+  if (!camAtual) {
+    /* começa de onde o automático está (para você só corrigir) */
+    const [x0, y0, cw, ch] = cropCamAuto(vw, vh, aspectoCam());
+    camAtual = camComLargura(cw / vw, (x0 + cw / 2) / vw, (y0 + ch / 2) / vh);
+  }
+  camEditando = true;
+  v.pause();
+  $("#ajustar-layout").value = "jogo";
+  sincronizarZoom();
+  textosCamera(); desenharQuadroCam();
+});
+$("#btn-cam-auto").addEventListener("click", () => {
+  camAtual = null; camEditando = false;
+  if ($("#ajustar-layout").value === "jogo") $("#ajustar-layout").value = "auto";
+  textosCamera(); desenharQuadroCam();
+  toast("Câmera de volta ao automático — salve para confirmar.");
+});
+$("#cam-zoom").addEventListener("input", (e) => {
+  if (!camAtual) return;
+  const v = $("#ajustar-video"), max = camLarguraMax(v.videoWidth, v.videoHeight);
+  const w = max - (Number(e.target.value) / 100) * (max - 0.06);
+  camAtual = camComLargura(w, camAtual[0] + camAtual[2] / 2, camAtual[1] + camAtual[3] / 2);
+  desenharQuadroCam();
+});
+(function ligarQuadroCam() {
+  const el = $("#cam-quadro");
+  let arrasto = null;
+  el.addEventListener("pointerdown", (ev) => {
+    if (!camEditando) return;
+    ev.preventDefault();
+    el.setPointerCapture(ev.pointerId);
+    arrasto = { x: ev.clientX, y: ev.clientY, cam: camAtual.slice() };
+  });
+  el.addEventListener("pointermove", (ev) => {
+    if (!arrasto) return;
+    const a = areaVideo();
+    const dx = (ev.clientX - arrasto.x) / a.w, dy = (ev.clientY - arrasto.y) / a.h;
+    const [x, y, w, h] = arrasto.cam;
+    camAtual = [_limitar(x + dx, 0, 1 - w), _limitar(y + dy, 0, 1 - h), w, h].map((n) => Math.round(n * 10000) / 10000);
+    desenharQuadroCam();
+  });
+  const soltar = () => { arrasto = null; };
+  el.addEventListener("pointerup", soltar);
+  el.addEventListener("pointercancel", soltar);
+  el.addEventListener("wheel", (ev) => {
+    if (!camEditando || !camAtual) return;
+    ev.preventDefault();
+    const f = ev.deltaY < 0 ? 0.92 : 1.08;   // rodinha para cima = aproxima (quadro menor)
+    camAtual = camComLargura(camAtual[2] * f, camAtual[0] + camAtual[2] / 2, camAtual[1] + camAtual[3] / 2);
+    sincronizarZoom(); desenharQuadroCam();
+  }, { passive: false });
+})();
+
+function rodarCelular() {
+  if ($("#modal-ajustar").hidden) { celularLoop = null; return; }
+  desenharCelular();
+  celularLoop = requestAnimationFrame(rodarCelular);
+}
+["loadeddata", "seeked", "pause"].forEach((ev) => $("#ajustar-video").addEventListener(ev, () => { textosCamera(); desenharQuadroCam(); }));
+$("#ajustar-layout").addEventListener("change", textosCamera);
+$("#ajustar-formato").addEventListener("change", () => {
+  if (camAtual && videoPronto()) camAtual = camComLargura(camAtual[2], camAtual[0] + camAtual[2] / 2, camAtual[1] + camAtual[3] / 2);
+  textosCamera(); desenharQuadroCam();
+});
+window.addEventListener("resize", () => { if (!$("#modal-ajustar").hidden) desenharQuadroCam(); });
+
+const _abrirAjusteCam = abrirAjuste;
+abrirAjuste = function (id) {
+  _abrirAjusteCam(id);
+  const c = candPorId(id);
+  camAtual = (c && c.camManual) ? c.camManual.slice() : null;
+  camEditando = false;
+  textosCamera(); desenharQuadroCam();
+  if (!celularLoop) celularLoop = requestAnimationFrame(rodarCelular);
+};
