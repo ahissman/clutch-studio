@@ -19,7 +19,7 @@ import shutil
 
 from . import config as mod_config
 from . import cortes as mod_cortes
-from . import estado, faixas, fila, ia, layouts, legenda, proc, projeto, ranking, transcricao, video, visao_momentos, youtube
+from . import estado, faixas, fila, ia, layouts, legenda, musica, proc, projeto, ranking, transcricao, video, visao_momentos, youtube
 
 MOTOR = os.path.join(mod_config.RAIZ, "motor")
 ARQ_CHECKPOINT = "checkpoint.json"
@@ -485,6 +485,7 @@ def _processar_corte(cfg, pasta, cp, c, total):
     estado.etapa("finalizar", "rodando", f"{rot}: gravando o Short final…")
     estado.corte(i, detalhe="finalizando…")
     legenda.queimar(pasta, bruto, final, ass)
+    _musica_no_corte(cfg, pasta, c, st, vid, i, ini, fim, final, rot)
     st["final"] = _final_nome(vid, i)
     st["duracao"] = round(proc.duracao_midia(final) or (fim - ini), 1)
     st["thumb"] = _thumb(pasta, st["final"], i)
@@ -493,6 +494,55 @@ def _processar_corte(cfg, pasta, cp, c, total):
     estado.etapa("finalizar", "ok", f"{rot} ✓ {st['final']}")
     estado.corte(i, status="ok", detalhe="", final=st["final"], thumb=st["thumb"], duracao=st["duracao"],
                  layout=st.get("layout"), formato=st.get("formato"), t=int(dt.datetime.now().timestamp()))
+
+
+def _musica_no_corte(cfg, pasta, c, st, vid, i, ini, fim, final, rot):
+    """GameClipOS (Música, parte 2): a imagem já está pronta em `final` (com o áudio original).
+    Com música ligada: `final` vira a versão YouTube Shorts COM música (é a que o app publica) e a versão
+    sem música fica em tiktok_reels_<id>_<N>.mp4 (TikTok/Reels põem a música no próprio app).
+    Nunca derruba o corte: se a mixagem falhar, o Short fica sem música e o log avisa."""
+    m = cfg.get("musica") or {}
+    if not m.get("ativa"):
+        return
+    com, sem = bool(m.get("saidaShorts", True)), bool(m.get("saidaSemMusica", True))
+    if not com:
+        estado.log(f"{rot}: música ligada, mas a saída 'Shorts com música' está desmarcada — Short sem música", "aviso")
+        return
+    item = musica.escolher(cfg, semente=f"{vid}-{i}")
+    if not item:
+        estado.log(f"{rot}: música ligada, mas não achei nenhuma música em {musica.pasta_da_fonte(cfg)}", "aviso")
+        return
+    estado.etapa("finalizar", "rodando", f"{rot}: colocando a música ({item['nome']})…")
+    estado.corte(i, detalhe="música…")
+    sem_musica = os.path.join(pasta, musica.nome_sem_musica(vid, i))
+    os.replace(final, sem_musica)
+    try:
+        info = musica.mixar(cfg, pasta, vid, ini, fim, sem_musica, final, item,
+                            log_arquivo=os.path.join(pasta, "comandos.log"))
+    except estado.Cancelado:
+        os.replace(sem_musica, final)
+        raise
+    except Exception as e:
+        if os.path.exists(final):
+            os.remove(final)
+        os.replace(sem_musica, final)
+        estado.log(f"{rot}: não consegui colocar a música ({str(e)[-200:]}) — o Short ficou sem música", "aviso")
+        return
+    st["musica"] = item["nome"]
+    if sem:
+        st["semMusica"] = os.path.basename(sem_musica)
+    else:
+        os.remove(sem_musica)
+        st.pop("semMusica", None)
+    try:
+        dur = float(proc.duracao_midia(final) or (fim - ini))
+        st["youtubeTxt"] = os.path.basename(musica.escrever_youtube_txt(
+            cfg, pasta, vid, i, c, mod_cortes.tags_de(cfg), item, dur, os.path.basename(final)))
+    except OSError as e:
+        estado.log(f"{rot}: não consegui gravar o youtube.txt ({e})", "aviso")
+    estado.log(f"{rot}: 🎵 {item['nome']} — "
+               + ("abaixa quando você fala" if info.get("abaixou") else "sem abaixar na fala (áudio misturado)")
+               + (f" · versão TikTok/Reels sem música: {st['semMusica']}" if sem else ""))
 
 
 def _publicar_producao(cfg, base, pasta, cp):

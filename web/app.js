@@ -724,7 +724,9 @@ function shortCard(c, pastaNome, idx, compacto) {
                    <button class="secundario" onclick="publicarCorte(this,'${p}',${c.index},'fila')">🕒 Fila</button>` : "";
     acoes = `<div class="short-acoes">
       <button class="secundario" onclick="copiarMetaCorte('${p}', ${c.index})">📋 copiar</button>
-      ${c.final ? `<button class="secundario" onclick="abrirArquivo('${p}', '${escapa(c.final)}')">▶ abrir</button>` : ""}
+      ${c.final ? `<button class="secundario" onclick="abrirArquivo('${p}', '${escapa(c.final)}')" title="${c.musica ? "versão YouTube Shorts com música: " + escapa(c.musica) : ""}">▶ abrir${c.musica ? " 🎵" : ""}</button>` : ""}
+      ${c.semMusica ? `<button class="secundario" onclick="abrirArquivo('${p}', '${escapa(c.semMusica)}')" title="versão TikTok/Reels, sem música">📱 sem música</button>` : ""}
+      ${c.youtubeTxt ? `<button class="secundario" onclick="abrirArquivo('${p}', '${escapa(c.youtubeTxt)}')" title="título, descrição, hashtags e dicas do YouTube">📝 youtube.txt</button>` : ""}
       ${pub}
       <button class="secundario perigo-suave" onclick="excluirCorte(this, '${p}', ${c.index})">🗑</button>
     </div>`;

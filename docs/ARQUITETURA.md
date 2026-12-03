@@ -97,6 +97,10 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
 - `ia._ollama_chat`: pedidos JSON mandam `think: false` (qwen3-vl pensava até estourar e devolvia vazio).
 - Card: `serieJogo` (som do jogo) + `marcas.impacto/grito/riso/corte` → sparkline vermelho/âmbar/azul; selo
   `tipo-momento` na miniatura; badge "👁️ visão N".
+- Música: `studio/musica.py` (lista/baixa/escolhe; `mixar` = `-c:v copy` + filter_complex voz/jogo/música com
+  `sidechaincompress` threshold 0,01 ratio 3 level_sc 3) chamado por `pipeline._musica_no_corte` depois do
+  `legenda.queimar`. Saídas `final_short_*` (com música), `tiktok_reels_*` (sem), `youtube_*.txt`.
+  Parâmetro `offset` de `mixar` = ponto de partida da música (a parte 3, sincronia, vai preencher).
 - Limite conhecido: as janelas ainda nascem das frases faladas (`gerar_janelas`); trecho de ação sem fala
   só vira candidato na Etapa 4.
 

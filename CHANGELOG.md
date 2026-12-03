@@ -3,6 +3,20 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Música — parte 2: a música entra no Short + 2 versões + youtube.txt
+- `studio/musica.py` → `mixar()`: a imagem do corte é **copiada** (não renderiza de novo) e só o áudio muda:
+  sua voz (faixa do microfone) + som do jogo (× "Volume do som do jogo") + música (× "Volume da música", com
+  entrada/saída suaves). **Abaixa a música quando você fala** usando a faixa da voz (sidechain; medido no clipe de
+  19/11: a música desce 11–21 dB enquanto você fala e volta ao normal ~0,5 s depois). Música curta repete.
+  Vídeo com áudio misturado (sem faixas separadas): áudio original + música, sem abaixar na fala.
+- `studio/pipeline.py` → `_musica_no_corte()`, logo depois de gravar o Short final:
+  - `final_short_<id>_<N>.mp4` = versão **YouTube Shorts COM música** (é a que o app publica no YouTube);
+  - `tiktok_reels_<id>_<N>.mp4` = versão **sem música** (áudio original) para TikTok/Reels;
+  - `youtube_<id>_<N>.txt` = título, descrição, hashtags, nome da música e dicas (aviso de bloqueio se > 60 s).
+  Se a música falhar, o Short fica sem música e o log avisa — o corte nunca é perdido.
+- Histórico: botões "▶ abrir 🎵", "📱 sem música" e "📝 youtube.txt" em cada Short.
+- Ainda sem sincronia com a batida (a música começa do início dela): isso é a parte 3.
+
 ## Música — parte 1: escolher a música (configuração, pasta do PC, link do YouTube)
 - **Novo** `studio/musica.py`: lista as músicas de uma pasta do PC (vazio = `<pasta de trabalho>/_musicas`);
   baixa **só o áudio** de um link do YouTube com o yt-dlp que já vem no motor (m4a, até 15 min / 60 MB);

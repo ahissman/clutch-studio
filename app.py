@@ -52,6 +52,7 @@ ARQ_PROGRAMADO = os.path.join(RAIZ, "programado.json")
 # arquivos da pasta da execução que a UI pode ver (evita servir caminho arbitrário)
 RE_ARQUIVO_PERMITIDO = re.compile(r"^(thumb_\d+\.jpg|thumb_cand_c\d+\.jpg|previa_cand_c\d+\.mp4|"
                                   r"final_short_[A-Za-z0-9_-]+_\d+\.mp4|publicacao\.txt|"
+                                  r"tiktok_reels_[A-Za-z0-9_-]+_\d+\.mp4|youtube_[A-Za-z0-9_-]+_\d+\.txt|"
                                   r"meta\.json|execucao\.log|comandos\.log|checkpoint\.json)$")
 EXT_VIDEO = (".mp4", ".mkv", ".mov", ".webm", ".m4v", ".avi", ".mpg", ".mpeg", ".ts")
 
@@ -241,6 +242,12 @@ def _historico(cfg):
                                "duracao": st.get("duracao") or (c["end_seconds"] - c["start_seconds"]),
                                "videoId": st.get("videoId"), "publishAt": st.get("publishAt"),
                                "layout": st.get("layout"), "formato": st.get("formato"),
+                               # GameClipOS (Música, parte 2)
+                               "musica": st.get("musica") if final else None,
+                               "semMusica": st.get("semMusica") if final and st.get("semMusica")
+                               and os.path.exists(os.path.join(caminho, st["semMusica"])) else None,
+                               "youtubeTxt": st.get("youtubeTxt") if final and st.get("youtubeTxt")
+                               and os.path.exists(os.path.join(caminho, st["youtubeTxt"])) else None,
                                "naFila": (nome, c["index"]) in pendentes, "t": 0})
             proj = cp.get("projeto") or {}
             itens.append({
