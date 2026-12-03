@@ -1,4 +1,4 @@
-"""GameClipOS Etapa 7 — o áudio final de cada Short.
+"""Clutch Studio Etapa 7 — o áudio final de cada Short.
 
 1) Volume igualado (Configurações → Áudio → "Igualar o volume"): `loudnorm` no padrão das plataformas
    (-14 LUFS, pico -1,5 dB). Sem isso, um Short sai baixinho e o seguinte estoura.

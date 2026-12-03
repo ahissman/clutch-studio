@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """faixas_audio.py — descobre qual faixa de áudio é a VOZ, qual é o JOGO e qual é a MISTURA
-(GameClipOS, Etapa 3a).
+(Clutch Studio, Etapa 3a).
 
 Uso: faixas_audio.py <video> [segundos=600]
 Imprime um JSON:

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""GameClipOS — app de cortes de gameplay (base: ClipOS v1.4.1).
+"""Clutch Studio — app de cortes de gameplay .
 
-Servidor local + interface web. Rode com o launcher `GameClipOS.bat`
+Servidor local + interface web. Rode com o launcher `Clutch Studio.bat`
 ou direto: python app.py [--no-browser] [--porta 8480]
 """
 import datetime as dt
@@ -43,8 +43,10 @@ from studio import (NOME, VERSAO, aprendizado, atualizacoes, compilado, config, 
                     instalar_deps, legenda, musica, perfis, pipeline, proc, projeto, ranking, video, youtube)
 
 PASTA_WEB = os.path.join(RAIZ, "web")
-PORTA_PADRAO = 8480            # GameClipOS (8479 = ClipOS original — nunca usar)
+PORTA_PADRAO = 8480            # Clutch Studio (8479 = app original — nunca usar)
 SERVER_ID = NOME.replace(" ", "")   # Server header — é o que o takeover procura
+# nome anterior deste MESMO app: uma cópia antiga ainda aberta na porta também é assumida
+SERVER_IDS_ASSUMIVEIS = (SERVER_ID, "GameClipOS")
 porta_ativa = [PORTA_PADRAO]
 _canal_oauth = [None]
 ARQ_PROGRAMADO = os.path.join(RAIZ, "programado.json")
@@ -242,7 +244,7 @@ def _historico(cfg):
                                "duracao": st.get("duracao") or (c["end_seconds"] - c["start_seconds"]),
                                "videoId": st.get("videoId"), "publishAt": st.get("publishAt"),
                                "layout": st.get("layout"), "formato": st.get("formato"),
-                               # GameClipOS (Música, parte 2)
+                               # Clutch Studio (Música, parte 2)
                                "musica": st.get("musica") if final else None,
                                "sincronia": ((st.get("sincronia") or {}).get("motivo") or "") if final else "",
                                "semMusica": st.get("semMusica") if final and st.get("semMusica")
@@ -757,14 +759,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(_ia_status(config.carregar()))
             if rota == "/api/render/status":
                 return self._json(encoder.estado_ui(config.carregar()))
-            if rota == "/api/aprendizado/sugestao":      # GameClipOS Etapa 10 (só sugere; quem salva é você)
+            if rota == "/api/aprendizado/sugestao":      # Clutch Studio Etapa 10 (só sugere; quem salva é você)
                 cfg = config.carregar()
                 return self._json(aprendizado.sugerir(cfg, cfg["avancado"]["pastaBase"]))
-            if rota == "/api/legenda/presets":          # GameClipOS Etapa 7
+            if rota == "/api/legenda/presets":          # Clutch Studio Etapa 7
                 lg = config.carregar().get("legenda") or {}
                 return self._json({"fontes": list(legenda.FONTES), "presets": legenda.PRESETS,
                                    "meus": lg.get("meusPresets") or {}, "campos": list(legenda.CAMPOS_ESTILO)})
-            # GameClipOS (Etapa 2): perfis de jogo
+            # Clutch Studio (Etapa 2): perfis de jogo
             if rota == "/api/perfis":
                 return self._json(perfis.para_ui())
             if rota == "/api/perfil":
@@ -772,7 +774,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(perfis.carregar((q.get("id") or [""])[0]))
             if rota == "/api/arquivo":
                 return self._servir_arquivo(url)
-            # GameClipOS (Música, parte 1)
+            # Clutch Studio (Música, parte 1)
             if rota == "/api/musicas":
                 return self._json(musica.listar(config.carregar()))
             if rota == "/api/compilado/momentos":
@@ -907,7 +909,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": True, "config": config.para_ui(novo)})
             if rota == "/api/rodar":
                 return self._rodar(self._ler_corpo())
-            # GameClipOS: compilado engraçado
+            # Clutch Studio: compilado engraçado
             if rota == "/api/compilado/montar":
                 corpo = self._ler_corpo()
                 cfg = config.carregar()
@@ -929,7 +931,7 @@ class Handler(BaseHTTPRequestHandler):
                                          "transicao": corpo.get("transicao") if corpo.get("transicao") in compilado.TRANSICOES
                                          else "corte"}, daemon=True).start()
                 return self._json({"ok": True})
-            # GameClipOS (Etapa 2): perfis de jogo
+            # Clutch Studio (Etapa 2): perfis de jogo
             if rota == "/api/perfil/salvar":
                 corpo = self._ler_corpo()
                 return self._json({"ok": True, "perfil": perfis.salvar(str(corpo.get("id") or ""), corpo.get("perfil") or {})})
@@ -1097,7 +1099,7 @@ class Handler(BaseHTTPRequestHandler):
                 os.makedirs(alvo, exist_ok=True)
                 _abrir_no_sistema(alvo)
                 return self._json({"ok": True})
-            if rota == "/api/abrir-publicar":            # GameClipOS Etapa 9: a pasta organizada do Short
+            if rota == "/api/abrir-publicar":            # Clutch Studio Etapa 9: a pasta organizada do Short
                 corpo = self._ler_corpo()
                 base = config.carregar()["avancado"]["pastaBase"]
                 pasta_p = os.path.join(base, os.path.basename(str(corpo.get("pasta") or "")))
@@ -1222,11 +1224,11 @@ def _abrir_janela(porta):
 
 
 def _instancia_existente(porta):
-    """Se já houver um GameClipOS nesta porta, retorna o /api/estado dele.
+    """Se já houver um Clutch Studio nesta porta, retorna o /api/estado dele.
     Outro app da família (Server header diferente) NÃO é tocado."""
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{porta}/api/estado", timeout=2) as r:
-            if not (r.headers.get("Server") or "").startswith(SERVER_ID + "/"):
+            if not (r.headers.get("Server") or "").startswith(tuple(i + "/" for i in SERVER_IDS_ASSUMIVEIS)):
                 return None
             return json.loads(r.read().decode("utf-8"))
     except (OSError, ValueError):

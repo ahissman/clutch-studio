@@ -1,15 +1,13 @@
-/* GameClipOS — front-end v1.1 (família FacelessOS): sem alert/confirm/prompt nativos
+/* Clutch Studio — front-end v1.1 (família FacelessOS): sem alert/confirm/prompt nativos
    (diálogo nativo bloqueia a página inteira — toast + confirmação de 2 cliques + modais próprios). */
 "use strict";
 
 const $ = (s) => document.querySelector(s);
-let MARCA = "GameClipOS";
+let MARCA = "Clutch Studio";
 const LOGO_SVG = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <circle cx="32" cy="32" r="26" fill="none" stroke="#8B5CF6" stroke-width="6" stroke-linecap="round" stroke-dasharray="30 10.85"/>
-  <circle cx="32" cy="32" r="16" fill="#8B5CF6" opacity=".22"/>
-  <path d="M25 20 L37 38 M39 20 L27 38" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="24" cy="42" r="4.5" fill="none" stroke="#FFFFFF" stroke-width="3"/>
-  <circle cx="40" cy="42" r="4.5" fill="none" stroke="#FFFFFF" stroke-width="3"/></svg>`;
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="#C8F031"/>
+  <path d="M43 19a16 16 0 1 0 0 26" fill="none" stroke="#141A05" stroke-width="6.8" stroke-linecap="round"/>
+  <path d="M29 25v14l11-7z" fill="#141A05"/></svg>`;
 
 function mostrarTela(el) {
   el.hidden = false;
@@ -47,7 +45,7 @@ let iaStatus = null;          // retrato do Ollama + provedor de cada função
 let avisoUpdateOculto = "";   // "agora não": esconde o banner desta lista até mudar
 
 /* ══════════════ janela única: a mais nova desativa as antigas ═════════════ */
-const CANAL_JANELAS = "BroadcastChannel" in window ? new BroadcastChannel("clipos") : null;
+const CANAL_JANELAS = "BroadcastChannel" in window ? new BroadcastChannel("clutchstudio") : null;
 if (CANAL_JANELAS) {
   CANAL_JANELAS.postMessage("nova-janela");
   CANAL_JANELAS.onmessage = (ev) => { if (ev.data === "nova-janela") desativarJanela(); };
@@ -276,7 +274,7 @@ function renderPassos() {
   const precisaYoutube = pubModo !== "nenhuma";
   const passos = [
     { id: "ferramentas", ok: ferramentasOk, titulo: "Preparar o computador",
-      sub: !d.ffmpeg ? "ffmpeg não encontrado — rode o 'Instalar GameClipOS.bat' (ele instala o ffmpeg) e abra o app de novo"
+      sub: !d.ffmpeg ? "ffmpeg não encontrado — rode o 'Instalar Clutch Studio.bat' (ele instala o ffmpeg) e abra o app de novo"
         : ferramentasOk ? "ffmpeg, Python com OpenCV e yt-dlp prontos"
         : modoLocal && d.pythonMotor && !d.whisperLocal ? "a transcrição está em 'no meu PC', mas o Whisper local não está instalado"
         : "instala o Python 3.12 com OpenCV (enquadramento) e o yt-dlp (download) — ~300 MB, 1 clique",
@@ -333,7 +331,7 @@ function renderInstalacaoDeps() {
   const d = depsAtual || {};
   const modoLocal = ((configAtual || {}).transcricao || {}).modo === "local";
   const faltaWhisper = d.pythonMotor && modoLocal && !d.whisperLocal;
-  // GameClipOS: o padrão é "forçar placa NVIDIA" — sem o CUDA do Whisper a transcrição falharia,
+  // Clutch Studio: o padrão é "forçar placa NVIDIA" — sem o CUDA do Whisper a transcrição falharia,
   // então o botão aparece também quando só falta a parte da GPU
   const device = ((configAtual || {}).transcricao || {}).device || "auto";
   const faltaGpu = d.pythonMotor && modoLocal && d.whisperLocal && !d.whisperGpu && device !== "cpu";
@@ -433,7 +431,7 @@ function renderAtualizacoes() {
   const d = atualizacoesLista || {};
   const itens = d.itens || [];
   if (!itens.length) {
-    el.innerHTML = `<p class="dica">${escapa(d.erro || "o motor (Python do GameClipOS) ainda não está instalado.")}</p>`;
+    el.innerHTML = `<p class="dica">${escapa(d.erro || "o motor (Python do Clutch Studio) ainda não está instalado.")}</p>`;
   } else {
     el.innerHTML = itens.map((i) => `
       <div class="atualiza-item${i.atualizavel ? " nova" : ""}">
@@ -654,7 +652,7 @@ function desenharLinhas() {
   svg.setAttribute("width", canvas.clientWidth);
   svg.setAttribute("height", canvas.clientHeight);
   svg.setAttribute("viewBox", `0 0 ${canvas.clientWidth} ${canvas.clientHeight}`);
-  const cores = { ok: "#10B981", rodando: "#A78BFA", off: "#2A3140" };
+  const cores = { ok: "#10B981", rodando: "#D6F75A", off: "#2B3038" };
   let defs = "";
   for (const [k, cor] of Object.entries(cores))
     defs += `<marker id="seta-${k}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.5 L7.5 4 L0 7.5 Z" fill="${cor}"/></marker>`;
@@ -833,7 +831,7 @@ function gravarCaminho(obj, caminho, valor) {
   o[partes[partes.length - 1]] = valor;
 }
 
-/* GameClipOS Etapa 6: diz se o render vai pela placa de vídeo (NVENC) ou pelo processador */
+/* Clutch Studio Etapa 6: diz se o render vai pela placa de vídeo (NVENC) ou pelo processador */
 async function mostrarRender() {
   const el = $("#render-status"), sel = document.querySelector('[name="cortes.render"]');
   if (!el || !sel) return;
@@ -855,7 +853,7 @@ function preencherConfig(cfg) {
     else if (el.type === "password") { el.placeholder = v || el.placeholder; el.value = ""; }
     else el.value = v ?? "";
   }
-  carregarMusicas().catch(() => {});   // GameClipOS: lista de músicas segue a pasta salva
+  carregarMusicas().catch(() => {});   // Clutch Studio: lista de músicas segue a pasta salva
   const yt = cfg.youtube || {};
   $("#yt-status").textContent = yt.conectado ? "conectado ✅" : "não conectado";
   $("#yt-status").className = "chip " + (yt.conectado ? "ok" : "");
@@ -864,11 +862,11 @@ function preencherConfig(cfg) {
   renderEntradaOpcoes();
   renderModelosLocais();
   renderWhisperGpu();
-  renderSelJogo();   // GameClipOS (Etapa 2)
+  renderSelJogo();   // Clutch Studio (Etapa 2)
   carregarPresetsLegenda(cfg).catch(() => {});   // Etapa 7
 }
 
-/* ───────────────── GameClipOS Etapa 7: presets de estilo da legenda ───────── */
+/* ───────────────── Clutch Studio Etapa 7: presets de estilo da legenda ───────── */
 let presetsLegenda = null;
 async function carregarPresetsLegenda(cfg) {
   presetsLegenda = await getJson("/api/legenda/presets");
@@ -966,7 +964,7 @@ function renderWhisperGpu() {
   else p.textContent = "sem os pacotes da NVIDIA: vai rodar em CPU. Marque 'usar a placa NVIDIA' em Primeiros passos para instalar (~700 MB).";
 }
 
-/* ═══════════ GameClipOS (Etapa 2): perfil do JOGO (perfis/<id>.json) ═══════════
+/* ═══════════ Clutch Studio (Etapa 2): perfil do JOGO (perfis/<id>.json) ═══════════
    O canal guarda só "canal.jogo"; o perfil (gatilhos, pesos, duração, conteúdo) é
    salvo pelo botão próprio. Trocar o jogo no seletor já grava no canal. */
 let perfisMeta = null;      // {itens, tipos, conteudos, duracao}
@@ -1711,7 +1709,7 @@ async function carregarProjeto(pasta) {
 
 function scoreClasse(s) { return s >= 75 ? "alto" : s >= 50 ? "medio" : ""; }
 
-// GameClipOS (3d): sparkline em 3 cores — vermelho = som do jogo e impactos, âmbar = sua voz (gritos/risadas),
+// Clutch Studio (3d): sparkline em 3 cores — vermelho = som do jogo e impactos, âmbar = sua voz (gritos/risadas),
 // azul = trocas de cena. Execução antiga sem serieJogo continua mostrando só a voz.
 const TIPO_EMOJI = { perseguicao: "🚓", explosao: "💥", bug: "🐛", engracado: "😂", fail: "💀", clutch: "🏆", outro: "🎮" };
 function sparkline(c) {
@@ -2441,7 +2439,7 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-/* ═══════════ GameClipOS — Música (parte 1): lista, ouvir, baixar do YouTube ═══════════ */
+/* ═══════════ Clutch Studio — Música (parte 1): lista, ouvir, baixar do YouTube ═══════════ */
 let musicasDados = null;
 function _mmssMusica(s) { s = Math.round(s || 0); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }
 async function carregarMusicas() {
@@ -2505,7 +2503,7 @@ $("#btn-musica-baixar").addEventListener("click", async (e) => {
 });
 
 
-/* ═════════ GameClipOS — prévia vertical (📱) + câmera ajustada à mão no Ajustar ═════════
+/* ═════════ Clutch Studio — prévia vertical (📱) + câmera ajustada à mão no Ajustar ═════════
    A prévia desenha, a partir do vídeo 16:9, o MESMO recorte que o write_layout.py faz:
    câmera na faixa de cima (44 % da altura) + jogo embaixo. Com o quadro manual o
    resultado é exato; no automático é aproximado (lá o app segue o rosto quadro a quadro). */
@@ -2790,7 +2788,7 @@ abrirAjuste = function (id) {
 };
 
 
-/* ═════════ GameClipOS — 🎞️ compilado (Etapa 8: tema, formato, transição) ═════════ */
+/* ═════════ Clutch Studio — 🎞️ compilado (Etapa 8: tema, formato, transição) ═════════ */
 let cmpDados = null;
 function cmpLongo() { return $("#cmp-formato").value === "longo"; }
 function cmpMax() { return cmpLongo() ? ((cmpDados && cmpDados.maxLongo) || 30) : ((cmpDados && cmpDados.maxShort) || 7); }
@@ -2921,13 +2919,13 @@ $("#btn-cmp-montar").addEventListener("click", async () => {
   irParaAba("cortar");
 });
 
-/* GameClipOS Etapa 9: abre a pasta organizada do Short (<base>/<jogo>/AAAA-MM-DD_tema/) */
+/* Clutch Studio Etapa 9: abre a pasta organizada do Short (<base>/<jogo>/AAAA-MM-DD_tema/) */
 async function abrirPublicar(pasta, index) {
   const r = await post("/api/abrir-publicar", { pasta, index });
   if (r.erro) toast(r.erro);
 }
 
-/* GameClipOS Etapa 10: sugestão de pesos pelo histórico de decisões (só preenche; quem salva é você) */
+/* Clutch Studio Etapa 10: sugestão de pesos pelo histórico de decisões (só preenche; quem salva é você) */
 $("#btn-aprender").addEventListener("click", async () => {
   const caixa = $("#aprender-caixa");
   caixa.hidden = false;

@@ -1,4 +1,4 @@
-"""GameClipOS Etapa 6 — UM lugar decide como o vídeo é codificado (h264).
+"""Clutch Studio Etapa 6 — UM lugar decide como o vídeo é codificado (h264).
 
 Configurações → Cortes → "Render":
   rapido     (padrão) — h264_nvenc na placa NVIDIA (RTX), preset p5 + AQ, CQ 21. Medido no vídeo de teste:

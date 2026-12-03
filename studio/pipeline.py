@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Orquestrador do GameClipOS: roda as etapas na MESMA ordem do template n8n
+"""Orquestrador do Clutch Studio: roda as etapas na MESMA ordem do template n8n
 "Cortes Automáticos YT Shorts" v1.12.0, com os mesmos pontos de tolerância e as
 mesmas políticas de retry (upload SEM retry).
 
@@ -400,7 +400,7 @@ def decidir_layout(cfg, c, formato=None):
     if (layout == "foco" and c.get("layout") in (None, "auto") and not caixa
             and (cfg.get("selecao") or {}).get("layoutAuto", True)
             and float(c.get("layoutConfianca") or 0) <= 0.3):
-        # GameClipOS Etapa 5: sem rosto estável = é só gameplay → zoom que segue a ação
+        # Clutch Studio Etapa 5: sem rosto estável = é só gameplay → zoom que segue a ação
         layout = "centro"
     if layout not in layouts.LAYOUTS:
         layout = "foco"
@@ -496,7 +496,7 @@ def render_vertical(cfg, pasta, vid, ini, fim, layout, formato, caixa, cam_manua
                 estado.log(f"{rot}: 🎥 câmera no quadro que você ajustou")
             usado = lay.get("layout") or layout
             if layout == "jogo" and usado == "foco" and not cam_manual:
-                # GameClipOS: pediu gameplay + webcam, mas não há webcam nesta cena → só a gameplay com zoom
+                # Clutch Studio: pediu gameplay + webcam, mas não há webcam nesta cena → só a gameplay com zoom
                 lay = _lay_gameplay(cfg, pasta, vid, video_path, ini, fim, "centro", lay_json, None, rot, cb)
                 estado.log(f"{rot}: sem webcam nesta cena — usando gameplay com zoom (segue a ação)", "aviso")
                 usado = layout = "centro"
@@ -639,7 +639,7 @@ def _processar_corte(cfg, pasta, cp, c, total):
 
 
 def _musica_no_corte(cfg, pasta, c, st, vid, i, ini, fim, final, rot):
-    """GameClipOS (Música, parte 2): a imagem já está pronta em `final` (com o áudio original).
+    """Clutch Studio (Música, parte 2): a imagem já está pronta em `final` (com o áudio original).
     Com música ligada: `final` vira a versão YouTube Shorts COM música (é a que o app publica) e a versão
     sem música fica em tiktok_reels_<id>_<N>.mp4 (TikTok/Reels põem a música no próprio app).
     Nunca derruba o corte: se a mixagem falhar, o Short fica sem música e o log avisa."""
@@ -889,7 +889,7 @@ def _projeto_de_candidatos(cfg, base, pasta, cp, trans, org, entrada):
                    f"{max([c['score'] for c in dados['candidatos']] or [0])}")
         estado.etapa("escolher", "rodando", "miniaturas…")
         _thumbs_candidatos(pasta, vid, dados)
-        # GameClipOS (3d): a IA de visão olha os quadros e diz o tipo do momento (antes do ranking de texto,
+        # Clutch Studio (3d): a IA de visão olha os quadros e diz o tipo do momento (antes do ranking de texto,
         # que passa a receber "o que aparece na tela")
         if sel.get("usarIa", True) and sel.get("visaoMomentos", True):
             rotulo_v = f"{ia.modelo_em_uso(cfg, 'visao')} ({ia.provedor(cfg, 'visao')})"
@@ -1067,7 +1067,7 @@ def executar(retomar=None, canal_id=None, entrada=None):
     try:
         estado.etapa("preparar", "rodando")
         if not proc.tem_ffmpeg():
-            raise RuntimeError("ffmpeg/ffprobe não encontrados no PATH — rode 'Instalar GameClipOS.bat'.")
+            raise RuntimeError("ffmpeg/ffprobe não encontrados no PATH — rode 'Instalar Clutch Studio.bat'.")
         base = cfg["avancado"]["pastaBase"]
         os.makedirs(base, exist_ok=True)
         _limpar_execucoes_antigas(base, None, cfg["avancado"].get("retencaoDias") or 0)

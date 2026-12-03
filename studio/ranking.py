@@ -54,7 +54,7 @@ def _linha_sinais(c):
         partes.append("cortes de câmera")
     if s.get("gancho", 0) >= 0.6:
         partes.append("gancho forte")
-    # GameClipOS (3a–3c): sinais de gameplay
+    # Clutch Studio (3a–3c): sinais de gameplay
     for nome, rot in (("gritos", "grito/reação forte"), ("impactos", "explosão/impacto no som do jogo"),
                       ("agito", "tela em ação"), ("claroes", "clarão na tela"), ("gatilhos", "palavra-gatilho")):
         if s.get(nome, 0) >= 0.7:

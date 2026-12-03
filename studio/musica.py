@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Música dos Shorts (GameClipOS — adianta parte das Etapas 7 e 9).
+"""Música dos Shorts (Clutch Studio — adianta parte das Etapas 7 e 9).
 
 Parte 1 (este arquivo): de ONDE vem a música e a lista de músicas disponíveis.
   - fonte "pasta":   as músicas de uma pasta do PC (vazio = a pasta de músicas do app)

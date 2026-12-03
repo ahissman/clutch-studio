@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""movimento.py — GameClipOS Etapa 5: ONDE está a ação na gameplay, ao longo do tempo.
+"""movimento.py — Clutch Studio Etapa 5: ONDE está a ação na gameplay, ao longo do tempo.
 
 Uso: movimento.py <video> <inicio_s> <fim_s> <saida.json> [excluir=x,y,w,h]
 

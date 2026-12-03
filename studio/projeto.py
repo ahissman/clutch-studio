@@ -25,11 +25,11 @@ ROTULOS = {
     "entonacao": "tom de voz expressivo", "texto": "tensão / números no texto", "gancho": "gancho forte",
     "rostos": "rosto em close", "expressao": "sorriso", "fala": "conversa animada", "movimento": "gestos",
     "cenas": "cortes rápidos", "completude": "trecho completo", "posicao": "miolo do vídeo",
-    # GameClipOS (Etapa 3a)
+    # Clutch Studio (Etapa 3a)
     "gritos": "grito / reação forte", "impactos": "explosão / impacto no jogo", "acao": "jogo agitado",
-    # GameClipOS (Etapa 3b) — imagem da gameplay
+    # Clutch Studio (Etapa 3b) — imagem da gameplay
     "agito": "tela em ação", "claroes": "clarão na tela", "semParada": "sem tela parada",
-    # GameClipOS (Etapa 3c) — palavras-gatilho do perfil do jogo (o motivo mostra as palavras)
+    # Clutch Studio (Etapa 3c) — palavras-gatilho do perfil do jogo (o motivo mostra as palavras)
     "gatilhos": "palavra-gatilho do jogo",
 }
 # sinais que entram no score mas não viram "motivo" no card (quase sempre altos, não dizem nada)
@@ -182,7 +182,7 @@ def sinais_brutos(ini, fim, frases_janela, palavras, sa, sv, globais, dur_total)
         "posicao": 0.2 if (dur_total and (ini < 0.03 * dur_total or fim > 0.97 * dur_total)) else 1.0,
         "humorTokens": st["humor"],
     }
-    # GameClipOS 3c: palavras-gatilho do perfil do jogo (por minuto) + bônus no gancho se vierem logo no início
+    # Clutch Studio 3c: palavras-gatilho do perfil do jogo (por minuto) + bônus no gancho se vierem logo no início
     gat = globais.get("gatilhos") or []
     if gat:
         n_gat, achados = lexico.achar_gatilhos(texto, gat)
@@ -210,7 +210,7 @@ def sinais_brutos(ini, fim, frases_janela, palavras, sa, sv, globais, dur_total)
             h = globais.get("acaoHop") or 0.5
             pico_ini = max(acao_ini[int(ini / h):int((ini + 3.0) / h) + 1] or [0.0])
             s["gancho"] = max(s["gancho"], min(1.0, 0.85 * pico_ini + 0.15 * energia_ini))
-        # GameClipOS: gritos (faixa da voz) e impactos/agito (faixa do jogo); vídeo antigo sem eles = ignora
+        # Clutch Studio: gritos (faixa da voz) e impactos/agito (faixa do jogo); vídeo antigo sem eles = ignora
         if sa.get("grito") is not None:
             grito = _fatia(sa.get("grito") or [], hop, ini, fim)
             s["gritos"] = _media(grito) + 0.5 * (sum(1 for g in grito if g >= 0.5) / dur * 60.0 / 10.0)
@@ -239,7 +239,7 @@ def sinais_brutos(ini, fim, frases_janela, palavras, sa, sv, globais, dur_total)
         s["fala"] = (_media([boca[k] for k in com_rosto]) / (globais.get("bocaMediana") or 1.0) if com_rosto else 0.0) + 0.2 * (trocas / dur * 60.0)
         s["movimento"] = _media(mov)
         s["cenas"] = sum(cortes) / dur * 60.0
-        # GameClipOS 3b: tela inteira (vídeo antigo sem esses arrays = ignora)
+        # Clutch Studio 3b: tela inteira (vídeo antigo sem esses arrays = ignora)
         if sv.get("movTela") is not None:
             mt = _fatia(sv.get("movTela") or [], hop, ini, fim)
             med_mt = globais.get("movTelaMediana") or 1e-6
@@ -466,7 +466,7 @@ def _sobreposicao(a, b):
 def gerar(cfg, trans, sa, sv, duracao_total):
     """Candidatos pontuados, sem sobreposição (> 40 %), distribuídos pelo vídeo."""
     sel = cfg.get("selecao") or {}
-    # GameClipOS: a duração vem do PERFIL DO JOGO (Configurações → Perfil do canal → Jogo atual);
+    # Clutch Studio: a duração vem do PERFIL DO JOGO (Configurações → Perfil do canal → Jogo atual);
     # os campos antigos selecao.duracaoMin/Max (45–75 s, de podcast) não são mais usados
     dmin, dmax = perfis.duracao_do_canal(cfg)
     por_hora = float(sel.get("candidatosPorHora") or 22)

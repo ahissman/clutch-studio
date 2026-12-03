@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""analyze_video.py — sinais de VÍDEO para o score de viralidade (ClipOS fase A).
+"""analyze_video.py — sinais de VÍDEO para o score de viralidade (fase A).
 
 Uso: analyze_video.py <pasta> <videoId> [amostras_por_s=2]
 Frames vêm de um pipe do ffmpeg (fps reduzido, altura 720 — decodificar 1 h de
@@ -12,7 +12,7 @@ Frames vêm de um pipe do ffmpeg (fps reduzido, altura 720 — decodificar 1 h d
   boca       — atividade da boca do maior rosto (fala) — mesmo cálculo do detect_face
   movimento  — deslocamento do centro do maior rosto entre amostras (÷ largura)
   falante    — índice (por x) do rosto com maior atividade de boca, -1 sem sinal
-  GameClipOS (Etapa 3b) — sinais da TELA inteira, para gameplay sem webcam:
+  Clutch Studio (Etapa 3b) — sinais da TELA inteira, para gameplay sem webcam:
   movTela    — quanto a imagem toda se mexe (fluxo óptico Farneback num quadro 160×90, em pixels
                desse quadro). Perseguição/tiroteio/câmera girando = alto; menu/mapa/pausa = perto de 0
   luz        — brilho médio do quadro (0–255)
@@ -85,7 +85,7 @@ if detector is None:
 
 corte_l, rostos_l, rmax_l, sorr_l, boca_l, mov_l, fal_l = [], [], [], [], [], [], []
 faces_l, var_l, tex_l = [], [], []      # fase E: rostos completos + grade 4×4 (variação/textura)
-movt_l, luz_l, clarao_l = [], [], []    # GameClipOS 3b: movimento da tela, brilho, clarão
+movt_l, luz_l, clarao_l = [], [], []    # Clutch Studio 3b: movimento da tela, brilho, clarão
 fluxo_ant = None
 peq_ant = None
 thumb_ant = None
@@ -126,7 +126,7 @@ while len(dados) == FRAME_BYTES:
     var_l.append(grade16(abs(peq - peq_ant).astype("uint8")) if peq_ant is not None else [0.0] * 16)
     peq_ant = peq
     tex_l.append(grade16(np.abs(cv2.Laplacian(peq.astype("uint8"), cv2.CV_16S, ksize=3)).astype("uint8")))
-    # GameClipOS 3b: movimento da tela inteira + clarão. Em gameplay o "corte" dispara a toda hora com a
+    # Clutch Studio 3b: movimento da tela inteira + clarão. Em gameplay o "corte" dispara a toda hora com a
     # câmera girando rápido (não é troca de cena de verdade), então o fluxo é medido sempre.
     fluxo = cv2.resize(gray, (160, 90), interpolation=cv2.INTER_AREA)
     if fluxo_ant is not None:

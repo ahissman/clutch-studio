@@ -64,7 +64,7 @@ def montar_prompt(cfg, qtd):
     for chave, campo in (("__NICHO__", "nicho"), ("__PUBLICO__", "publico"), ("__TOM__", "tom"),
                          ("__LINGUAGEM__", "linguagem"), ("__TEMAS__", "temas"), ("__HASHTAGS__", "hashtags")):
         p = p.replace(chave, str(c.get(campo) or ""))
-    dmin, dmax = perfis.duracao_do_canal(cfg)   # GameClipOS: duração do perfil do jogo
+    dmin, dmax = perfis.duracao_do_canal(cfg)   # Clutch Studio: duração do perfil do jogo
     p = p.replace("__DMIN__", str(int(dmin))).replace("__DMAX__", str(int(dmax)))
     perfil = perfis.carregar(c.get("jogo"))
     p = p.replace("__JOGO__", str(perfil.get("nome") or "não informado"))

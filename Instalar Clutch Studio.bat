@@ -1,10 +1,10 @@
 @echo off
 setlocal EnableDelayedExpansion
-title Instalador do GameClipOS
+title Instalador do Clutch Studio
 cd /d "%~dp0"
 
 echo ============================================================
-echo   GameClipOS - instalacao de primeira execucao
+echo   Clutch Studio - instalacao de primeira execucao
 echo   (pode rodar de novo a qualquer momento: so completa o que falta)
 echo ============================================================
 echo.
@@ -25,10 +25,10 @@ if errorlevel 1 (
 
 rem ---------------- 1/5: atalho na area de trabalho (essencial primeiro) ----------------
 echo [1/5] Criando o atalho na area de trabalho...
-powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\GameClipOS.lnk'); $s.TargetPath='%~dp0GameClipOS.bat'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%SystemRoot%\System32\imageres.dll,187'; $s.Save()" >nul 2>nul
+powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\Clutch Studio.lnk'); $s.TargetPath='%~dp0Clutch Studio.bat'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%SystemRoot%\System32\imageres.dll,187'; $s.Save()" >nul 2>nul
 if errorlevel 1 (
   set "AVISOS=1"
-  echo [AVISO] Nao consegui criar o atalho - abra pelo arquivo "GameClipOS.bat".
+  echo [AVISO] Nao consegui criar o atalho - abra pelo arquivo "Clutch Studio.bat".
 )
 
 rem ---------------- 2/5: Python (uv + CPython 3.12) ----------------
@@ -91,7 +91,7 @@ if not errorlevel 1 (
 )
 
 rem ---------------- 5/5: abrir o app ----------------
-echo [5/5] Abrindo o GameClipOS...
+echo [5/5] Abrindo o Clutch Studio...
 echo.
 if defined AVISOS (
   echo Instalacao concluida COM AVISOS - resolva os itens acima e rode
@@ -104,5 +104,5 @@ if defined AVISOS (
 echo Depois: cole o cookies.txt do YouTube em C:\Users\Public\GameClipStudio
 echo (manual do produto, secao 6) (a chave OpenAI e opcional: tudo roda local por padrao).
 echo.
-call "%~dp0GameClipOS.bat"
+call "%~dp0Clutch Studio.bat"
 pause

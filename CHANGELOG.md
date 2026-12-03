@@ -1,10 +1,22 @@
-# CHANGELOG — GameClipOS
+# CHANGELOG — Clutch Studio
 
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 🟢 Overhaul 1: nome Clutch Studio e cores novas (v2.0.0)
+- Nome do app: **Clutch Studio** em todas as telas, nos launchers (`Clutch Studio.bat`, `Instalar Clutch Studio.bat`),
+  no título da janela e no cabeçalho do servidor. Saíram as menções ao app de origem e a nomes de pessoas.
+- Continua igual: porta 8480 e pasta de trabalho `C:\Users\Public\GameClipStudio` (seus projetos, fila e canais
+  não mudam de lugar).
+- Ao abrir, o app novo reconhece uma cópia ANTIGA ainda aberta na porta 8480, pede para ela fechar e assume o lugar.
+- Cores: verde "clutch" `#C8F031` nas ações (texto escuro em cima), fundo grafite, laranja para atenção.
+  Fontes: Barlow Condensed (títulos) e Figtree (texto). Logo novo (o "C" com o play). Seleção de texto, barras de
+  rolagem e foco do teclado no tema.
+- Base: `replica/recon.md` (o que aprender com reelsaw, ClipForge, autoclipper e NeonClipping, só ideias) e
+  `previa/index.html` (prévia aprovada).
+
 ## 📘 FINAL: documentação
-- `README.md` reescrito para o GameClipOS (era o do ClipOS): identidade, fluxo, abas, o que cada etapa acrescentou.
+- `README.md` reescrito para o Clutch Studio (era o do app de origem): identidade, fluxo, abas, o que cada etapa acrescentou.
 - `LEIAME-PRIMEIRO.txt`: o uso no dia a dia (OBS → Cortar → Candidatos → 📂 postar, compilado, configurações).
 - **Novo `CLAUDE.md`**: as regras do projeto e a arquitetura, para qualquer sessão futura do Claude seguir.
 - `docs/ARQUITETURA.md`: tabela "arquivos por etapa" atualizada com o que foi feito de verdade.
@@ -319,21 +331,21 @@ Cada etapa tem um commit próprio no git. Para voltar atrás:
 - Os perfis ainda não mudam o score nem a duração: isso entra nas Etapas 3 e 4.
 
 ## Etapa 1 — Identidade e base (v0.1.0)
-- Nome do app: **GameClipOS** (`studio/__init__.py`, título e textos da interface).
-- Porta **8480** (`app.py`). A 8479 continua sendo só do ClipOS original.
+- Nome do app: **Clutch Studio** (`studio/__init__.py`, título e textos da interface).
+- Porta **8480** (`app.py`). A 8479 continua sendo só do app original.
 - Pasta de trabalho **`C:\Users\Public\GameClipStudio`** (`studio/config.py`).
 - Não reaproveita mais nada do `CortesAuto` (nem Python, nem cookies): `PASTA_PRODUTO_N8N = ""`.
 - Padrões 100% locais para canais novos: transcrição faster-whisper na GPU
   (`device: cuda` → float16), IA de texto Ollama `gemma4:12b`, visão Ollama `qwen3-vl:8b`.
   A OpenAI continua como opção, desligada.
 - Categoria padrão do YouTube: **20 = Jogos** (opção adicionada na lista).
-- Launchers: `ClipOS.bat` → `GameClipOS.bat`, `Instalar ClipOS.bat` → `Instalar GameClipOS.bat`;
-  atalho `GameClipOS.lnk` na área de trabalho.
+- Launchers próprios: `Clutch Studio.bat` e `Instalar Clutch Studio.bat`;
+  atalho `Clutch Studio.lnk` na área de trabalho.
 - Canais copiados (`canais/*.json`, fora do git): pasta trocada de `CortesStudio` para
   `GameClipStudio\<canal>`, transcrição/IA locais, categoria 20. Cópia do antes em
   `canais/*.json.antes-gameclip.bak`.
 - Texto de boas-vindas falando de gameplay.
 
 ## Etapa 0 — Leitura e backup
-- `git init` + commit da cópia original do ClipOS v1.4.1.
+- `git init` + commit da cópia do app de origem (v1.4.1).
 - `docs/ARQUITETURA.md` com o mapa do código.

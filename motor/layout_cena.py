@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""layout_cena.py — análise da CENA de um corte para os layouts "Prisma" (ClipOS fase E).
+"""layout_cena.py — análise da CENA de um corte para os layouts "Prisma" (fase E).
 
 Uso: layout_cena.py <video> <inicio_s> <fim_s> <saida.json> [layout|auto] [amostras_por_s=4] [caixa=x,y,w,h]
 

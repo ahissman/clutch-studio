@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Transcrição do vídeo inteiro (por blocos de 10 min) e das palavras de cada corte —
-sempre LOCAL (faster-whisper no venv-cortes). GameClipOS: a transcrição na nuvem
+sempre LOCAL (faster-whisper no venv-cortes). Clutch Studio: a transcrição na nuvem
 (whisper-1 da OpenAI) foi removida — o Claude não transcreve áudio.
 
 Porte dos nós `extrai-audio`, `carrega-audio`, `transcreve-audio`, `transcreve-local`,
@@ -20,7 +20,7 @@ MOTOR = os.path.join(config.RAIZ, "motor")
 def extrair_audio(pasta, video_id):
     """`extrai-audio`: mp3 128k 22050 Hz em blocos de 600 s (limite de 25 MB da API)."""
     padrao = os.path.join(pasta, f"audio_{video_id}_%03d.mp3")
-    # GameClipOS: com faixas separadas, transcreve SÓ o microfone (sem o barulho do jogo)
+    # Clutch Studio: com faixas separadas, transcreve SÓ o microfone (sem o barulho do jogo)
     proc.rodar(["ffmpeg", "-y", "-v", "error", "-i", os.path.join(pasta, f"video_{video_id}.mp4"),
                 *faixas.mapa_voz(pasta, video_id), "-vn", "-acodec", "libmp3lame", "-ab", "128k", "-ar", "22050",
                 "-f", "segment", "-segment_time", "600", "-reset_timestamps", "1", padrao],

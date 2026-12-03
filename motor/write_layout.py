@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""write_layout.py — renderiza um corte com layout "Prisma" (ClipOS fase E).
+"""write_layout.py — renderiza um corte com layout "Prisma" (fase E).
 
 Uso: write_layout.py <video> <layout.json> <saida.mp4> <inicio_s> <fim_s> [formato=9:16]
 
@@ -10,9 +10,9 @@ Layouts (do layout.json gerado pelo layout_cena.py):
   jogo   — webcam em cima (32 % da altura) + gameplay embaixo, fundo desfocado
   tela   — tela compartilhada em cima (até 62 % da altura) + apresentador embaixo
   16:9   — quadro inteiro, sem recorte (contain sobre fundo desfocado)
-  centro  — GameClipOS: a gameplay com zoom preenchendo a tela, seguindo a ação (trajetorias.movimento)
-  dividido — GameClipOS: gameplay INTEIRA em cima + zoom da ação embaixo
-  inteiro — GameClipOS: a gameplay INTEIRA no 9:16 (sem zoom), fundo desfocado em cima e embaixo
+  centro  — Clutch Studio: a gameplay com zoom preenchendo a tela, seguindo a ação (trajetorias.movimento)
+  dividido — Clutch Studio: gameplay INTEIRA em cima + zoom da ação embaixo
+  inteiro — Clutch Studio: a gameplay INTEIRA no 9:16 (sem zoom), fundo desfocado em cima e embaixo
 Mesma qualidade do write_crop.py do produto: Lanczos + x264 preset slow CRF 18 via
 pipe, áudio do trecho (atrim). Progresso em progress_<id>.txt; resultado = arquivo + exit 0.
 """
@@ -395,7 +395,7 @@ def compor(frame, f):
 
 
 class Leitor:
-    """GameClipOS Etapa 6: lê os quadros do vídeo numa thread (o OpenCV solta o GIL ao decodificar),
+    """Clutch Studio Etapa 6: lê os quadros do vídeo numa thread (o OpenCV solta o GIL ao decodificar),
     então decodificar o próximo e montar o atual acontecem ao mesmo tempo."""
     def __init__(self, cap, n):
         import queue
@@ -418,7 +418,7 @@ class Leitor:
 
 
 class Escritor:
-    """GameClipOS Etapa 6: escreve no ffmpeg numa thread própria — enquanto o ffmpeg codifica um
+    """Clutch Studio Etapa 6: escreve no ffmpeg numa thread própria — enquanto o ffmpeg codifica um
     quadro, o Python já lê e monta o próximo (antes um esperava o outro)."""
     def __init__(self, destino):
         import queue
@@ -452,13 +452,13 @@ class Escritor:
 fps_txt = str(int(fps)) if abs(fps - round(fps)) < 1e-6 else repr(fps)
 ffmpeg_err_path = os.path.join(base_dir, f"ffmpeg_err_{video_name}.txt")
 cmd = ["ffmpeg", "-y", "-v", "error",
-       # GameClipOS Etapa 6: quadros já em yuv420p (OpenCV converte, metade dos bytes no cano) e áudio
+       # Clutch Studio Etapa 6: quadros já em yuv420p (OpenCV converte, metade dos bytes no cano) e áudio
        # pulando direto para o trecho (-ss na entrada; o atrim decodificava desde o começo do vídeo)
        "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{W}x{H}", "-r", fps_txt,
        "-i", "pipe:0", "-ss", str(start_s), "-t", str(end_s - start_s), "-i", video_path,
        "-map", "0:v", "-map", "1:a?",
        "-af", "asetpts=PTS-STARTPTS",
-       # GameClipOS Etapa 6: o app escolhe o encoder (NVENC na RTX ou x264) e passa pelo ambiente
+       # Clutch Studio Etapa 6: o app escolhe o encoder (NVENC na RTX ou x264) e passa pelo ambiente
        *(["-vf", os.environ["GAMECLIP_VF"]] if os.environ.get("GAMECLIP_VF") else []),     # legenda no mesmo render
        *(os.environ.get("GAMECLIP_VCODEC") or "-c:v libx264 -preset slow -crf 18").split(), "-pix_fmt", "yuv420p",
        "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-shortest",

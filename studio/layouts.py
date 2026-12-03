@@ -290,7 +290,7 @@ def decidir(amostras, forcar=None, caixa=None):
 
 
 # ────────────────────── a divisão da tela vale SÓ enquanto faz sentido ──────────────
-# REGRA (pedido do Kenzo, 2026-09-11): todo layout dividido depende de um segundo
+# REGRA (pedido do usuário, 2026-09-11): todo layout dividido depende de um segundo
 # elemento em cena — a janela do conteúdo (react/tela), a webcam no canto (jogo) ou a
 # segunda pessoa (duplo). Quando esse elemento some no meio do corte, dividir a tela
 # mostraria a MESMA pessoa duas vezes: aquele trecho vira foco em tela cheia. As

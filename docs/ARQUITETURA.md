@@ -1,4 +1,4 @@
-# GameClipOS — Arquitetura (ponto de partida: ClipOS v1.4.1)
+# Clutch Studio — Arquitetura
 
 Resumo para consulta rápida. Feito na ETAPA 0, antes de qualquer mudança
 (commit de backup `9b871ae`).
@@ -137,7 +137,7 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
 - `studio/config.py`: `PADRAO` (todas as chaves), `atualizar` (validação), por canal em
   `canais/<id>.json`; canal ativo em `hub.json`. Pasta de trabalho: `TRABALHO_PADRAO`.
 - Identidade: `studio/__init__.py` (`NOME`, `VERSAO`), `app.py` (`PORTA_PADRAO`),
-  `ClipOS.bat`, `Instalar ClipOS.bat`.
+  `Clutch Studio.bat`, `Instalar Clutch Studio.bat`.
 
 ### Interface (web/)
 - Abas: `index.html` (`aba-cortar`, `aba-candidatos`, `aba-programacao`, `aba-config`,
@@ -146,11 +146,11 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
   atalhos A/R/E/←/→ (~linha 1762), `abrirAjuste`/`pularFrase` (snap em frases).
 - Configurações: `preencherConfig` / `coletarConfig` (campos com `name="secao.campo"`).
 
-## Arquivos por etapa do GameClipOS
+## Arquivos por etapa do Clutch Studio
 
 | etapa | arquivos principais |
 |---|---|
-| 1 Identidade | `studio/__init__.py`, `app.py`, `studio/config.py` (pasta, padrões locais), `ClipOS.bat` → `GameClipOS.bat`, `Instalar ClipOS.bat`, textos em `web/index.html`/`app.js`, `studio/instalar_deps.py`, `studio/ia.py` (mensagens), docstrings do `motor/` que citam CortesStudio |
+| 1 Identidade | `studio/__init__.py`, `app.py`, `studio/config.py` (pasta, padrões locais), `Clutch Studio.bat`, `Instalar Clutch Studio.bat`, textos em `web/index.html`/`app.js`, `studio/instalar_deps.py`, `studio/ia.py` (mensagens), docstrings do `motor/` que citam CortesStudio |
 | 2 Perfis de jogo | **novo** `perfis/*.json` + `studio/perfis.py`; `config.py` (`canal.jogo`), `app.py` (rotas), `index.html`/`app.js` (Perfil do canal) |
 | 3 Score de gameplay | `motor/analyze_audio.py` (impactos/picos do jogo vs. voz), `motor/analyze_video.py` (movimento global, scdet), `studio/projeto.py` (sinais/PESOS/ROTULOS/marcas), `studio/lexico.py` (gatilhos do perfil), **novo** `studio/visao_momentos.py` (qwen3-vl), `studio/ranking.py` (prompt de gameplay), `config.py` (pesos), `app.js` (card + sparkline 3 cores) |
 | 4 Duração e gancho | `studio/projeto.py` (janelas por picos sem fala, ajuste de gancho), `config.py` (15–45 s, máx. 180), `app.js` (`pularFrase` → também picos) |
@@ -191,13 +191,13 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
 ## Pontos de atenção encontrados na Etapa 0
 
 - `canais/yogui.json` e `yogui-3.json` apontam `pastaBase` para
-  `C:\Users\Public\CortesStudio\...` (pasta do ClipOS original — proibida). A Etapa 1
+  `C:\Users\Public\CortesStudio\...` (pasta do app original — proibida). A Etapa 1
   precisa trocar isso (ou recriar os canais) antes de rodar o app.
-- O `venv-cortes` mora dentro da pasta de trabalho. O GameClipOS terá o seu em
+- O `venv-cortes` mora dentro da pasta de trabalho. O Clutch Studio terá o seu em
   `C:\Users\Public\GameClipStudio\venv-cortes` → instalação nova (precisa de aprovação).
 - O Ollama está instalado, mas `ollama list` não mostrou modelos: `gemma4:12b` e
   `qwen3-vl:8b` precisarão ser baixados (precisa de aprovação).
 - O ffmpeg já tem `h264_nvenc` (bom para a Etapa 6).
 - `canais/`, `hub.json`, `programado.json` e `cookies.txt` ficam fora do git
   (`.gitignore`): guardam tokens do YouTube (e a chave OpenAI antiga, que não é mais usada).
-- GameClipOS: a "nuvem" é o Claude pela assinatura (`ia._claude_chat` → `claude -p`), sem chave.
+- Clutch Studio: a "nuvem" é o Claude pela assinatura (`ia._claude_chat` → `claude -p`), sem chave.

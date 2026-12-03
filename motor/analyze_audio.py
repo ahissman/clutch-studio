@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""analyze_audio.py — sinais de ÁUDIO para o score de viralidade (ClipOS fase A).
+"""analyze_audio.py — sinais de ÁUDIO para o score de viralidade (fase A).
 
 Uso: analyze_audio.py <pasta> <videoId> [voz=N] [jogo=M]
 Lê <pasta>/video_<videoId>.mp4 pelo pipe do ffmpeg (PCM 16 kHz mono, nada de wav
 de 1 h no disco) e grava <pasta>/sinais_audio_<videoId>.json com arrays por
 frame de 0,5 s.
 
-GameClipOS (Etapa 3a): com `voz=N jogo=M` (números de faixa 1-based, como no OBS)
+Clutch Studio (Etapa 3a): com `voz=N jogo=M` (números de faixa 1-based, como no OBS)
 os sinais de voz saem SÓ da faixa do microfone e os de jogo SÓ da faixa do jogo.
 Sem eles, tudo sai da 1ª faixa (vídeo com áudio misturado).
 Sinais de voz:

@@ -85,7 +85,7 @@ if n_frames <= 0:
     erro("trecho vazio (inicio " + str(start_seconds) + "s, fim " + str(end_seconds) + "s).")
 
 class Leitor:
-    """GameClipOS Etapa 6: lê os quadros do vídeo numa thread (o OpenCV solta o GIL ao decodificar),
+    """Clutch Studio Etapa 6: lê os quadros do vídeo numa thread (o OpenCV solta o GIL ao decodificar),
     então decodificar o próximo e montar o atual acontecem ao mesmo tempo."""
     def __init__(self, cap, n):
         import queue
@@ -108,7 +108,7 @@ class Leitor:
 
 
 class Escritor:
-    """GameClipOS Etapa 6: escreve no ffmpeg numa thread própria — enquanto o ffmpeg codifica um
+    """Clutch Studio Etapa 6: escreve no ffmpeg numa thread própria — enquanto o ffmpeg codifica um
     quadro, o Python já lê e monta o próximo (antes um esperava o outro)."""
     def __init__(self, destino):
         import queue
@@ -145,7 +145,7 @@ class Escritor:
 fps_txt = str(int(fps)) if abs(fps - round(fps)) < 1e-6 else repr(fps)
 ffmpeg_err_path = os.path.join(base_dir, f'ffmpeg_err_{video_name}.txt')
 cmd = ['ffmpeg', '-y', '-v', 'error',
-       # GameClipOS Etapa 6: quadros já em yuv420p (convertidos no OpenCV, metade dos bytes no cano) e o
+       # Clutch Studio Etapa 6: quadros já em yuv420p (convertidos no OpenCV, metade dos bytes no cano) e o
        # áudio PULANDO direto para o trecho (-ss na entrada; o atrim lia desde o começo do vídeo)
        '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', '1080x1920', '-r', fps_txt,
        '-i', 'pipe:0', '-ss', str(start_seconds), '-t', str(end_seconds - start_seconds), '-i', video_path,

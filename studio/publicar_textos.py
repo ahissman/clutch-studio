@@ -1,4 +1,4 @@
-"""GameClipOS Etapa 9 — textos de publicação por plataforma + pasta organizada para postar.
+"""Clutch Studio Etapa 9 — textos de publicação por plataforma + pasta organizada para postar.
 
 Para cada Short pronto, cria (Configurações → Publicação → "Pasta organizada para postar"):
 

@@ -26,7 +26,7 @@ def _fmt(t):
     return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
 
-# ── GameClipOS Etapa 7: estilos de gameplay ──────────────────────────────────────────────────────────────
+# ── Clutch Studio Etapa 7: estilos de gameplay ──────────────────────────────────────────────────────────────
 FONTES = ("Arial Black", "Impact", "Bahnschrift", "Segoe UI Black")
 # presets prontos: escolher um preenche os campos (fonte, palavras por vez, destaque…); dá para salvar os seus
 PRESETS = {
@@ -208,7 +208,7 @@ def queimar(pasta, entrada, saida, ass=None, cfg=None):
     sem legenda -> cópia direta dos streams."""
     log = os.path.join(pasta, "comandos.log")
     if ass:
-        # GameClipOS Etapa 6: antes este passo usava o padrão do ffmpeg (x264 CRF 23) e perdia nitidez
+        # Clutch Studio Etapa 6: antes este passo usava o padrão do ffmpeg (x264 CRF 23) e perdia nitidez
         encoder.rodar_ffmpeg(cfg, lambda va: ["ffmpeg", "-y", "-v", "error", "-i", entrada,
                                               "-vf", f"ass='{_escapar_filtro(ass)}'", *va, "-pix_fmt", "yuv420p",
                                               "-c:a", "copy", "-movflags", "+faststart", saida],

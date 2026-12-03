@@ -1,8 +1,8 @@
-GameClipOS - uso no dia a dia
+Clutch Studio - uso no dia a dia
 ================================================================
 
 ABRIR
-    Clique 2x em "GameClipOS.bat" (ou no atalho da Area de Trabalho).
+    Clique 2x em "Clutch Studio.bat" (ou no atalho da Area de Trabalho).
     O app abre em http://localhost:8480
     Fechar a janela NAO desliga. Para desligar: "encerrar o app" na
     tela inicial.

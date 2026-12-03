@@ -54,7 +54,7 @@ def sinais_texto(texto):
 
 
 def achar_gatilhos(texto, gatilhos):
-    """GameClipOS (Etapa 3c): palavras-gatilho do perfil do jogo ditas no texto.
+    """Clutch Studio (Etapa 3c): palavras-gatilho do perfil do jogo ditas no texto.
     Sem acento/maiúscula; casa no INÍCIO da palavra ("explodi" pega "explodiu", "tiro" não pega "retirou").
     Palavra curta (até 4 letras) precisa ser a palavra inteira ("cai" não pega "caixa"), menos risada ("kkkk").
     Gatilhos iguais sem acento ("caí"/"cai") contam uma vez só.

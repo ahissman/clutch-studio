@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Faixas de áudio do vídeo: qual é a VOZ (microfone) e qual é o JOGO (GameClipOS, Etapa 3a).
+"""Faixas de áudio do vídeo: qual é a VOZ (microfone) e qual é o JOGO (Clutch Studio, Etapa 3a).
 
 O OBS pode gravar várias faixas de áudio. No PC do usuário (medido):
   faixa 1 = mistura (voz + jogo) · faixa 2 = microfone · faixa 3 = jogo · faixa 4 = muda.

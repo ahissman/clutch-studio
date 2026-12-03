@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""compilado.py — GameClipOS: o COMPILADO ENGRAÇADO.
+"""compilado.py — Clutch Studio: o COMPILADO ENGRAÇADO.
 
 Junta momentos de vários clipes (de qualquer projeto que ainda tenha o vídeo original)
 num Short só, de até 60 s, com UMA música:

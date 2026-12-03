@@ -1,22 +1,25 @@
-# GameClipOS — instruções para o Claude
+# Clutch Studio — instruções para o Claude
 
 ## Regras do usuário (obrigatórias)
 
 - Responda sempre em **português do Brasil**, de forma simples. O usuário é iniciante: em cada etapa mostre um
   fluxo visual (setas), onde mudou (arquivo e o que é novo), como testar (botão, o que aparece), erros explicados
   de forma simples e 1 quiz de múltipla escolha no fim.
-- **Mantenha a interface**: mesmo visual, mesmas abas (Cortar, Candidatos, Histórico, Programação, Configurações),
-  mesmo fluxo de aprovação (A aprova, R rejeita, E ajusta, ← → navegam), mesmo player de revisão, sparkline,
-  checkpoint/retomada, fila, rotina diária e upload para o YouTube. Só adapte textos e adicione opções.
+- **Interface**: o usuário aprovou o overhaul (prévia em `previa/index.html`, plano em `replica/plano.md`). Mudar o
+  visual é permitido, mas as FUNÇÕES continuam: fluxo de aprovação (A aprova, R rejeita, E ajusta, ← → navegam),
+  player de revisão, sparkline, checkpoint/retomada, fila, rotina diária e upload para o YouTube.
+- **Ideias de outros apps (reelsaw, ClipForge, autoclipper, NeonClipping)**: só pela documentação pública, nunca
+  copiar código (reelsaw e NeonClipping são AGPL). Mapa em `replica/recon.md`.
 - **Mantenha a arquitetura**: `app.py` (servidor stdlib) + `studio/` + `motor/` + `web/`. O motor pesado roda no
   venv separado (`C:\Users\Public\GameClipStudio\venv-cortes`: numpy, cv2, faster-whisper; sem librosa/scipy).
-- **Identidade**: porta **8480**, pasta de trabalho `C:\Users\Public\GameClipStudio`, nome "GameClipOS".
-- **Nunca** mexa na pasta original `ClipOS_Kenzo` nem em `C:\Users\Public\CortesStudio`.
+- **Identidade**: nome **"Clutch Studio"** (sem "ClipOS" nem nomes de pessoas nos textos), porta **8480**, pasta de
+  trabalho `C:\Users\Public\GameClipStudio` (o nome da pasta ficou para não mover os dados do usuário).
+- **Nunca** mexa na pasta do app de origem (`..\ClipOS_Kenzo`) nem em `C:\Users\Public\CortesStudio`.
 - **Não instale nada** sem mostrar o comando e o usuário aprovar.
 - **Backup antes de cada mudança** (git commit). Uma etapa por vez: implementar → testar → mostrar → esperar OK.
 - Segredos: `canais/*.json`, `hub.json`, `cookies.txt` estão no `.gitignore` — nunca commitar nem mostrar.
   `perfis/gta6.json` tem edições do próprio usuário: não fazer `git add` dele sem ele pedir.
-- Commits: `git -c user.name="GameClipOS" -c user.email="local@gameclipos" commit`, adicionando arquivos
+- Commits: `git -c user.name="Clutch Studio" -c user.email="local@clutchstudio" commit`, adicionando arquivos
   específicos (nunca `git add -A`).
 
 ## Arquitetura

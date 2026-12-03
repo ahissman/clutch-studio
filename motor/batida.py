@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""batida.py — mede a BATIDA de uma música (GameClipOS, Música parte 3).
+"""batida.py — mede a BATIDA de uma música (Clutch Studio, Música parte 3).
 
 Uso: batida.py <musica> <saida.json>
 Grava:

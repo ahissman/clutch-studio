@@ -246,7 +246,7 @@ def duracao_midia(caminho):
 
 
 def _tem_claude():
-    """O programa `claude` (Claude Code) = a "nuvem" do GameClipOS, pela assinatura."""
+    """O programa `claude` (Claude Code) = a "nuvem" do Clutch Studio, pela assinatura."""
     from . import ia   # import tardio (evita ciclo)
     return bool(ia.exe_claude())
 

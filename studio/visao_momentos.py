@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""IA de visão olha cada candidato e diz o TIPO do momento (GameClipOS, Etapa 3d).
+"""IA de visão olha cada candidato e diz o TIPO do momento (Clutch Studio, Etapa 3d).
 
 Para cada candidato tira 4 quadros (início, meio, pico de ação, fim), manda para a IA de visão
 (Ollama qwen3-vl no PC; se falhar, Claude pela assinatura) junto com a fala do jogador e recebe:

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""radio.py — GameClipOS Etapa 7: acha trechos com MÚSICA (rádio do carro) no som do jogo.
+"""radio.py — Clutch Studio Etapa 7: acha trechos com MÚSICA (rádio do carro) no som do jogo.
 
 Uso: radio.py <video> <inicio_s> <fim_s> <faixa_jogo(1..n)> <saida.json>
 

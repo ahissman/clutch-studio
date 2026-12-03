@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Verificação de atualizações das dependências do motor, na abertura do app.
 
-POR QUE existe (pedido do Kenzo, 2026-09-11): o yt-dlp quebra sozinho quando o
+POR QUE existe (pedido do usuário, 2026-09-11): o yt-dlp quebra sozinho quando o
 YouTube muda alguma coisa — quem fica com a versão velha simplesmente para de
 baixar vídeo. O app olha uma vez por dia se saiu versão nova, avisa no topo e
 atualiza com 1 clique. E, porque atualização também pode quebrar, ele guarda a
@@ -96,7 +96,7 @@ def _ultima_pypi(nome, maximo=None):
     """Última versão publicada. `maximo` = corta a família (OpenCV < 5)."""
     import urllib.request
     url = f"https://pypi.org/pypi/{nome}/json"
-    req = urllib.request.Request(url, headers={"User-Agent": "GameClipOS"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Clutch Studio"})
     with urllib.request.urlopen(req, timeout=TIMEOUT_REDE) as r:
         dados = json.loads(r.read().decode("utf-8"))
     versao = str((dados.get("info") or {}).get("version") or "")

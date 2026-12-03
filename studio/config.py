@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Configuração do GameClipOS — HUB multi-canal (mesma arquitetura do FacelessOS).
+"""Configuração do Clutch Studio — HUB multi-canal (mesma arquitetura do FacelessOS).
 
 Cada canal é um arquivo completo em `canais/<id>.json`. `hub.json` guarda o canal
 ativo. Desde a v1.1 o modelo é o do CLIENTE (não o do nó PERSONALIZE AQUI):
@@ -17,10 +17,10 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PASTA_CANAIS = os.path.join(RAIZ, "canais")
 ARQ_HUB = os.path.join(RAIZ, "hub.json")
 
-# pasta de trabalho do GameClipOS — NUNCA a CortesStudio (ClipOS original) nem a CortesAuto
+# pasta de trabalho do Clutch Studio — NUNCA a CortesStudio (app original) nem a CortesAuto
 if os.name == "nt":
     TRABALHO_PADRAO = "C:\\Users\\Public\\GameClipStudio"
-    # GameClipOS: não reaproveita nada de outros apps (nem cookies, nem o Python do CortesAuto)
+    # Clutch Studio: não reaproveita nada de outros apps (nem cookies, nem o Python do CortesAuto)
     PASTA_PRODUTO_N8N = ""
 else:
     TRABALHO_PADRAO = os.path.join(os.path.expanduser("~"), "GameClipStudio")
@@ -44,14 +44,14 @@ PADRAO = {
         "idioma": "pt",               # idioma da fala (Whisper)
         "tipoVideoCanal": "qualquer", # qualquer | curto | medio | longo — só com channelId
         "formato": "9:16",            # 9:16 | 1:1 | 4:5 | 16:9 — formato padrão dos cortes (fase E)
-        "jogo": "generico",           # GameClipOS (Etapa 2): id do perfil em perfis/<id>.json
+        "jogo": "generico",           # Clutch Studio (Etapa 2): id do perfil em perfis/<id>.json
     },
     "cortes": {
         "modo": "fixo",               # fixo = porVideo por vídeo | auto = por10min × blocos (máx. 40)
         "porVideo": 5,
         "por10min": 2,
         "rosto": True,                # False = corte fixo no centro (rápido)
-        "render": "rapido",           # GameClipOS Etapa 6: rapido = NVENC na RTX (x264 se não houver) | qualidade = x264 slow CRF 17
+        "render": "rapido",           # Clutch Studio Etapa 6: rapido = NVENC na RTX (x264 se não houver) | qualidade = x264 slow CRF 17
     },
     "legenda": {
         "ativa": True,
@@ -60,7 +60,7 @@ PADRAO = {
         "corContorno": "#000000",
         "contorno": 8,
         "posicao": "baixo",           # baixo | centro
-        # GameClipOS Etapa 7: estilo (o preset preenche os campos; dá para salvar os seus em meusPresets)
+        # Clutch Studio Etapa 7: estilo (o preset preenche os campos; dá para salvar os seus em meusPresets)
         "preset": "classico",
         "fonte": "Arial Black",
         "palavrasPorVez": 1,
@@ -72,9 +72,9 @@ PADRAO = {
     # Etapa 7: texto do gancho no topo da tela nos primeiros segundos (IA escreve; dá para editar no Ajustar)
     "textoTopo": {"ativo": True, "segundos": 2.0, "cor": "#FFE600"},
     "transcricao": {
-        "modo": "local",              # GameClipOS: sempre local (faster-whisper, grátis) — o Claude não transcreve áudio
+        "modo": "local",              # Clutch Studio: sempre local (faster-whisper, grátis) — o Claude não transcreve áudio
         "modeloLocal": "small",
-        "device": "cuda",             # GameClipOS: GPU NVIDIA em float16 | auto (GPU se der, senão CPU) | cpu
+        "device": "cuda",             # Clutch Studio: GPU NVIDIA em float16 | auto (GPU se der, senão CPU) | cpu
     },
     "selecao": {
         "modo": "aprovar",            # aprovar = eu reviso os candidatos | automatico = renderiza os melhores direto
@@ -83,14 +83,14 @@ PADRAO = {
         "duracaoMax": 75,
         "usarIa": True,               # a IA (Ollama ou Claude) ranqueia e escreve títulos (False = só sinais locais)
         "visaoMomentos": True,
-        "focarAcao": True,            # GameClipOS Etapa 4: corta a parte parada e começa perto do pico
-        "contextoAcao": 2.5,          # segundos de contexto antes do pico (2–3 s)        # GameClipOS 3d: a IA de visão olha os quadros e diz o tipo do momento
+        "focarAcao": True,            # Clutch Studio Etapa 4: corta a parte parada e começa perto do pico
+        "contextoAcao": 2.5,          # segundos de contexto antes do pico (2–3 s)        # Clutch Studio 3d: a IA de visão olha os quadros e diz o tipo do momento
         "pesoIa": 0.5,                # score = pesoIa × IA + (1 − pesoIa) × local
         "pesos": {"texto": 1.0, "audio": 1.0, "rosto": 0.7, "cena": 0.4, "jogo": 1.0},   # jogo = impactos/som do jogo (Etapa 3)
         "layoutAuto": True,           # fase E: usar o layout sugerido pela análise da cena (False = sempre foco)
     },
     "audio": {
-        # GameClipOS (Etapa 3a): faixas do OBS — voz (microfone) e jogo separados
+        # Clutch Studio (Etapa 3a): faixas do OBS — voz (microfone) e jogo separados
         "faixas": "auto",             # auto = descobre sozinho | manual = usa os números abaixo | misturado = ignora
         "faixaVoz": 2,                # padrão do OBS do usuário: 1 = mistura, 2 = microfone, 3 = jogo
         "faixaJogo": 3,
@@ -99,7 +99,7 @@ PADRAO = {
         "radio": "normal",            # normal | abaixar | silenciar (trechos com música de rádio no som do jogo)
     },
     "musica": {
-        # GameClipOS (Música, parte 1): música de fundo dos Shorts — desligada por padrão
+        # Clutch Studio (Música, parte 1): música de fundo dos Shorts — desligada por padrão
         "ativa": False,
         "fonte": "pasta",             # pasta = músicas de uma pasta do PC | youtube = baixa o áudio de um link
         "pasta": "",                  # vazio = <pastaBase>/_musicas (onde também caem os downloads)
@@ -114,7 +114,7 @@ PADRAO = {
     },
     "ia": {
         # cada função de IA escolhe onde roda: nuvem (Claude pela assinatura) ou local (Ollama, GPU do usuário)
-        "texto": "local",             # GameClipOS: Ollama por padrão (nuvem = Claude, opcional e desligada)
+        "texto": "local",             # Clutch Studio: Ollama por padrão (nuvem = Claude, opcional e desligada)
         "visao": "local",             # leitura da cena (layout) — barato de rodar local
         "modelo": "sonnet",           # nuvem = Claude: sonnet (padrão) | haiku (mais rápido) | opus (mais caprichado)
         "modeloLocal": "gemma4:12b",  # local: modelo de texto no Ollama
@@ -122,7 +122,7 @@ PADRAO = {
         "ollamaUrl": "http://127.0.0.1:11434",
     },
     "chaves": {
-        "openai": "",                 # legado do ClipOS: não é mais usada (fica só para mascarar chaves antigas)
+        "openai": "",                 # legado da versão antiga: não é mais usada (fica só para mascarar chaves antigas)
     },
     "motor": {
         "python": "",                 # python.exe do venv com OpenCV (vazio = detecção automática)
@@ -132,7 +132,7 @@ PADRAO = {
         "porDia": 5,                  # publica até N por dia (1 upload = 1.600 de 10.000 unidades → máx. 6)
         "horaPrimeiroPost": "06:00",  # publishAt do 1º Short do lote (amanhã)
         "intervaloHoras": 3,
-        "categoria": "20",            # GameClipOS: 20 = Jogos (no ClipOS era 27 = Educação)
+        "categoria": "20",            # Clutch Studio: 20 = Jogos (no app original era 27 = Educação)
         "pastaOrganizada": True,      # Etapa 9: <base>/<jogo>/AAAA-MM-DD_tema/ com vídeos + textos por plataforma
     },
     "youtube": {
@@ -408,7 +408,7 @@ def carregar(canal_id=None):
                     pass
                 _escrever_json(_arquivo_canal(cid), salvo)
         cfg = _normalizar(_merge(PADRAO, salvo))
-        # GameClipOS: a nuvem agora é o Claude — canal antigo com gpt-4o/whisper-1 vira Claude/local na leitura
+        # Clutch Studio: a nuvem agora é o Claude — canal antigo com gpt-4o/whisper-1 vira Claude/local na leitura
         if str(cfg["ia"].get("modelo") or "").lower() not in ("sonnet", "haiku", "opus"):
             cfg["ia"]["modelo"] = PADRAO["ia"]["modelo"]
         cfg["transcricao"]["modo"] = "local"
@@ -518,7 +518,7 @@ def atualizar(parcial, canal_id=None):
         mu["saidaSemMusica"] = bool(mu.get("saidaSemMusica", True))
         tr = novo["transcricao"]
         tr["device"] = tr.get("device") if tr.get("device") in ("auto", "cuda", "cpu") else "auto"
-        tr["modo"] = "local"     # GameClipOS: não existe mais transcrição na nuvem
+        tr["modo"] = "local"     # Clutch Studio: não existe mais transcrição na nuvem
         ia = novo["ia"]
         if str(ia.get("modelo") or "").lower() not in ("sonnet", "haiku", "opus"):
             ia["modelo"] = PADRAO["ia"]["modelo"]   # ex.: gpt-4o de canais antigos → sonnet
@@ -531,7 +531,7 @@ def atualizar(parcial, canal_id=None):
         se["layoutAuto"] = bool(se.get("layoutAuto", True))
         c2 = novo["canal"]
         c2["formato"] = c2.get("formato") if c2.get("formato") in ("9:16", "1:1", "4:5", "16:9") else "9:16"
-        from . import perfis   # GameClipOS (Etapa 2): jogo inexistente volta para o genérico
+        from . import perfis   # Clutch Studio (Etapa 2): jogo inexistente volta para o genérico
         c2["jogo"] = c2.get("jogo") if perfis.existe(c2.get("jogo")) else perfis.PADRAO_ID
         novo["avancado"]["retencaoDias"] = _int(novo["avancado"].get("retencaoDias"), 0, 0, 3650)
         if not str(novo["avancado"].get("pastaBase") or "").strip():

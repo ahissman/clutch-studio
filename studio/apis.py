@@ -10,7 +10,7 @@ import uuid
 
 from . import estado
 
-USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) GameClipOS/0.1"
+USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) ClutchStudio/2.0"
 
 
 def _com_ua(headers):
@@ -94,7 +94,7 @@ def http_multipart(url, campos, arquivo_campo, arquivo_nome, arquivo_bytes,
                    timeout=600, tentativas=3, espera=5):
     """POST multipart/form-data montado à mão (Whisper)."""
     def chamada():
-        limite = "----GameClipOS" + uuid.uuid4().hex
+        limite = "----ClutchStudio" + uuid.uuid4().hex
         partes = []
         for nome, valor in campos.items():
             # lista = campo repetido (ex.: timestamp_granularities[] = segment E word)

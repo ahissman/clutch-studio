@@ -8,7 +8,7 @@ do usuário) e **local** (Ollama na GPU do próprio usuário).
 | visao    | sonnet (lê os JPEGs)        | qwen3-vl:8b, llava, moondream |
 | transcrição | — (o Claude não ouve áudio) | faster-whisper (studio/transcricao.py) |
 
-GameClipOS: a "nuvem" NÃO usa chave de API. Ela chama o programa `claude`
+Clutch Studio: a "nuvem" NÃO usa chave de API. Ela chama o programa `claude`
 (Claude Code) em modo não interativo (`claude -p`), que usa o login da assinatura
 Pro/Max do usuário — conta no limite do plano, sem cobrança por uso. Se existir
 ANTHROPIC_API_KEY no ambiente, ela é REMOVIDA da chamada para nunca cair na API paga.
@@ -78,7 +78,7 @@ def ollama_iniciar(cfg, espera=12):
         return False
     try:
         # DETACHED_PROCESS (0x08) + CREATE_NO_WINDOW: o serviço do Ollama fica de pé
-        # mesmo quando o GameClipOS fecha — senão ele morreria no meio de uma execução.
+        # mesmo quando o Clutch Studio fecha — senão ele morreria no meio de uma execução.
         flags = (0x08000000 | 0x00000008) if os.name == "nt" else 0
         subprocess.Popen([exe, "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          stdin=subprocess.DEVNULL, creationflags=flags,
@@ -94,7 +94,7 @@ def ollama_iniciar(cfg, espera=12):
 
 CTX_MIN, CTX_MAX = 4096, 32768
 SAIDA_RESERVADA = 2048       # tokens que a resposta pode ocupar
-# GameClipOS: o qwen3-vl:8b instalado é a versão "thinking" — ele PENSA antes de responder mesmo com
+# Clutch Studio: o qwen3-vl:8b instalado é a versão "thinking" — ele PENSA antes de responder mesmo com
 # think=false (o Ollama 0.40 ignora o pedido para esse modelo). Medido no vídeo de 59 min: 600–3.500 tokens
 # só de raciocínio; com 2.048 de folga, 2–4 de 15 candidatos estouravam e voltavam VAZIOS (done_reason length).
 SAIDA_RESERVADA_IMAGENS = 8192
@@ -123,7 +123,7 @@ def _ollama_chat(cfg, modelo, mensagens, json_saida=True, timeout=600, imagens=N
                          "num_ctx": num_ctx_para(mensagens, imagens)}}
     if json_saida:
         corpo["format"] = "json"
-        # GameClipOS (3d): modelos que "pensam" antes de responder (qwen3-vl) gastavam toda a resposta pensando e
+        # Clutch Studio (3d): modelos que "pensam" antes de responder (qwen3-vl) gastavam toda a resposta pensando e
         # devolviam VAZIO (done_reason "length"). Para JSON não precisa pensar: desliga (medido: 19 s, JSON certo).
         corpo["think"] = False
     if imagens:

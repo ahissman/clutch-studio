@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Perfis de JOGO do GameClipOS (Etapa 2).
+"""Perfis de JOGO do Clutch Studio (Etapa 2).
 
 Cada jogo é um arquivo `perfis/<id>.json` na pasta do app, editável pela
 interface (Configurações → Perfil do canal → Jogo atual). O canal guarda só o id

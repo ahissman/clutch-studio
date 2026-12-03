@@ -1,31 +1,28 @@
-# GameClipOS
+# Clutch Studio
 
 App local (uso pessoal) que transforma **gravações de gameplay** (foco em GTA 6) em **Shorts 9:16** e
 **compilados**, com legenda de gameplay, música na batida e textos prontos para YouTube, TikTok e Instagram.
 Tudo roda no seu PC: Whisper local, Ollama (`gemma4:12b` texto, `qwen3-vl:8b` visão), OpenCV e ffmpeg (NVENC).
 
-Nasceu de uma cópia do ClipOS v1.4.1 e mantém a interface, as abas e o fluxo de aprovação dele.
+## Identidade
 
-## Identidade (não colide com o ClipOS original)
-
-| | ClipOS (original) | **GameClipOS** |
-|---|---|---|
-| porta | 8479 | **8480** |
-| pasta de trabalho | `C:\Users\Public\CortesStudio` | **`C:\Users\Public\GameClipStudio`** |
-| atalho | `ClipOS.bat` | **`GameClipOS.bat`** |
-
-A pasta original `ClipOS_Kenzo` e `C:\Users\Public\CortesStudio` nunca são tocadas.
+| | |
+|---|---|
+| nome | **Clutch Studio** |
+| porta | **8480** |
+| pasta de trabalho | **`C:\Users\Public\GameClipStudio`** (o nome da pasta ficou para os dados não mudarem de lugar) |
+| atalho | **`Clutch Studio.bat`** |
 
 ## Como abrir
 
-Duplo clique em **`GameClipOS.bat`**. O servidor roda invisível e a janela abre sozinha; fechar a janela não
+Duplo clique em **`Clutch Studio.bat`**. O servidor roda invisível e a janela abre sozinha; fechar a janela não
 desliga nada. Para desligar: **"encerrar o app"** na tela inicial. Manual:
 
 ```
 python app.py --no-browser --porta 8480
 ```
 
-Instalação numa máquina nova: **`Instalar GameClipOS.bat`** (uv + Python 3.12, ffmpeg, deno), depois, dentro do
+Instalação numa máquina nova: **`Instalar Clutch Studio.bat`** (uv + Python 3.12, ffmpeg, deno), depois, dentro do
 app, **"Instalar dependências"** (cria `C:\Users\Public\GameClipStudio\venv-cortes` com OpenCV, numpy, yt-dlp e,
 opcional, faster-whisper).
 
@@ -39,10 +36,10 @@ vídeo (arquivo do PC ou link)  →  faixas do OBS (voz × jogo)  →  Whisper (
 → por Short: legenda (karaokê de gameplay + texto no topo) → render 9:16 com zoom que segue a ação (NVENC)
    → áudio (volume igualado, rádio do jogo abaixada) → música na batida → versões YouTube e TikTok/Reels
    → pasta organizada  <pasta base>\<jogo>\AAAA-MM-DD_tema\  com 3 títulos, descrição e hashtags por plataforma
-→ YouTube: upload agendado / fila / rotina diária (como no ClipOS)
+→ YouTube: upload agendado / fila / rotina diária
 ```
 
-## Abas (as mesmas do ClipOS)
+## Abas
 
 - **Cortar**: arquivo ou link → corta. Também **🎞️ Compilado** (veja abaixo). Painel do fluxo ao vivo, checkpoint/retomada.
 - **Candidatos**: player de revisão, sparkline em 3 cores (voz, jogo, imagem), A/R/E e ← → para navegar,
@@ -52,7 +49,7 @@ vídeo (arquivo do PC ou link)  →  faixas do OBS (voz × jogo)  →  Whisper (
 - **Configurações**: perfil do jogo, IA (local/nuvem), seleção e **pesos** (com 🧠 sugestão pelo histórico),
   cortes e render, legenda (presets), texto no topo, áudio, música, publicação.
 
-## O que o GameClipOS acrescentou (por etapa)
+## O que cada etapa acrescentou
 
 | etapa | o quê | onde |
 |---|---|---|

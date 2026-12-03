@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Transcrição LOCAL (grátis, sem API) com faster-whisper — porte do script do produto
-"Cortes Automáticos YT Shorts" v1.12 para o ClipOS. Roda DENTRO do venv-cortes
+"Cortes Automáticos YT Shorts" v1.12 para este app. Roda DENTRO do venv-cortes
 (o app em si é stdlib pura e só chama este arquivo com o python do venv).
 
 Diferença para o script do produto: a pasta de trabalho NÃO é fixa — vem das

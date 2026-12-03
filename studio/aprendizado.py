@@ -1,4 +1,4 @@
-"""GameClipOS Etapa 10 — aprender com o uso.
+"""Clutch Studio Etapa 10 — aprender com o uso.
 
 1) REGISTRO: cada decisão SUA na aba Candidatos vira uma linha em `<pasta base>/historico_decisoes.json`:
    aprovado / rejeitado (A / R) e ajuste de início/fim (E), com os sinais do candidato naquele momento
