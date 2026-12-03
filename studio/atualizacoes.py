@@ -96,7 +96,7 @@ def _ultima_pypi(nome, maximo=None):
     """Última versão publicada. `maximo` = corta a família (OpenCV < 5)."""
     import urllib.request
     url = f"https://pypi.org/pypi/{nome}/json"
-    req = urllib.request.Request(url, headers={"User-Agent": "ClipOS"})
+    req = urllib.request.Request(url, headers={"User-Agent": "GameClipOS"})
     with urllib.request.urlopen(req, timeout=TIMEOUT_REDE) as r:
         dados = json.loads(r.read().decode("utf-8"))
     versao = str((dados.get("info") or {}).get("version") or "")

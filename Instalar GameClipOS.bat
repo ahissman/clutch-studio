@@ -1,10 +1,10 @@
 @echo off
 setlocal EnableDelayedExpansion
-title Instalador do ClipOS
+title Instalador do GameClipOS
 cd /d "%~dp0"
 
 echo ============================================================
-echo   ClipOS - instalacao de primeira execucao
+echo   GameClipOS - instalacao de primeira execucao
 echo   (pode rodar de novo a qualquer momento: so completa o que falta)
 echo ============================================================
 echo.
@@ -25,10 +25,10 @@ if errorlevel 1 (
 
 rem ---------------- 1/5: atalho na area de trabalho (essencial primeiro) ----------------
 echo [1/5] Criando o atalho na area de trabalho...
-powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\ClipOS.lnk'); $s.TargetPath='%~dp0ClipOS.bat'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%SystemRoot%\System32\imageres.dll,187'; $s.Save()" >nul 2>nul
+powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\GameClipOS.lnk'); $s.TargetPath='%~dp0GameClipOS.bat'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%SystemRoot%\System32\imageres.dll,187'; $s.Save()" >nul 2>nul
 if errorlevel 1 (
   set "AVISOS=1"
-  echo [AVISO] Nao consegui criar o atalho - abra pelo arquivo "ClipOS.bat".
+  echo [AVISO] Nao consegui criar o atalho - abra pelo arquivo "GameClipOS.bat".
 )
 
 rem ---------------- 2/5: Python (uv + CPython 3.12) ----------------
@@ -91,7 +91,7 @@ if not errorlevel 1 (
 )
 
 rem ---------------- 5/5: abrir o app ----------------
-echo [5/5] Abrindo o ClipOS...
+echo [5/5] Abrindo o GameClipOS...
 echo.
 if defined AVISOS (
   echo Instalacao concluida COM AVISOS - resolva os itens acima e rode
@@ -99,10 +99,10 @@ if defined AVISOS (
 ) else (
   echo Instalacao concluida. O OpenCV, o yt-dlp e o Whisper local sao
   echo instalados pelo proprio app: botao "Instalar dependencias" no painel
-  echo do canal (cria o venv-cortes em C:\Users\Public\CortesStudio).
+  echo do canal (cria o venv-cortes em C:\Users\Public\GameClipStudio).
 )
-echo Depois: cole o cookies.txt do YouTube em C:\Users\Public\CortesStudio
-echo (manual do produto, secao 6) e preencha a chave OpenAI nas Configuracoes.
+echo Depois: cole o cookies.txt do YouTube em C:\Users\Public\GameClipStudio
+echo (manual do produto, secao 6) (a chave OpenAI e opcional: tudo roda local por padrao).
 echo.
-call "%~dp0ClipOS.bat"
+call "%~dp0GameClipOS.bat"
 pause

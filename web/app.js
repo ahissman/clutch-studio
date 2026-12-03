@@ -1,9 +1,9 @@
-/* ClipOS — front-end v1.1 (família FacelessOS): sem alert/confirm/prompt nativos
+/* GameClipOS — front-end v1.1 (família FacelessOS): sem alert/confirm/prompt nativos
    (diálogo nativo bloqueia a página inteira — toast + confirmação de 2 cliques + modais próprios). */
 "use strict";
 
 const $ = (s) => document.querySelector(s);
-let MARCA = "ClipOS";
+let MARCA = "GameClipOS";
 const LOGO_SVG = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <circle cx="32" cy="32" r="26" fill="none" stroke="#8B5CF6" stroke-width="6" stroke-linecap="round" stroke-dasharray="30 10.85"/>
   <circle cx="32" cy="32" r="16" fill="#8B5CF6" opacity=".22"/>
@@ -276,7 +276,7 @@ function renderPassos() {
   const precisaYoutube = pubModo !== "nenhuma";
   const passos = [
     { id: "ferramentas", ok: ferramentasOk, titulo: "Preparar o computador",
-      sub: !d.ffmpeg ? "ffmpeg não encontrado — rode o 'Instalar ClipOS.bat' (ele instala o ffmpeg) e abra o app de novo"
+      sub: !d.ffmpeg ? "ffmpeg não encontrado — rode o 'Instalar GameClipOS.bat' (ele instala o ffmpeg) e abra o app de novo"
         : ferramentasOk ? "ffmpeg, Python com OpenCV e yt-dlp prontos"
         : modoLocal && d.pythonMotor && !d.whisperLocal ? "a transcrição está em 'no meu PC', mas o Whisper local não está instalado"
         : "instala o Python 3.12 com OpenCV (enquadramento) e o yt-dlp (download) — ~300 MB, 1 clique",
@@ -316,7 +316,7 @@ function renderPassos() {
       <div class="passo-acao">${p.acao}</div>`;
     lista.appendChild(el);
   });
-  $("#cookies-pasta").textContent = ((configAtual || {}).avancado || {}).pastaBase || "C:\\Users\\Public\\CortesStudio";
+  $("#cookies-pasta").textContent = ((configAtual || {}).avancado || {}).pastaBase || "C:\\Users\\Public\\GameClipStudio";
   renderInstalacaoDeps();
 }
 $("#passos-toggle").addEventListener("click", () => {
@@ -427,7 +427,7 @@ function renderAtualizacoes() {
   const d = atualizacoesLista || {};
   const itens = d.itens || [];
   if (!itens.length) {
-    el.innerHTML = `<p class="dica">${escapa(d.erro || "o motor (Python do ClipOS) ainda não está instalado.")}</p>`;
+    el.innerHTML = `<p class="dica">${escapa(d.erro || "o motor (Python do GameClipOS) ainda não está instalado.")}</p>`;
   } else {
     el.innerHTML = itens.map((i) => `
       <div class="atualiza-item${i.atualizavel ? " nova" : ""}">

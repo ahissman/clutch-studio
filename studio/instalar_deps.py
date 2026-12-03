@@ -47,7 +47,7 @@ def _criar_venv(venv, log):
         return
     base = proc.python_base_312()
     if not base:
-        raise RuntimeError("não achei um Python 3.12 nem o uv. Rode 'Instalar ClipOS.bat' "
+        raise RuntimeError("não achei um Python 3.12 nem o uv. Rode 'Instalar GameClipOS.bat' "
                            "(instala o uv + Python 3.12) e clique de novo.")
     _rodar([base, "-m", "venv", venv], log, 600)
 

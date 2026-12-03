@@ -75,7 +75,7 @@ def ollama_iniciar(cfg, espera=12):
         return False
     try:
         # DETACHED_PROCESS (0x08) + CREATE_NO_WINDOW: o serviço do Ollama fica de pé
-        # mesmo quando o ClipOS fecha — senão ele morreria no meio de uma execução.
+        # mesmo quando o GameClipOS fecha — senão ele morreria no meio de uma execução.
         flags = (0x08000000 | 0x00000008) if os.name == "nt" else 0
         subprocess.Popen([exe, "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          stdin=subprocess.DEVNULL, creationflags=flags,

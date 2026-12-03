@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ClipOS</title>
+<title>GameClipOS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap">
@@ -16,7 +16,7 @@
 <div id="tela-home" class="tela">
 
   <header class="hero">
-    <div class="lockup" aria-label="ClipOS">
+    <div class="lockup" aria-label="GameClipOS">
       <div class="hero-logo" aria-hidden="true">
         <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
           <circle class="anel" cx="32" cy="32" r="26" fill="none" stroke="#8B5CF6" stroke-width="6" stroke-linecap="round" stroke-dasharray="30 10.85"/>
@@ -26,10 +26,10 @@
           <circle cx="40" cy="42" r="4.5" fill="none" stroke="#FFFFFF" stroke-width="3"/>
         </svg>
       </div>
-      <span class="wordmark" id="wordmark">ClipOS</span>
+      <span class="wordmark" id="wordmark">GameClipOS</span>
     </div>
-    <h1>Bem-vindo ao <em id="marca-h1">ClipOS</em></h1>
-    <p>Cole o link de um vídeo longo e receba vários Shorts 9:16 prontos — enquadrados no rosto, com legenda e agendamento</p>
+    <h1>Bem-vindo ao <em id="marca-h1">GameClipOS</em></h1>
+    <p>Cole o link da sua gameplay e receba os melhores momentos em Shorts 9:16 — com legenda, tudo rodando no seu PC</p>
   </header>
 
   <div id="banner-execucao" class="banner" hidden>
@@ -108,7 +108,7 @@
         <b>Como gerar o cookies.txt</b> (é a sua sessão logada do YouTube — nunca compartilhe):
         1) instale a extensão "Get cookies.txt LOCALLY" no Chrome/Edge · 2) abra youtube.com logado ·
         3) clique na extensão → Export → salve como <code>cookies.txt</code> em
-        <code id="cookies-pasta">C:\Users\Public\CortesStudio</code>. Sem ele, alguns vídeos falham no download ("login required").
+        <code id="cookies-pasta">C:\Users\Public\GameClipStudio</code>. Sem ele, alguns vídeos falham no download ("login required").
       </div>
       <details id="passos-detalhes" class="passos-detalhes"><summary>detalhes técnicos</summary><div id="deps" class="deps-lista"></div></details>
     </div>
@@ -477,6 +477,7 @@
         <div class="grade" data-cond="publicacao">
           <label>Categoria no YouTube
             <select name="publicacao.categoria">
+              <option value="20">Jogos</option>
               <option value="27">Educação</option>
               <option value="22">Pessoas e blogs</option>
               <option value="24">Entretenimento</option>
@@ -625,7 +626,7 @@
             <input name="avancado.retencaoDias" type="number" min="0" max="3650">
           </label>
           <label>python.exe do motor <span class="sublabel">(vazio = detecção automática)</span>
-            <input name="motor.python" placeholder="C:\Users\Public\CortesStudio\venv-cortes\Scripts\python.exe">
+            <input name="motor.python" placeholder="C:\Users\Public\GameClipStudio\venv-cortes\Scripts\python.exe">
           </label>
         </div>
         <div class="subsecao" id="sub-atualizacoes">

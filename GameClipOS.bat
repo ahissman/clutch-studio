@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableDelayedExpansion
-title ClipOS - launcher
+title GameClipOS - launcher
 cd /d "%~dp0"
 
 rem ---------------------------------------------------------------------
@@ -37,7 +37,7 @@ if not defined PY (
 if not defined PY (
   echo.
   echo  [ERRO] Nenhum Python encontrado.
-  echo  Rode "Instalar ClipOS.bat" ou instale com:
+  echo  Rode "Instalar GameClipOS.bat" ou instale com:
   echo    winget install astral-sh.uv   e depois:  uv python install 3.12
   echo  Ou grave o caminho completo do python.exe em python_path.txt ao lado deste .bat
   echo.
@@ -53,7 +53,7 @@ rem ---------------------------------------------------------------------
 set "PYW=!PY:python.exe=pythonw.exe!"
 if exist "!PYW!" (
   start "" "!PYW!" app.py
-  echo ClipOS iniciando em segundo plano - a janela do app abre sozinha.
+  echo GameClipOS iniciando em segundo plano - a janela do app abre sozinha.
   ping -n 3 127.0.0.1 >nul
   exit /b 0
 )

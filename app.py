@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""ClipOS — versão app (sem n8n) do "Cortes Automáticos YT Shorts".
+"""GameClipOS — app de cortes de gameplay (base: ClipOS v1.4.1).
 
-Servidor local + interface web. Rode com o launcher `ClipOS.bat`
-ou direto: python app.py [--no-browser] [--porta 8479]
+Servidor local + interface web. Rode com o launcher `GameClipOS.bat`
+ou direto: python app.py [--no-browser] [--porta 8480]
 """
 import datetime as dt
 import json
@@ -43,7 +43,7 @@ from studio import (NOME, VERSAO, atualizacoes, config, cortes as mod_cortes, es
                     instalar_deps, pipeline, proc, projeto, ranking, video, youtube)
 
 PASTA_WEB = os.path.join(RAIZ, "web")
-PORTA_PADRAO = 8479            # 8477 = FacelessOS · 8478 = Split Shorts Studio
+PORTA_PADRAO = 8480            # GameClipOS (8479 = ClipOS original — nunca usar)
 SERVER_ID = NOME.replace(" ", "")   # Server header — é o que o takeover procura
 porta_ativa = [PORTA_PADRAO]
 _canal_oauth = [None]
@@ -1117,7 +1117,7 @@ def _abrir_janela(porta):
 
 
 def _instancia_existente(porta):
-    """Se já houver um ClipOS nesta porta, retorna o /api/estado dele.
+    """Se já houver um GameClipOS nesta porta, retorna o /api/estado dele.
     Outro app da família (Server header diferente) NÃO é tocado."""
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{porta}/api/estado", timeout=2) as r:

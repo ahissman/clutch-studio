@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Configuração do ClipOS — HUB multi-canal (mesma arquitetura do FacelessOS).
+"""Configuração do GameClipOS — HUB multi-canal (mesma arquitetura do FacelessOS).
 
 Cada canal é um arquivo completo em `canais/<id>.json`. `hub.json` guarda o canal
 ativo. Desde a v1.1 o modelo é o do CLIENTE (não o do nó PERSONALIZE AQUI):
@@ -17,12 +17,13 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PASTA_CANAIS = os.path.join(RAIZ, "canais")
 ARQ_HUB = os.path.join(RAIZ, "hub.json")
 
-# pasta de trabalho padrão — NUNCA a CortesAuto do produto n8n (regra do brief)
+# pasta de trabalho do GameClipOS — NUNCA a CortesStudio (ClipOS original) nem a CortesAuto
 if os.name == "nt":
-    TRABALHO_PADRAO = "C:\\Users\\Public\\CortesStudio"
-    PASTA_PRODUTO_N8N = "C:\\Users\\Public\\CortesAuto"   # só leitura: reaproveita cookies/python
+    TRABALHO_PADRAO = "C:\\Users\\Public\\GameClipStudio"
+    # GameClipOS: não reaproveita nada de outros apps (nem cookies, nem o Python do CortesAuto)
+    PASTA_PRODUTO_N8N = ""
 else:
-    TRABALHO_PADRAO = os.path.join(os.path.expanduser("~"), "CortesStudio")
+    TRABALHO_PADRAO = os.path.join(os.path.expanduser("~"), "GameClipStudio")
     PASTA_PRODUTO_N8N = ""
 
 _lock = threading.RLock()
@@ -59,9 +60,9 @@ PADRAO = {
         "posicao": "baixo",           # baixo | centro
     },
     "transcricao": {
-        "modo": "nuvem",              # nuvem (whisper-1 da OpenAI) | local (faster-whisper, grátis)
+        "modo": "local",              # GameClipOS: local por padrão (faster-whisper, grátis) | nuvem (whisper-1, opcional)
         "modeloLocal": "small",
-        "device": "auto",             # auto (GPU NVIDIA se der, senão CPU) | cuda | cpu — só no local
+        "device": "cuda",             # GameClipOS: GPU NVIDIA em float16 | auto (GPU se der, senão CPU) | cpu
     },
     "selecao": {
         "modo": "aprovar",            # aprovar = eu reviso os candidatos | automatico = renderiza os melhores direto
@@ -75,7 +76,7 @@ PADRAO = {
     },
     "ia": {
         # cada função de IA escolhe onde roda: nuvem (OpenAI) ou local (Ollama, GPU do usuário)
-        "texto": "nuvem",             # escolha dos trechos, ranking e títulos
+        "texto": "local",             # GameClipOS: Ollama por padrão (nuvem = OpenAI, opcional e desligada)
         "visao": "local",             # leitura da cena (layout) — barato de rodar local
         "modelo": "gpt-4o",           # nuvem: gpt-4o-mini resolve o teto TPM do Tier 1 (known-issues)
         "modeloLocal": "gemma4:12b",  # local: modelo de texto no Ollama
@@ -93,7 +94,7 @@ PADRAO = {
         "porDia": 5,                  # publica até N por dia (1 upload = 1.600 de 10.000 unidades → máx. 6)
         "horaPrimeiroPost": "06:00",  # publishAt do 1º Short do lote (amanhã)
         "intervaloHoras": 3,
-        "categoria": "27",            # 27 = Educação (padrão do template)
+        "categoria": "20",            # GameClipOS: 20 = Jogos (no ClipOS era 27 = Educação)
     },
     "youtube": {
         "clientId": "",
@@ -107,7 +108,7 @@ PADRAO = {
     },
     "avancado": {
         "pastaBase": TRABALHO_PADRAO,
-        "cookies": "",                # cookies.txt do yt-dlp (vazio = procura na pasta de trabalho / CortesAuto)
+        "cookies": "",                # cookies.txt do yt-dlp (vazio = procura na pasta de trabalho)
         "retencaoDias": 0,
         # o yt-dlp quebra sozinho quando o YouTube muda: o app olha 1x por dia se saiu versao nova
         "verificarAtualizacoes": True,

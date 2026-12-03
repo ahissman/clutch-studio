@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Orquestrador do ClipOS: roda as etapas na MESMA ordem do template n8n
+"""Orquestrador do GameClipOS: roda as etapas na MESMA ordem do template n8n
 "Cortes Automáticos YT Shorts" v1.12.0, com os mesmos pontos de tolerância e as
 mesmas políticas de retry (upload SEM retry).
 
@@ -840,7 +840,7 @@ def executar(retomar=None, canal_id=None, entrada=None):
     try:
         estado.etapa("preparar", "rodando")
         if not proc.tem_ffmpeg():
-            raise RuntimeError("ffmpeg/ffprobe não encontrados no PATH — rode 'Instalar ClipOS.bat'.")
+            raise RuntimeError("ffmpeg/ffprobe não encontrados no PATH — rode 'Instalar GameClipOS.bat'.")
         base = cfg["avancado"]["pastaBase"]
         os.makedirs(base, exist_ok=True)
         _limpar_execucoes_antigas(base, None, cfg["avancado"].get("retencaoDias") or 0)
