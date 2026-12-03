@@ -3,6 +3,11 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Correção — botão do suporte à placa NVIDIA
+- `web/app.js` (`renderInstalacaoDeps`): com o motor e o Whisper já instalados, o botão de
+  instalação sumia mesmo faltando o CUDA do Whisper. Agora ele aparece como
+  "⬇️ Instalar o suporte à placa NVIDIA (~700 MB)", com a caixa da GPU já marcada.
+
 ## Etapa 2 — Perfis de jogo
 - **Novo** `studio/perfis.py`: lê, valida, salva, restaura, cria e exclui perfis de jogo.
 - **Novo** `perfis/*.json`: GTA 6, Dead by Daylight, Texas Chainsaw, Fall Guys, Genérico.

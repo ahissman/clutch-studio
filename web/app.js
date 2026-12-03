@@ -333,7 +333,11 @@ function renderInstalacaoDeps() {
   const d = depsAtual || {};
   const modoLocal = ((configAtual || {}).transcricao || {}).modo === "local";
   const faltaWhisper = d.pythonMotor && modoLocal && !d.whisperLocal;
-  const precisa = !d.pythonMotor || faltaWhisper || inst.status === "erro" || inst.status === "instalando";
+  // GameClipOS: o padrão é "forçar placa NVIDIA" — sem o CUDA do Whisper a transcrição falharia,
+  // então o botão aparece também quando só falta a parte da GPU
+  const device = ((configAtual || {}).transcricao || {}).device || "auto";
+  const faltaGpu = d.pythonMotor && modoLocal && d.whisperLocal && !d.whisperGpu && device !== "cpu";
+  const precisa = !d.pythonMotor || faltaWhisper || faltaGpu || inst.status === "erro" || inst.status === "instalando";
   bloco.hidden = !precisa || !d.ffmpeg;
   const btn = $("#btn-deps-instalar");
   const st = $("#deps-instalar-status");
@@ -342,6 +346,7 @@ function renderInstalacaoDeps() {
   const chkGpu = $("#deps-whisper-gpu");
   chkGpu.parentElement.hidden = !chk.checked;
   if (d.whisperGpu) { chkGpu.checked = true; chkGpu.disabled = true; }
+  else if (faltaGpu) { chk.checked = true; chkGpu.parentElement.hidden = false; chkGpu.checked = true; }
   chk.onchange = () => { chkGpu.parentElement.hidden = !chk.checked; };
   if (inst.status === "instalando") {
     btn.disabled = true;
@@ -362,7 +367,8 @@ function renderInstalacaoDeps() {
     }, 3000);
   } else {
     btn.disabled = false;
-    btn.textContent = faltaWhisper ? "⬇️ Instalar o Whisper local" : "⬇️ Instalar automaticamente";
+    btn.textContent = faltaWhisper ? "⬇️ Instalar o Whisper local"
+      : faltaGpu ? "⬇️ Instalar o suporte à placa NVIDIA (~700 MB)" : "⬇️ Instalar automaticamente";
     st.textContent = inst.status === "erro" ? "⚠ " + inst.detalhe : "";
   }
 }
