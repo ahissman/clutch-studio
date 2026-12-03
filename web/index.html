@@ -62,6 +62,14 @@
       <span id="canal-sub"></span>
     </div>
     <span class="respiro"></span>
+    <div class="busca" role="search" title="Buscar em todas as abas (Ctrl+F) · Enter = próximo · Shift+Enter = anterior · Esc = limpar">
+      <span aria-hidden="true">🔍</span>
+      <input id="busca-termo" type="search" placeholder="Buscar… (Ctrl+F)" autocomplete="off" aria-label="Buscar nas telas">
+      <span id="busca-cont" class="busca-cont"></span>
+      <button type="button" id="busca-ant" title="anterior (Shift+Enter)" hidden>↑</button>
+      <button type="button" id="busca-prox" title="próximo (Enter)" hidden>↓</button>
+      <button type="button" id="busca-limpar" title="limpar (Esc)" hidden>✕</button>
+    </div>
     <span id="status-geral" class="chip">parado</span>
     <button id="btn-revisar" class="primario" hidden>🎯 Revisar candidatos</button>
     <button id="btn-retomar" class="primario" hidden title="">▶ Continuar de onde parou</button>

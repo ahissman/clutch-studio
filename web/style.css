@@ -269,10 +269,13 @@ a.badge:hover { color: #fff; border-color: var(--accent-light); }
   background: var(--card); border: 1px solid var(--border); border-radius: var(--r-lg);
   padding: 24px; margin-bottom: 16px;
 }
+/* títulos das seções em destaque (fáceis de achar seguindo os tutoriais) */
 .painel h3 {
-  margin: 0 0 16px; font-family: var(--font-ui); font-size: 12px; letter-spacing: 1.6px;
-  text-transform: uppercase; color: var(--muted); font-weight: 600;
+  margin: -4px 0 18px; padding: 2px 0 12px 14px; font-family: var(--font-display); font-size: 19px;
+  letter-spacing: -.1px; color: var(--text); font-weight: 650;
+  border-left: 4px solid var(--accent); border-bottom: 1px solid var(--border);
 }
+.painel h3 .sublabel { font-family: var(--font-ui); font-size: 12px; letter-spacing: 0; font-weight: 400; }
 .video-hoje .titulo { font-size: 18px; font-weight: 600; margin: 0 0 8px; line-height: 1.3; }
 .video-hoje .linhas { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .video-hoje a { color: var(--accent-light); }
@@ -571,7 +574,32 @@ button.confirmando {
 .prog-rotulo { color: var(--muted); font-size: 11.5px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; }
 .prog-card .dica { margin: 2px 0 0; }
 .subsecao { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--border); }
-.subsecao h4 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: #CBD5E1; }
+.subsecao h4 {
+  margin: 0 0 6px; padding-left: 10px; font-size: 15px; font-weight: 650; color: var(--accent-light);
+  border-left: 3px solid rgba(139, 92, 246, .55);
+}
+.subsecao h4 .sublabel { font-size: 12px; }
+
+/* ─────────────────────────────── busca (Ctrl+F) ─────────────────────── */
+.busca {
+  display: flex; align-items: center; gap: 4px; flex-shrink: 0;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--r-pill); padding: 3px 6px 3px 12px;
+}
+.busca:focus-within { border-color: var(--accent); box-shadow: var(--glow); }
+.busca input {
+  background: none; border: 0; outline: 0; color: var(--text); font: inherit; font-size: 13.5px;
+  width: 210px; padding: 5px 0;
+}
+.busca .busca-cont { color: var(--muted); font-size: 12px; white-space: nowrap; min-width: 0; }
+.busca button {
+  padding: 4px 8px; border-radius: var(--r-md); font-size: 12px; color: var(--muted); border: 0;
+}
+.busca button:hover { color: var(--text); background: var(--elev); }
+mark.busca-hit { background: rgba(250, 204, 21, .35); color: inherit; border-radius: 3px; padding: 0 1px; }
+mark.busca-hit.atual { background: #FACC15; color: #111; box-shadow: 0 0 0 3px rgba(250, 204, 21, .35); }
+.busca-campo { outline: 2px solid rgba(250, 204, 21, .6) !important; outline-offset: 2px; }
+.busca-campo.atual { outline: 3px solid #FACC15 !important; }
+@media (max-width: 720px) { .busca input { width: 120px; } }
 form [data-cond] { transition: opacity .2s; }
 
 /* modal do navegador de arquivos */

@@ -3,6 +3,14 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Interface — títulos em destaque + busca (Ctrl+F)
+- `web/style.css`: títulos das seções (Perfil do canal, Seleção dos trechos, Cortes…) maiores, brancos,
+  com barra roxa e linha embaixo; subtítulos (Transcrição, Faixas de áudio…) em roxo claro com barrinha.
+- **Busca** no topo da tela do canal (fica fixa ao rolar): procura em todas as abas, sem ligar para
+  acento ou maiúscula, pinta de amarelo o que achou, troca de aba e rola até lá. Ctrl+F abre,
+  Enter = próximo, Shift+Enter = anterior, Esc = limpa. Listas (`<select>`) com a opção procurada ganham contorno amarelo.
+  Só mexe no visual: ao limpar, a tela volta exatamente como era (`web/app.js`, fim do arquivo).
+
 ## Etapa 3a — Faixas de áudio do OBS (voz × jogo)
 - **Novo** `motor/faixas_audio.py`: descobre qual faixa é a mistura, a voz e o jogo. Regra medida nos
   clipes do usuário: a mistura acompanha a soma das outras (correlação ≥ 0,9); a voz tem mais pausas e

@@ -2170,3 +2170,142 @@ $("#btn-cand-limpar-todos").addEventListener("click", async (e) => {
   await carregarProjetos();
   await carregarEstado().catch(() => {});
 });
+
+/* ═══════════════════════ busca nas telas (Ctrl+F) ═══════════════════════
+   Procura o texto em TODAS as abas do canal (títulos, rótulos, dicas e opções das listas),
+   sem diferenciar acento nem maiúscula. Pinta de amarelo o que achou, troca de aba e rola até lá.
+   Só mexe no visual: envolve o texto achado em <mark> e tira tudo ao limpar. */
+const busca = { hits: [], atual: -1, timer: null };
+
+function _semAcento(s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+
+function limparBusca() {
+  document.querySelectorAll("mark.busca-hit").forEach((m) => {
+    const pai = m.parentNode;
+    pai.replaceChild(document.createTextNode(m.textContent), m);
+    pai.normalize();
+  });
+  // rótulos em flex/grid: o texto foi envolvido num <span> para o <mark> não virar um "bloco" separado
+  document.querySelectorAll("span.busca-envolve").forEach((sp) => {
+    const pai = sp.parentNode;
+    pai.replaceChild(document.createTextNode(sp.textContent), sp);
+    pai.normalize();
+  });
+  document.querySelectorAll(".busca-campo").forEach((e) => e.classList.remove("busca-campo", "atual"));
+  busca.hits = [];
+  busca.atual = -1;
+}
+
+function _marcarNo(no, termo) {
+  // mapa posição-sem-acento → posição original (ç → c, ã → a…)
+  const orig = no.nodeValue;
+  let norm = "";
+  const mapa = [];
+  for (let i = 0; i < orig.length; i++) {
+    const n = _semAcento(orig[i]);
+    for (let k = 0; k < n.length; k++) { norm += n[k]; mapa.push(i); }
+  }
+  if (/flex|grid/.test(getComputedStyle(no.parentElement).display)) {
+    const sp = document.createElement("span");
+    sp.className = "busca-envolve";
+    no.parentNode.replaceChild(sp, no);
+    sp.appendChild(no);
+  }
+  const achados = [];
+  let p = norm.indexOf(termo);
+  while (p >= 0) { achados.push([mapa[p], mapa[p + termo.length - 1] + 1]); p = norm.indexOf(termo, p + termo.length); }
+  for (let j = achados.length - 1; j >= 0; j--) {   // do fim para o começo: as posições não mudam
+    const r = document.createRange();
+    r.setStart(no, achados[j][0]);
+    r.setEnd(no, achados[j][1]);
+    const m = document.createElement("mark");
+    m.className = "busca-hit";
+    r.surroundContents(m);
+  }
+}
+
+function executarBusca(texto) {
+  limparBusca();
+  const termo = _semAcento(String(texto || "").trim());
+  if (termo.length >= 2) {
+    const raiz = $("#tela-canal .conteudo") || $("main.conteudo");
+    const proibido = "script,style,mark,option,select,textarea,input,[hidden],.busca";
+    const walker = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, {
+      acceptNode(n) {
+        const pai = n.parentElement;
+        if (!pai || pai.closest(proibido)) return NodeFilter.FILTER_REJECT;
+        return _semAcento(n.nodeValue).includes(termo) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      },
+    });
+    const nos = [];
+    while (walker.nextNode()) nos.push(walker.currentNode);
+    nos.forEach((n) => _marcarNo(n, termo));
+    // opções de listas (<select>): não dá para pintar o texto da opção — destaca a lista inteira
+    raiz.querySelectorAll("select").forEach((s) => {
+      if (s.closest("[hidden]")) return;
+      if ([...s.options].some((o) => _semAcento(o.textContent).includes(termo))) s.classList.add("busca-campo");
+    });
+    busca.hits = [...raiz.querySelectorAll("mark.busca-hit, select.busca-campo")];
+  }
+  if (busca.hits.length) irParaAchado(0);
+  else atualizarBuscaUi();
+}
+
+function irParaAchado(i) {
+  const n = busca.hits.length;
+  if (!n) return;
+  busca.atual = ((i % n) + n) % n;
+  busca.hits.forEach((h, k) => h.classList.toggle("atual", k === busca.atual));
+  const alvo = busca.hits[busca.atual];
+  const aba = alvo.closest(".aba");
+  if (aba && !aba.classList.contains("visivel")) irParaAba(aba.id.replace(/^aba-/, ""));
+  const det = alvo.closest("details");
+  if (det) det.open = true;
+  setTimeout(() => alvo.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+  atualizarBuscaUi();
+}
+
+function atualizarBuscaUi() {
+  const tem = $("#busca-termo").value.trim().length >= 2;
+  const n = busca.hits.length;
+  $("#busca-cont").textContent = !tem ? "" : n ? `${busca.atual + 1} de ${n}` : "nada encontrado";
+  $("#busca-ant").hidden = $("#busca-prox").hidden = n < 2;
+  $("#busca-limpar").hidden = !$("#busca-termo").value;
+}
+
+$("#busca-termo").addEventListener("input", (e) => {
+  clearTimeout(busca.timer);
+  busca.timer = setTimeout(() => executarBusca(e.target.value), 250);
+});
+$("#busca-termo").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    clearTimeout(busca.timer);
+    // texto mudou desde a última busca (ou a tela foi redesenhada)? busca de novo
+    if (!busca.hits.length || !busca.hits[0].isConnected) executarBusca(e.target.value);
+    else irParaAchado(busca.atual + (e.shiftKey ? -1 : 1));
+  } else if (e.key === "Escape") {
+    e.preventDefault();
+    e.target.value = "";
+    limparBusca();
+    atualizarBuscaUi();
+    e.target.blur();
+  }
+});
+$("#busca-prox").addEventListener("click", () => irParaAchado(busca.atual + 1));
+$("#busca-ant").addEventListener("click", () => irParaAchado(busca.atual - 1));
+$("#busca-limpar").addEventListener("click", () => {
+  $("#busca-termo").value = "";
+  limparBusca();
+  atualizarBuscaUi();
+  $("#busca-termo").focus();
+});
+// Ctrl+F dentro de um canal abre a busca do app (na tela inicial fica o Ctrl+F do navegador)
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f" && !$("#tela-canal").hidden) {
+    e.preventDefault();
+    const c = $("#busca-termo");
+    c.focus();
+    c.select();
+  }
+});
