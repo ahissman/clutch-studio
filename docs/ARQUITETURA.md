@@ -167,7 +167,8 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
      (a música é posta no próprio app, licenciada). Sem texto para TikTok/Reels.
 3. **Compilado engraçado** (adianta a Etapa 8): momentos tipo "engraçado" (3d) de 8–15 s, ≤ 60 s no total, uma
    música; no automático as trocas de cena caem nas batidas e o melhor momento no drop.
-4. Etapa 4 FEITA (foco na ação, picos sem fala, gancho com ação). Depois: 5, 6, 7
+4. Etapas 4 e 5 FEITAS (5: `motor/movimento.py` + layouts `centro`/`dividido`/`inteiro`; `pipeline._lay_gameplay`
+   grava `trajetorias.movimento` {hop, cx, cy} que o `write_layout.mov_x(f)` lê). Depois: 6, 7
    (legendas), 9 (resto), 10, FINAL.
 - Regra do usuário para a Etapa 4 (2026-12-03): quando a ação (ex.: perseguição) vale o corte, o trecho
   **foca na ação** e corta a parte parada (mapa, menu); no máximo **2–3 s de contexto** antes do pico,

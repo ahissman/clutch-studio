@@ -11,9 +11,9 @@ Amostra = {"faces": [[cx, cy, w, h], ...] normalizados 0–1 (até 4 rostos),
 Layouts: foco (1 rosto, comportamento do produto) · duplo (2 pessoas, empilhado) ·
 jogo (gameplay + webcam) · tela (tela compartilhada + apresentador)."""
 
-LAYOUTS = ("foco", "duplo", "jogo", "tela", "react", "inteiro", "centro")
+LAYOUTS = ("foco", "duplo", "jogo", "tela", "react", "inteiro", "centro", "dividido")
 FORMATOS = {"9:16": (1080, 1920), "1:1": (1080, 1080), "4:5": (1080, 1350), "16:9": (1920, 1080)}
-ROTULOS = {"inteiro": "gameplay inteira (sem zoom)", "centro": "gameplay com zoom (centro)", "foco": "foco no rosto", "duplo": "2 pessoas · empilhado", "jogo": "gameplay + webcam",
+ROTULOS = {"inteiro": "gameplay inteira (sem zoom)", "centro": "gameplay com zoom (segue a ação)", "dividido": "gameplay inteira + zoom da ação", "foco": "foco no rosto", "duplo": "2 pessoas · empilhado", "jogo": "gameplay + webcam",
            "tela": "tela + apresentador", "react": "react · conteúdo em cima", "auto": "automático"}
 # layouts que precisam da caixa do conteúdo (marcada na UI ou achada pela análise)
 PRECISA_CAIXA = ("tela", "react")
@@ -274,7 +274,7 @@ def decidir(amostras, forcar=None, caixa=None):
         prioridade = ("react", "jogo", "duplo", "tela")
         especificos = [(pontos[k], -prioridade.index(k), k) for k in prioridade if pontos[k] >= 0.5 and k in regioes]
         escolhido = max(especificos)[2] if especificos else "foco"
-    if escolhido not in ("foco", "inteiro", "centro") and escolhido not in regioes:
+    if escolhido not in ("foco", "inteiro", "centro", "dividido") and escolhido not in regioes:
         escolhido = "foco"
     return {
         "layout": escolhido,

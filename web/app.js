@@ -735,7 +735,7 @@ function shortCard(c, pastaNome, idx, compacto) {
     <div class="short-thumb ${st}">${thumb}<span class="num">#${c.index}</span>${estado}${dur}</div>
     <div class="short-corpo">
       <div class="short-titulo" title="${escapa(c.titulo || "")}">${escapa(c.titulo || "…")}</div>
-      <div class="short-meta">${escapa(c.detalhe || (c.publishAt ? "publica " + formataData(c.publishAt) : ""))}${c.layout ? `${c.detalhe || c.publishAt ? " · " : ""}🧩 ${escapa(({ foco: "foco", duplo: "2 pessoas", jogo: "gameplay", tela: "tela", inteiro: "gameplay inteira", centro: "gameplay zoom" })[c.layout] || c.layout)}${c.formato && c.formato !== "9:16" ? " " + escapa(c.formato) : ""}` : ""}</div>
+      <div class="short-meta">${escapa(c.detalhe || (c.publishAt ? "publica " + formataData(c.publishAt) : ""))}${c.layout ? `${c.detalhe || c.publishAt ? " · " : ""}🧩 ${escapa(({ foco: "foco", duplo: "2 pessoas", jogo: "gameplay", tela: "tela", inteiro: "gameplay inteira", centro: "gameplay zoom", dividido: "gameplay dividida" })[c.layout] || c.layout)}${c.formato && c.formato !== "9:16" ? " " + escapa(c.formato) : ""}` : ""}</div>
       ${acoes}
     </div>`;
   return card;
@@ -1992,7 +1992,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 /* ═════════════════════════ layouts "Prisma" (fase E) ══════════════════════ */
-const LAYOUT_ROTULO = { auto: "automático", inteiro: "gameplay inteira", centro: "gameplay com zoom", foco: "foco no rosto", duplo: "2 pessoas · empilhado", jogo: "gameplay + webcam", tela: "tela + apresentador" };
+const LAYOUT_ROTULO = { auto: "automático", inteiro: "gameplay inteira", centro: "gameplay com zoom", dividido: "gameplay + zoom da ação", foco: "foco no rosto", duplo: "2 pessoas · empilhado", jogo: "gameplay + webcam", tela: "tela + apresentador" };
 const FORMATO_ROTULO = { "9:16": "9:16", "1:1": "1:1", "4:5": "4:5", "16:9": "16:9" };
 
 function layoutEfetivo(c) {
@@ -2532,9 +2532,20 @@ function desenharCelular() {
     return;
   }
   if (lay === "centro") {
-    /* gameplay com zoom: o centro do quadro na tela toda — igual ao recorte(0.5, 0.5) do write_layout */
-    const ef = Math.max(cw / vw, chh / vh);
-    ctx.drawImage(v, (cw - vw * ef) / 2, (chh - vh * ef) / 2, vw * ef, vh * ef);
+    /* gameplay com zoom seguindo a ação — igual ao recorte(mov_x, 0.5) do write_layout */
+    const [sx, sy, sw, sh] = cropZoom(movX(v), 0.5, vw, vh, cw / chh, 1);
+    ctx.drawImage(v, sx, sy, sw, sh, 0, 0, cw, chh);
+    return;
+  }
+  if (lay === "dividido") {
+    /* gameplay INTEIRA em cima + zoom da ação embaixo (filete de 4 px no 1080) */
+    let ht = Math.round(cw * vh / vw);
+    ht = Math.max(chh * 0.25, Math.min(chh * 0.6, ht));
+    const fil = Math.max(1, Math.round(4 * cw / W));
+    ctx.drawImage(v, 0, 0, vw, vh, 0, 0, cw, ht);
+    const hb = chh - ht - fil;
+    const [sx, sy, sw, sh] = cropZoom(movX(v), 0.55, vw, vh, cw / hb, ZOOM_DIVIDIDO);
+    ctx.drawImage(v, sx, sy, sw, sh, 0, ht + fil, cw, hb);
     return;
   }
   if (lay === "jogo") {
@@ -2556,13 +2567,15 @@ function textosCamera() {
   const lay = layoutAjuste();
   const dica = $("#celular-dica");
   if (!videoPronto()) dica.textContent = "A prévia aparece quando o vídeo do candidato estiver carregado.";
-  else if (lay === "centro") dica.textContent = "Exato: o centro da gameplay em tela cheia (as laterais ficam de fora).";
+  else if (lay === "centro") dica.textContent = movInfo() || "Exato: a gameplay em tela cheia; o zoom anda até a ação sem perder o seu personagem do meio.";
+  else if (lay === "dividido") dica.textContent = movInfo() || "Exato: a gameplay inteira em cima e o zoom da ação embaixo.";
   else if (lay === "inteiro") dica.textContent = "Exato: a gameplay inteira, sem zoom, com fundo desfocado em cima e embaixo.";
   else if (lay === "jogo" && camAtual) dica.textContent = "Exato: câmera no quadro que você ajustou + jogo embaixo.";
   else if (lay === "jogo") dica.textContent = "Aproximado: no automático o app segue o seu rosto. Câmera torta? Clique em Ajustar a câmera.";
   else dica.textContent = "Aproximado (layout " + (LAYOUT_ROTULO[lay] || lay) + "). Para câmera em cima + jogo embaixo, clique em Ajustar a câmera.";
   $("#btn-cam-ajustar").textContent = camEditando ? "✓ Pronto" : (camAtual ? "🎥 Mexer na câmera" : "🎥 Ajustar a câmera");
-  const soJogo = lay === "inteiro" || lay === "centro";
+  const soJogo = lay === "inteiro" || lay === "centro" || lay === "dividido";
+  if (lay === "centro" || lay === "dividido") pedirMovimento();
   $("#btn-cam-ajustar").hidden = soJogo && !camEditando;   // só a gameplay: sem câmera
   $("#btn-cam-auto").hidden = !camAtual || soJogo;
   $("#cam-zoom-rotulo").hidden = !camEditando;
@@ -2657,6 +2670,40 @@ $("#cam-zoom").addEventListener("input", (e) => {
     sincronizarZoom(); desenharQuadroCam();
   }, { passive: false });
 })();
+
+/* ── Etapa 5: zoom que segue a ação (trajetória do motor/movimento.py na prévia) ── */
+const ZOOM_DIVIDIDO = 1.6;
+const movCache = {};          // id do candidato → {estado: "carregando"|"ok"|"erro", hop, cx, src}
+function movX(v) {
+  const m = movCache[ajusteId];
+  if (!m || m.estado !== "ok" || m.src !== v.currentSrc || !m.cx.length) return 0.5;
+  return m.cx[Math.max(0, Math.min(m.cx.length - 1, Math.floor(v.currentTime / m.hop)))];
+}
+function movInfo() {
+  const m = movCache[ajusteId];
+  if (m && m.estado === "carregando") return "⏳ procurando onde está a ação… (o zoom aparece no centro enquanto isso)";
+  if (m && m.estado === "erro") return "Não achei a ação nesta prévia — o zoom fica fixo no centro.";
+  return "";
+}
+function cropZoom(cx, cy, vw, vh, A, zoom) {
+  /* = recorte() do write_layout: o maior retângulo de aspecto A que cabe, ÷ zoom, centrado em (cx, cy) */
+  let ch = Math.min(vh, vw / A) / zoom, cwd = ch * A;
+  const x0 = Math.max(0, Math.min(vw - cwd, cx * vw - cwd / 2));
+  const y0 = Math.max(0, Math.min(vh - ch, cy * vh - ch / 2));
+  return [x0, y0, cwd, ch];
+}
+async function pedirMovimento() {
+  const v = $("#ajustar-video"), id = ajusteId;
+  if (!videoPronto() || !id) return;
+  const m = movCache[id];
+  if (m && m.src === v.currentSrc && m.estado !== "erro") return;
+  movCache[id] = { estado: "carregando", src: v.currentSrc, hop: 0.1, cx: [] };
+  textosCamera();
+  const r = await post("/api/projeto/movimento", { pasta: candPastaAtual, id });
+  movCache[id] = r.erro ? { estado: "erro", src: v.currentSrc, hop: 0.1, cx: [] }
+                        : { estado: "ok", src: v.currentSrc, hop: r.hop || 0.1, cx: r.cx || [] };
+  if (ajusteId === id) textosCamera();
+}
 
 function rodarCelular() {
   if ($("#modal-ajustar").hidden) { celularLoop = null; return; }

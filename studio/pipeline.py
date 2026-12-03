@@ -381,9 +381,73 @@ def decidir_layout(cfg, c, formato=None):
     if layout == "auto":
         layout = ("react" if caixa else (c.get("layoutSugerido") or "foco")) \
             if (cfg.get("selecao") or {}).get("layoutAuto", True) else "foco"
+    if (layout == "foco" and c.get("layout") in (None, "auto") and not caixa
+            and (cfg.get("selecao") or {}).get("layoutAuto", True)
+            and float(c.get("layoutConfianca") or 0) <= 0.3):
+        # GameClipOS Etapa 5: sem rosto estável = é só gameplay → zoom que segue a ação
+        layout = "centro"
     if layout not in layouts.LAYOUTS:
         layout = "foco"
     return layout, formato, caixa, cam_manual
+
+
+SO_GAMEPLAY = ("inteiro", "centro", "dividido")     # não procuram rosto nem webcam
+COM_MOVIMENTO = ("centro", "dividido")              # usam o motor/movimento.py (onde está a ação)
+
+
+def trajetoria_movimento(cfg, pasta, vid, video_path, ini, fim, saida_json, excluir=None, cb=None):
+    """motor/movimento.py → {"hop", "cx", "cy"} (tempo a partir de `ini`). None se falhar (fica no centro)."""
+    args = [video_path, ini, fim, saida_json, ",".join(str(v) for v in excluir) if excluir else ""]
+    try:
+        _rodar_motor(cfg, pasta, "movimento.py", args, vid, cb or (lambda d: None))
+        with open(saida_json, encoding="utf-8") as f:
+            return json.load(f)
+    except (RuntimeError, OSError, json.JSONDecodeError) as e:
+        estado.log(f"não consegui achar a ação ({str(e)[:80]}) — zoom fixo no centro", "aviso")
+        return None
+
+
+def _lay_gameplay(cfg, pasta, vid, video_path, ini, fim, layout, lay_json, cam_manual, rot, cb):
+    lay = {"formato": "layout-v1", "layout": layout, "regioes": {}, "trajetorias": {}, "janela": None, "tracks": []}
+    if layout in COM_MOVIMENTO:
+        estado.etapa("enquadrar", "rodando", f"{rot}: procurando onde está a ação…")
+        mov = trajetoria_movimento(cfg, pasta, vid, video_path, ini, fim, lay_json + ".mov.json", cam_manual,
+                                   lambda d: (estado.etapa("enquadrar", detalhe=f"{rot}: {d}"), cb(d)))
+        if mov:
+            lay["trajetorias"]["movimento"] = {"hop": mov.get("hop"), "cx": mov.get("cx"), "cy": mov.get("cy")}
+    with open(lay_json, "w", encoding="utf-8") as f:
+        json.dump(lay, f)
+    return lay
+
+
+def movimento_previa(cfg, pasta, vid, c):
+    """Trajetória da ação na PRÉVIA do candidato (para o celular 📱 do Ajustar mostrar o zoom andando).
+    Cache em movimento_cand_<id>.json, refeito quando a prévia muda."""
+    previa = os.path.join(pasta, f"previa_cand_{c['id']}.mp4")
+    if not os.path.exists(previa) or c.get("_previa") != marca_previa(c):
+        raise RuntimeError("gere a prévia primeiro")
+    cache = os.path.join(pasta, f"movimento_cand_{c['id']}.json")
+    marca = marca_previa(c)
+    try:
+        with open(cache, encoding="utf-8") as f:
+            d = json.load(f)
+        if d.get("marca") == marca:
+            return d
+    except (OSError, json.JSONDecodeError):
+        pass
+    py = proc.python_motor(cfg)
+    if not py:
+        raise RuntimeError("Python com OpenCV não encontrado")
+    dur = float(c["end"]) - float(c["start"])
+    exc = ",".join(str(v) for v in c["camManual"]) if c.get("camManual") else ""
+    proc.rodar([py, os.path.join(MOTOR, "movimento.py"), previa, "0", str(dur), cache, exc], timeout=600,
+               env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+    with open(cache, encoding="utf-8") as f:
+        d = json.load(f)
+    d["marca"] = marca
+    with open(cache, "w", encoding="utf-8") as f:
+        json.dump(d, f)
+    return d
 
 
 def render_vertical(cfg, pasta, vid, ini, fim, layout, formato, caixa, cam_manual, bruto, lay_json, rot, cb,
@@ -394,11 +458,9 @@ def render_vertical(cfg, pasta, vid, ini, fim, layout, formato, caixa, cam_manua
     if not (layout == "foco" and formato == "9:16"):
         # caminho novo: layout_cena.py (cena ao longo do tempo) + write_layout.py (composição)
         rotulo = layouts.ROTULOS.get(layout, layout)
-        if layout in ("inteiro", "centro"):
-            # só a gameplay (inteira ou com zoom no centro): não precisa achar rosto nem webcam
-            with open(lay_json, "w", encoding="utf-8") as f:
-                json.dump({"formato": "layout-v1", "layout": layout, "regioes": {}, "trajetorias": {},
-                           "janela": None, "tracks": []}, f)
+        if layout in SO_GAMEPLAY:
+            # só a gameplay: não precisa achar rosto nem webcam (zoom/dividido seguem a ação)
+            _lay_gameplay(cfg, pasta, vid, video_path, ini, fim, layout, lay_json, cam_manual, rot, cb)
         else:
             estado.etapa("enquadrar", "rodando", f"{rot}: analisando a cena ({rotulo})…")
             args = [video_path, ini, fim, lay_json, layout, 4, ",".join(str(v) for v in caixa) if caixa else ""]
@@ -416,6 +478,11 @@ def render_vertical(cfg, pasta, vid, ini, fim, layout, formato, caixa, cam_manua
                     json.dump(lay, f)
                 estado.log(f"{rot}: 🎥 câmera no quadro que você ajustou")
             usado = lay.get("layout") or layout
+            if layout == "jogo" and usado == "foco" and not cam_manual:
+                # GameClipOS: pediu gameplay + webcam, mas não há webcam nesta cena → só a gameplay com zoom
+                lay = _lay_gameplay(cfg, pasta, vid, video_path, ini, fim, "centro", lay_json, None, rot, cb)
+                estado.log(f"{rot}: sem webcam nesta cena — usando gameplay com zoom (segue a ação)", "aviso")
+                usado = layout = "centro"
             if usado != layout:
                 estado.log(f"{rot}: layout '{rotulo}' não se aplica a esta cena ({lay.get('motivo')}) — usando foco", "aviso")
         except (OSError, json.JSONDecodeError):

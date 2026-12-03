@@ -10,7 +10,8 @@ Layouts (do layout.json gerado pelo layout_cena.py):
   jogo   — webcam em cima (32 % da altura) + gameplay embaixo, fundo desfocado
   tela   — tela compartilhada em cima (até 62 % da altura) + apresentador embaixo
   16:9   — quadro inteiro, sem recorte (contain sobre fundo desfocado)
-  centro  — GameClipOS: a gameplay com zoom, recorte fixo do CENTRO preenchendo a tela (corta as laterais)
+  centro  — GameClipOS: a gameplay com zoom preenchendo a tela, seguindo a ação (trajetorias.movimento)
+  dividido — GameClipOS: gameplay INTEIRA em cima + zoom da ação embaixo
   inteiro — GameClipOS: a gameplay INTEIRA no 9:16 (sem zoom), fundo desfocado em cima e embaixo
 Mesma qualidade do write_crop.py do produto: Lanczos + x264 preset slow CRF 18 via
 pipe, áudio do trecho (atrim). Progresso em progress_<id>.txt; resultado = arquivo + exit 0.
@@ -260,6 +261,18 @@ def fundo(frame):
     return cv2.resize(peq, (W, H), interpolation=cv2.INTER_LINEAR)
 
 
+ZOOM_DIVIDIDO = 1.6
+
+
+def mov_x(f):
+    """Centro x do zoom no frame f, pela trajetória do movimento.py (sem ela: centro)."""
+    m = traj.get("movimento") or {}
+    cx, hop = m.get("cx") or [], float(m.get("hop") or 0.1)
+    if not cx:
+        return 0.5
+    return float(cx[int(clamp(int(f / fps / hop), 0, len(cx) - 1))])
+
+
 def pos(tid, f):
     t = traj.get(str(tid)) or traj.get("centro") or {}
     cx = t.get("cx") or [0.5]
@@ -308,8 +321,18 @@ def compor(frame, f):
         canvas[y0:y0 + nh, x0:x0 + nw] = img
         return canvas
     if layout == "centro":
-        # gameplay com zoom: o centro do quadro preenchendo a tela toda (corta as laterais)
-        return recorte(frame, 0.5, 0.5, W, H)
+        # gameplay com zoom: preenche a tela, seguindo a ação (movimento.py) sem perder o centro
+        return recorte(frame, mov_x(f), 0.5, W, H)
+    if layout == "dividido":
+        # gameplay INTEIRA em cima (largura toda) + ZOOM da ação embaixo
+        h, w = frame.shape[:2]
+        ht = int(round(W * h / float(w)))
+        ht = int(clamp(ht, H * 0.25, H * 0.6))
+        canvas = np.zeros((H, W, 3), dtype="uint8")
+        canvas[:ht, :] = cv2.resize(frame, (W, ht), interpolation=cv2.INTER_AREA)
+        canvas[ht:ht + 4, :] = 0                                    # filete separando as 2 telas
+        canvas[ht + 4:, :] = recorte(frame, mov_x(f), 0.55, W, H - ht - 4, zoom=ZOOM_DIVIDIDO)
+        return canvas
     if layout == "duplo":
         tids = regioes.get("tracks") or []
         # uma das duas saiu de cena: empilhar mostraria a mesma pessoa duas vezes

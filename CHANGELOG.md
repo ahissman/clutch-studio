@@ -3,6 +3,20 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 🎬 Etapa 5: layouts 9:16 para gameplay
+- **Novo `motor/movimento.py`**: acha ONDE está a ação (~10×/s, ~3 s para 50 s de vídeo). Desconta o giro da
+  câmera do jogo; em 3ª pessoa o seu personagem fica no meio, então: câmera girando → zoom no centro; câmera parada
+  e algo andando de lado → o zoom vai até lá **sem nunca tirar o centro do quadro**. Suavizado (sem tremer).
+- **"só a gameplay · com zoom (tela cheia, segue a ação)"** (`centro`): agora segue a ação (antes era fixo no centro).
+- **Novo "só a gameplay · inteira em cima + zoom da ação embaixo"** (`dividido`): o jogo inteiro na largura toda
+  em cima e um zoom de 1,6× na ação embaixo, com um filete separando.
+- **Gameplay + webcam revisado**: se a cena não tem webcam, em vez de um recorte errado usa a gameplay com zoom.
+- **Automático**: sem rosto estável (confiança ≤ 30 %) → gameplay com zoom (antes: recorte central fixo).
+- A prévia 📱 do Ajustar mostra o zoom andando junto com o vídeo (`/api/projeto/movimento`, cache
+  `movimento_cand_<id>.json`, apagado pelo "Limpar").
+- Formatos 1:1, 4:5 e 16:9 continuam valendo para todos.
+- Teste no vídeo de 59 min (46:35–47:09): o carro do jogador aparece em todos os quadros nos 2 layouts.
+
 ## 🎯 Etapa 4: cortes focados na ação
 - **Picos de ação viram candidatos mesmo sem fala** (batida, explosão, tiro, grito, risada, clarão): o corte
   começa ~2,5 s antes do pico e segue enquanto a ação continua. No card: "🎯 pico de ação (achado sem precisar de fala)".

@@ -479,7 +479,7 @@ def _projeto_limpar(cfg, pasta_nome=None, concluidos=False):
         if estado.rodando() and (estado.estado.get("pasta") or "").lower() == caminho.lower():
             raise RuntimeError("esse projeto está rodando agora — cancele antes de limpar")
         for arq in os.listdir(caminho):
-            if arq.startswith(("candidatos_", "ranking_", "previa_cand_", "thumb_cand_", "layout_")):
+            if arq.startswith(("candidatos_", "ranking_", "previa_cand_", "thumb_cand_", "layout_", "movimento_cand_")):
                 try:
                     os.remove(os.path.join(caminho, arq))
                     apagados += 1
@@ -946,6 +946,14 @@ class Handler(BaseHTTPRequestHandler):
                 corpo = self._ler_corpo()
                 nome = _projeto_previa(config.carregar(), str(corpo.get("pasta") or ""), str(corpo.get("id") or ""))
                 return self._json({"ok": True, "nome": nome})
+            if rota == "/api/projeto/movimento":
+                corpo = self._ler_corpo()
+                alvo, cp, vid, dados = _projeto(config.carregar(), str(corpo.get("pasta") or ""))
+                c = projeto._achar(dados, str(corpo.get("id") or ""))
+                if not c:
+                    raise RuntimeError("candidato não encontrado")
+                d = pipeline.movimento_previa(config.carregar(), alvo, vid, c)
+                return self._json({"ok": True, "hop": d.get("hop"), "cx": d.get("cx"), "cy": d.get("cy")})
             if rota == "/api/projeto/layout-todos":
                 corpo = self._ler_corpo()
                 alvo, cp, vid, dados = _projeto(config.carregar(), str(corpo.get("pasta") or ""))

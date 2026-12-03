@@ -31,6 +31,8 @@ SIGMA_S = 1.2
 ZONA_MORTA = 0.06
 VEL_MAX = 0.35          # fração da largura por segundo
 SIGMA_FINAL_S = 0.35
+CAMERA_GIRANDO = 6.0    # mediana da diferença crua (0–255) acima disso = câmera do jogo em movimento
+MARGEM_CENTRO = 0.05    # o centro da tela fica sempre ≥ 5 % para dentro do quadro
 
 
 def erro(msg, code=1):
@@ -120,7 +122,7 @@ def main():
     n_total = int(round((fim - ini) * fps))
     cap.set(cv2.CAP_PROP_POS_MSEC, ini * 1000.0)
     ant = None
-    cxs, cys, pesos, perfis = [], [], [], []
+    cxs, cys, pesos, perfis, cam = [], [], [], [], []
     larg_box = max(3, int(round(sw * min(1.0, (fh * 9.0 / 16.0) / fw))))   # largura do quadro 9:16
     f = 0
     while f < n_total:
@@ -137,8 +139,9 @@ def main():
         cinza = cv2.GaussianBlur(cinza, (3, 3), 0).astype("float32")
         if ant is None:
             ant = cinza
-            cxs.append(None); cys.append(None); pesos.append(0.0); perfis.append(np.zeros(sw))
+            cxs.append(None); cys.append(None); pesos.append(0.0); perfis.append(np.zeros(sw)); cam.append(0.0)
             continue
+        cam.append(float(np.median(np.abs(cinza - ant))))              # alto = a câmera do jogo está girando
         d = np.abs(cinza - alinhar(ant, cinza))
         ant = cinza
         d = np.clip(d - float(np.median(d)) - 6.0, 0, None) * mascara    # o que sobrou depois de alinhar
@@ -170,17 +173,22 @@ def main():
     r = int(max(1, round(3 * (1.0 / hop))))
     kt = np.exp(-0.5 * (np.arange(-r, r + 1) * hop / 1.0) ** 2); kt /= kt.sum()
     mat = np.apply_along_axis(lambda col: np.convolve(np.pad(col, r, mode="edge"), kt, mode="valid"), 0, mat)
+    # Em 3ª pessoa o personagem/carro do jogador fica no MEIO da tela. Regra:
+    #  - câmera girando (o cenário inteiro passa) → o "movimento" é só cenário: fica no centro;
+    #  - câmera parada e algo andando de lado → vai até lá, mas SEM tirar o centro do quadro.
     caixa = np.ones(larg_box)
-    alvo_x, atual = [], None
-    for linha in mat:
+    meia = larg_box / (2.0 * sw)
+    folga = max(0.0, meia - MARGEM_CENTRO)                          # quanto o quadro pode sair do meio
+    camv = suavizar(np.asarray(cam, dtype="float64"), 0.5 / hop)
+    alvo_x = []
+    for linha, cmov in zip(mat, camv):
         sc = np.convolve(linha, caixa, mode="same")
-        if sc.max() <= 0:
-            alvo_x.append(atual if atual is not None else sw / 2.0); continue
-        melhor = int(np.argmax(sc))
-        if atual is None or sc[int(min(sw - 1, max(0, atual)))] < 0.85 * sc[melhor]:
-            atual = float(melhor)                                   # histerese: só troca se valer a pena
-        alvo_x.append(atual)
-    cx = (np.asarray(alvo_x) + 0.5) / sw
+        if cmov > CAMERA_GIRANDO or sc.max() <= 0:
+            alvo_x.append(0.5); continue
+        melhor = (int(np.argmax(sc)) + 0.5) / sw
+        forca = min(1.0, sc.max() / (sc.mean() * 3.0 + 1e-6))      # o pico se destaca do resto?
+        alvo_x.append(0.5 + max(-folga, min(folga, melhor - 0.5)) * forca)
+    cx = np.asarray(alvo_x)
     cy = preencher(cys)
     sig = SIGMA_S / hop
     cx, cy = suavizar(cx, sig), suavizar(cy, sig)
@@ -194,7 +202,7 @@ def main():
         json.dump({"formato": "movimento-v1", "hop": round(hop, 5),
                    "cx": [round(float(v), 4) for v in cx], "cy": [round(float(v), 4) for v in cy],
                    "atividade": round(validos / float(len(cxs)), 3),
-                   "bruto": [None if v is None else round(v, 3) for v in cxs]}, fo)
+                   "camera": [round(v, 2) for v in cam]}, fo)
     print(f"MOVIMENTO_OK - {len(cxs)} amostras, {validos} com acao, faixa cx {cx.min():.2f}-{cx.max():.2f}")
 
 
