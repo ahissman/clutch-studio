@@ -36,18 +36,18 @@ Checagem do sistema no topo com botão de consertar,ux,should,NeonClipping,yes,O
 Armazenamento: espaço usado e limpar temporários,operação,should,NeonClipping,yes,Overhaul 8 · pasta GameClipStudio cresce rápido com vídeos de 59 min
 Erros em linguagem simples (privado / sem internet / disco cheio),ux,should,NeonClipping,yes,Overhaul 8 · trocar mensagem técnica por frase curta com o que fazer
 Zoom de ênfase nas palavras-chave,render,could,ClipForge reelsaw,yes,"studio/zoom.py (técnica do ClipForge, MIT) — nos gatilhos/risadas/picos, mantém 60 fps"
-Exportar legenda .srt,legenda,could,NeonClipping reelsaw,no,
-Lixeira com desfazer,operação,could,reelsaw,no,
-Biblioteca de intro/outro/logo,render,could,reelsaw NeonClipping,no,
+Exportar legenda .srt,legenda,could,NeonClipping reelsaw,yes,Prontos › 💬 .srt (studio/extras.py)
+Lixeira com desfazer,operação,could,reelsaw,yes,studio/lixeira.py
+Biblioteca de intro/outro/logo,render,could,reelsaw NeonClipping,yes,vinheta intro/outro (studio/moldura.py); logo = marca d'água
 Marca d'água / crédito,render,could,autoclipper NeonClipping,yes,"studio/marca.py — texto no .ass (sem render extra) ou logo PNG (NeonClipping, AGPL, uso pessoal)"
 Capa (thumbnail) com título,publicação,could,NeonClipping,yes,thumb já existe; falta o título
-Atalho Ctrl+K para buscar projetos,ux,could,reelsaw,no,
-Relatar problema com diagnóstico sem segredos,ux,could,NeonClipping reelsaw,no,
+Atalho Ctrl+K para buscar projetos,ux,could,reelsaw,yes,busca rápida de vídeos
+Relatar problema com diagnóstico sem segredos,ux,could,NeonClipping reelsaw,yes,studio/diagnostico.py
 Avisar modelo de IA que vai sair do ar,ia,could,reelsaw,no,mostrar o modelo atual (Sonnet) é suficiente
 Efeitos: barra de progresso + final em loop + sons de impacto/whoosh/flash,render,could,NeonClipping,yes,"studio/efeitos.py (NeonClipping, AGPL, uso pessoal) — o app escolhe os momentos sozinho"
-Molduras (post do X / caixa TikTok / Breaking news / cartão arredondado),render,could,NeonClipping,no,visual próprio desenhado do zero
-Exportar para Premiere/DaVinci com jogo e facecam em faixas separadas,publicação,could,NeonClipping,no,XML + SRT; só para edição manual
-GIF de reação a partir do corte,publicação,could,NeonClipping,no,para Discord/X
+Molduras (post do X / caixa TikTok / Breaking news / cartão arredondado),render,could,NeonClipping,yes,"visual próprio desenhado do zero · post, notícia, cartão (studio/moldura.py)"
+Exportar para Premiere/DaVinci com jogo e facecam em faixas separadas,publicação,could,NeonClipping,yes,XML + SRT; só para edição manual · Prontos › ✂️ (FCP7 XML)
+GIF de reação a partir do corte,publicação,could,NeonClipping,yes,para Discord/X · Prontos › 🎞️ GIF
 Contas usuários cobrança,hospedagem,skip,reelsaw,skip,app pessoal e local
 Webhooks MCP CLI de operador,automação,skip,reelsaw,skip,não precisa para uso pessoal
 Clipagem ao vivo por pico do chat,ao vivo,skip,NeonClipping,skip,outro produto

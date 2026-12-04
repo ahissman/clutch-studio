@@ -3,6 +3,25 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 🟢 Lote de extras: exportar, lixeira, molduras, vinheta, Ctrl+K e relatar problema
+
+- **Prontos › cada Short**: **💬 .srt** (legenda separada, no tempo do Short final, palavrão mascarado se o bip/máscara
+  estiver ligado), **🎞️ GIF** (3 s do momento mais forte, 360 px, para Discord/X) e **✂️ Premiere/DaVinci** (pasta
+  `edicao_<N>/` com o trecho em 16:9, a facecam recortada quando o app sabe onde ela está, voz e som do jogo em faixas
+  separadas, `legenda.srt` e `timeline.xml` — Arquivo › Importar). Sem o vídeo original (já limpo), vai o Short pronto.
+  `studio/extras.py`.
+- **Lixeira com desfazer**: 🗑 num vídeo ou num Short agora MOVE para `<pastaBase>/_lixeira` (30 dias). Em Prontos,
+  "🗑 Lixeira (n)" mostra os itens com **↩ Desfazer** e **apagar de vez**. O que estava na fila de publicação não volta
+  para a fila sozinho. `studio/lixeira.py`.
+- **Novo vídeo › 3 · Cortes › 🖼️ Moldura**: post de rede social (nome + texto em cima, fundo branco), notícia urgente
+  (faixa vermelha "URGENTE") ou cartão arredondado (vídeo menor sobre o fundo desfocado). Texto vazio = título do corte.
+- **🎬 Vinheta**: um vídeo seu no começo (intro) e/ou no fim (outro) de cada Short, nas duas versões (com e sem música).
+  Conta no tempo do Short. `studio/moldura.py`. A logo já existia (marca d'água).
+- **Ctrl+K**: busca um vídeo ou Short pelo nome e leva direto a ele (Revisar, se estiver esperando você; senão Prontos).
+- **Programa › 🆘 Relatar problema**: gera `_diagnostico/diagnostico_<data>.txt` com a checagem do sistema, a config sem
+  chaves/tokens/cookies/e-mail e o fim dos logs. Nada é enviado. `studio/diagnostico.py`.
+- Ideias vistas no NeonClipping/reelsaw; código próprio. Ficou de fora: "avisar modelo de IA que vai sair do ar".
+
 ## 🟢 Lote: palavrão, conferir antes de postar, nota em 4 partes e linha do tempo
 
 - **Novo vídeo › 3 · Cortes › 🤐 Palavrão** (tudo desligado por padrão): **bip** (a sua voz some e entra um "piii";
