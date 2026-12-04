@@ -1336,3 +1336,31 @@ input.recebeu { animation: recebeu .9s var(--ease-out); }
   background: repeating-linear-gradient(45deg, #151a20 0 6px, #1b2129 6px 12px); }
 #extras-editor { margin-top: 14px; }
 #extras-editor summary { cursor: pointer; font-weight: 600; }
+
+/* ═══ Etapa 7: prévia da legenda num celular estilo Shorts, com cena do vídeo do usuário ═══ */
+.leg-fundo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+.tela9.fundo-inteiro .leg-fundo { object-fit: contain; background: #000; }
+.tela9::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(0,0,0,.45) 0%, transparent 14%, transparent 70%, rgba(0,0,0,.6) 100%); }
+.sh-topo, .sh-lado, .sh-base, .sh-barra { z-index: 3; position: absolute; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+.sh-topo { top: 10px; left: 12px; right: 12px; display: flex; justify-content: space-between; font-size: 14px; }
+.sh-lado { right: 6px; bottom: 21%; display: flex; flex-direction: column; gap: 11px; align-items: center; }
+.sh-lado span { display: flex; flex-direction: column; align-items: center; font-size: 9px; gap: 2px; }
+.sh-lado i { font-style: normal; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(40, 40, 40, .55); font-size: 15px; }
+.sh-base { left: 10px; right: 56px; bottom: 16px; font-size: 11px; }
+.sh-canal { display: flex; align-items: center; gap: 6px; }
+.sh-avatar { width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), #3aa0ff); flex: none; }
+.sh-canal em { font-style: normal; font-weight: 700; font-size: 10px; background: #fff; color: #111; padding: 3px 8px; border-radius: 12px; text-shadow: none; }
+.sh-desc { margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-som { margin-top: 4px; opacity: .9; }
+.sh-barra { left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.3); }
+.sh-barra i { display: block; width: 35%; height: 100%; background: #f00; }
+.leg-topo, .leg-cap, .leg-marca, .tela9 .seguro { z-index: 2; }
+.tela9 .seguro { z-index: 4; }
+.leg-previa-ctrl { display: flex; gap: 6px; margin-top: 10px; width: 300px; }
+.leg-previa-ctrl input { flex: 1; min-width: 0; padding: 7px 10px; font-size: 13px; }
+.leg-previa-ctrl button { padding: 7px 10px; font-size: 12.5px; white-space: nowrap; }
+.leg-fonte-quadro { width: 300px; font-size: 11.5px; color: var(--muted); margin: 6px 0 0; }
+.leg-zonas-ck { font-size: 12px; margin: 6px 0 0 !important; }
+.idioma-fala { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-lg); background: rgba(255,255,255,.03); }

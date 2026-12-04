@@ -42,6 +42,7 @@ else:
 from studio import (NOME, VERSAO, aprendizado, atualizacoes, compilado, config, cortes as mod_cortes, encoder, estado, fila, ia,  # noqa: E402
                     instalar_deps, legenda, musica, perfis, pipeline, proc, projeto, ranking, sistema, video, youtube)
 from studio import erros  # noqa: E402
+from studio import previa  # noqa: E402  (Etapa 7 do redesenho)
 
 PASTA_WEB = os.path.join(RAIZ, "web")
 PORTA_PADRAO = 8480            # Clutch Studio (8479 = app original — nunca usar)
@@ -914,6 +915,13 @@ class Handler(BaseHTTPRequestHandler):
             if rota == "/api/aprendizado/sugestao":      # Clutch Studio Etapa 10 (só sugere; quem salva é você)
                 cfg = config.carregar()
                 return self._json(aprendizado.sugerir(cfg, cfg["avancado"]["pastaBase"]))
+            if rota == "/api/legenda/quadro":            # Etapa 7: foto do vídeo do usuário para a prévia
+                q = urllib.parse.parse_qs(url.query)
+                cfg = config.carregar()
+                if not cfg.get("_id"):
+                    return self.send_error(404)
+                foto = previa.quadro(cfg, (q.get("arquivo") or [""])[0], (q.get("pos") or ["0.35"])[0])
+                return self._enviar_arquivo(foto) if foto else self.send_error(404)
             if rota == "/api/legenda/presets":          # Clutch Studio Etapa 7
                 lg = config.carregar().get("legenda") or {}
                 return self._json({"fontes": list(legenda.FONTES), "presets": legenda.PRESETS,

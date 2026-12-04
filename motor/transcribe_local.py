@@ -118,11 +118,15 @@ def modo_inteiro(video_id, idioma):
     model = _carrega_modelo(video_id)
 
     segmentos, palavras, offset = [], [], 0.0
+    lingua = None if idioma == "auto" else idioma     # "auto": o Whisper descobre no 1º bloco e mantém
     for b, mp3 in enumerate(blocos):
         _progresso(video_id, f"transcrevendo bloco {b + 1}/{len(blocos)} "
                              f"({offset / 60:.0f} min prontos)")
         # word_timestamps: as palavras alimentam o score de viralidade (ritmo, pausas, gancho)
-        segs, info = model.transcribe(mp3, language=idioma, vad_filter=False, word_timestamps=True)
+        segs, info = model.transcribe(mp3, language=lingua, vad_filter=False, word_timestamps=True)
+        if lingua is None:
+            lingua = info.language or "pt"
+            _progresso(video_id, f"idioma detectado: {lingua}")
         for s in segs:  # generator: transcreve de verdade aqui
             segmentos.append({"start": round(s.start + offset, 2),
                               "end": round(s.end + offset, 2),
@@ -134,7 +138,7 @@ def modo_inteiro(video_id, idioma):
                                  f"{(offset + s.end) / 60:.1f} min transcritos")
         offset += float(info.duration or 0.0)
 
-    saida = {"task": "transcribe", "language": idioma,
+    saida = {"task": "transcribe", "language": lingua or idioma,
              "duration": round(offset, 2),
              "text": " ".join(s["text"].strip() for s in segmentos).strip(),
              "segments": segmentos, "words": palavras}
@@ -152,7 +156,7 @@ def modo_clipe(video_id, clip_index, idioma):
     _progresso(video_id, f"legenda do corte {clip_index}: carregando modelo...")
     model = _carrega_modelo(video_id)
 
-    segs, _info = model.transcribe(wav, language=idioma, vad_filter=False,
+    segs, _info = model.transcribe(wav, language=None if idioma == "auto" else idioma, vad_filter=False,
                                    word_timestamps=True)
     words, textos = [], []
     for s in segs:
@@ -161,7 +165,7 @@ def modo_clipe(video_id, clip_index, idioma):
             words.append({"word": w.word.strip(), "start": round(w.start, 2),
                           "end": round(w.end, 2)})
     # sem fala (trecho só música): words fica [] e a legenda sai vazia — igual à nuvem
-    saida = {"task": "transcribe", "language": idioma,
+    saida = {"task": "transcribe", "language": (_info.language if idioma == "auto" else idioma),
              "text": " ".join(textos), "words": words}
     with open(os.path.join(BASE, f"words_{video_id}_{clip_index}.json"), "w",
               encoding="utf-8") as f:

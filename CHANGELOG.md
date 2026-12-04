@@ -3,6 +3,12 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Etapa 7 do redesenho — Legenda com prévia num celular estilo Shorts (2026-12-04)
+- A prévia virou um **celular estilo Shorts** (botões curtir/comentar/compartilhar, @canal + Inscrever-se, descrição, som, barra de progresso) com **uma cena do SEU vídeo** no fundo: o vídeo escolhido no passo 1 (arquivo do PC), a capa do vídeo do link do YouTube, ou o último vídeo que o app cortou. Botão **🎲 outra cena**. Novo `studio/previa.py` + rota `GET /api/legenda/quadro` (ffmpeg tira 1 quadro, cache em `<pastaBase>/_previa/`).
+- **Texto da prévia** escrito por você (só a prévia, não muda os vídeos; fica lembrado).
+- As zonas vermelhas viraram opcionais ("mostrar as áreas que o app cobre"); o aviso de legenda coberta continua.
+- **Idioma da fala** saiu do Meu canal e veio para cá, com a opção nova **✨ Automático**: o Whisper descobre a língua no 1º bloco do áudio e mantém (`motor/transcribe_local.py`).
+
 ## Etapa 6 do redesenho — Trechos e Cortes mais simples, com prévias (2026-12-04)
 - **Trechos**: saíram "candidatos por hora" e "peso da IA" (ficam no padrão: 22 e 0,5). "Que tipo de momento" virou 3 cartões. "Contexto antes do pico" virou 3 cartões: ⚡ direto na ação (1,5 s), 👍 equilibrado (2,5 s), 📖 com contexto (4 s). "Quem escolhe os cortes" agora fica só no passo 1 (Quem edita?).
 - **Cortes**: a **duração de cada corte** se escolhe aqui (de __ a __ s) e continua salva no perfil do jogo. Novo **layout padrão** com **mini-prévias desenhadas** (automático, gameplay com zoom, gameplay inteira, jogo + zoom, gameplay + webcam, foco no rosto, 2 pessoas, tela + apresentador, react). Config nova `selecao.layoutPadrao` (o antigo `layoutAuto` é calculado a partir dele; configs antigas continuam iguais). No motor (`pipeline.decidir_layout`): escolha manual no Ajustar > layout padrão > automático; tela/react sem a caixa do conteúdo voltam para o automático.

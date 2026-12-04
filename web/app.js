@@ -3823,8 +3823,47 @@ $("#leg-presets").addEventListener("click", (e) => {
 });
 
 /* a prévia: mesmo cálculo de posição do studio/legenda.py (zona segura + ajuste fino) */
-const FRASE_PREVIA = [["CARAMBA", "😱"], ["EXPLODIU", "💥"], ["TUDO", ""], ["VAMOS", "🚀"], ["NÃO", "🚫"], ["ACREDITO", ""]];
+const FRASE_PADRAO = [["CARAMBA", "😱"], ["EXPLODIU", "💥"], ["TUDO", ""], ["VAMOS", "🚀"], ["NÃO", "🚫"], ["ACREDITO", ""]];
+let FRASE_PREVIA = FRASE_PADRAO;
+/* Etapa 7: texto da prévia escrito pelo usuário (só a prévia — não muda os vídeos) */
+function lerTextoPrevia() {
+  const t = ($("#leg-texto-previa").value || "").trim();
+  localStorage.setItem("legTextoPrevia", t);
+  FRASE_PREVIA = t ? t.split(/\s+/).slice(0, 24).map((w) => [w.toUpperCase(), ""]) : FRASE_PADRAO;
+  previaPalavra = 0;
+}
+$("#leg-texto-previa").value = localStorage.getItem("legTextoPrevia") || "";
+$("#leg-texto-previa").addEventListener("input", (e) => { e.stopPropagation(); lerTextoPrevia(); desenharLegenda(); });
+$("#leg-ver-zonas").addEventListener("change", (e) => { e.stopPropagation(); desenharLegenda(); });
+
+/* Etapa 7: foto de fundo = uma cena do vídeo do próprio usuário */
+let quadroPos = 0.35, quadroChave = "";
+function idYoutube(u) { const m = /(?:v=|youtu\.be\/|shorts\/|live\/)([\w-]{11})/.exec(u || ""); return m ? m[1] : ""; }
+function atualizarQuadro(forcar) {
+  const img = $("#leg-fundo");
+  if (!img) return;
+  let src = "", fonte = "";
+  const arq = fonteAtual === "arquivo" ? ($("#entrada-arquivo").value || multiArquivos[0] || "") : "";
+  const yt = fonteAtual === "link" ? idYoutube($("#entrada-url").value) : "";
+  if (yt && quadroPos === 0.35) { src = `https://i.ytimg.com/vi/${yt}/hqdefault.jpg`; fonte = "capa do vídeo do link (passo 1)"; }
+  else if (arq) { src = `/api/legenda/quadro?arquivo=${encodeURIComponent(arq)}&pos=${quadroPos}`; fonte = "cena do seu vídeo: " + arq.split(/[\/]/).pop(); }
+  else { src = `/api/legenda/quadro?pos=${quadroPos}`; fonte = "cena do último vídeo que o app cortou"; }
+  if (!forcar && src === quadroChave) return;
+  quadroChave = src;
+  $("#leg-fonte-quadro").textContent = "⏳ pegando uma cena do seu vídeo…";
+  img.onload = () => { img.hidden = false; $("#leg-fonte-quadro").textContent = "🖼️ fundo: " + fonte; };
+  img.onerror = () => { img.hidden = true; $("#leg-fonte-quadro").textContent = "🖼️ sem vídeo ainda — escolha um no passo 1 para ver a sua gameplay aqui"; };
+  img.src = src;
+}
+$("#leg-outro-quadro").addEventListener("click", () => {
+  const ps = [0.15, 0.35, 0.55, 0.75, 0.9];
+  quadroPos = ps[(ps.indexOf(quadroPos) + 1) % ps.length];
+  if (fonteAtual === "link" && idYoutube($("#entrada-url").value) && quadroPos !== 0.35)
+    toast("Com link do YouTube só dá para mostrar a capa — escolha um arquivo do PC para ver outras cenas.");
+  atualizarQuadro(true);
+});
 let previaPalavra = 0;
+lerTextoPrevia();   // Etapa 7: texto salvo da última vez
 function desenharLegenda() {
   const tela = $("#leg-tela");
   if (!tela) return;
@@ -3832,12 +3871,17 @@ function desenharLegenda() {
   const sel = platsAtuais();
   const z = { t: Math.max(...sel.map((x) => ZONAS[x].t)), b: Math.max(...sel.map((x) => ZONAS[x].b)), r: Math.max(...sel.map((x) => ZONAS[x].r)) };
   tela.querySelectorAll(".seguro").forEach((x) => x.remove());
-  [["top:0;left:0;right:0;height:" + z.t + "%", "topo coberto pelo app"],
+  const nomeC = ((c.canal || {}).nome || "seucanal").replace(/\s+/g, "").toLowerCase();
+  $("#sh-nome").textContent = "@" + nomeC;
+  $("#sh-desc").textContent = "o título do corte aparece aqui " + (((c.canal || {}).hashtags || "#shorts").split(/[\s,]+/).filter(Boolean).slice(0, 2).join(" "));
+  tela.classList.toggle("fundo-inteiro", (c.selecao || {}).layoutPadrao === "inteiro");
+  if ($("#leg-ver-zonas").checked) [["top:0;left:0;right:0;height:" + z.t + "%", "topo coberto pelo app"],
    ["bottom:0;left:0;right:0;height:" + z.b + "%", "nome, descrição e música"],
    [`right:0;bottom:${z.b}%;width:${z.r}%;height:38%`, "botões"]].forEach(([css, txt]) => {
     const d = document.createElement("div"); d.className = "seguro"; d.style.cssText = css;
     d.innerHTML = `<span>${txt}</span>`; tela.appendChild(d);
   });
+  if (abaAtual === "novo" && passoNovo === 4) atualizarQuadro(false);
   const cap = $("#leg-cap");
   cap.hidden = !lg.ativa;
   const H = tela.clientHeight || 533, esc = H / 1920;
@@ -3889,7 +3933,7 @@ function desenharLegenda() {
       ? `⚠ <b>${cobre.join(", ")}</b> cobre parte da legenda — use o ajuste fino`
       : `<span class="pos-ok">✓ legível em ${sel.map((x) => PLATS[x].nome).join(", ")}</span>`;
   });
-  $("#leg-zonas").textContent = "zonas em vermelho: " + sel.map((x) => PLATS[x].nome).join(" + ");
+  $("#leg-zonas").textContent = $("#leg-ver-zonas").checked ? "zonas em vermelho: " + sel.map((x) => PLATS[x].nome).join(" + ") : "";
 }
 function hexRgba(hex, a) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
@@ -3926,6 +3970,8 @@ const GUIAS = {
     ["#sec-cortes", "3 · Cortes", "Onde vai postar (Shorts, TikTok, Reels) e quanto tempo cada corte tem.", 3],
     ["#layout-grade", "Layout", "Como o vídeo deitado vira em pé. Cada desenho mostra onde fica o jogo e onde fica você. Na dúvida: Automático.", 3],
     ["#sec-legenda", "4 · Legenda", "Escolha um estilo. A prévia do celular à direita mostra como fica.", 4],
+    [".idioma-fala", "Idioma da fala", "Em que língua você fala. No Automático o app descobre sozinho.", 4],
+    ["#leg-tela", "Prévia no celular", "Um celular do Shorts com uma cena do SEU vídeo no fundo. Escreva embaixo o texto que quer testar e use 🎲 para trocar a cena.", 4],
     ["#sec-musica", "5 · Música", "Música de fundo opcional. Ela abaixa sozinha quando você fala.", 5],
     ["#sec-pronto", "6 · Cortar", "Confira o resumo e clique em Cortar. O app leva você para a Produção.", 6],
   ] },

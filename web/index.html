@@ -591,6 +591,15 @@
         <h3>💬 Legenda <span class="sublabel">— a prévia à direita muda na hora</span></h3>
         <div class="leg-grade">
         <div class="leg-campos">
+        <label class="idioma-fala">🗣️ Em que língua você fala no vídeo?
+          <select name="canal.idioma">
+            <option value="auto">✨ Automático (o app descobre sozinho)</option>
+            <option value="pt">Português</option>
+            <option value="en">Inglês</option>
+            <option value="es">Espanhol</option>
+          </select>
+          <span class="sublabel">usado para transcrever a sua fala e escrever a legenda</span>
+        </label>
         <label class="linha-check"><input type="checkbox" name="legenda.ativa"> Legenda palavra por palavra (estilo karaokê) no Short</label>
         <div data-cond="legenda">
           <span class="rot-forte">Estilo pronto</span>
@@ -721,9 +730,24 @@
         <p class="dica" data-cond="topo">A IA escreve o texto de cada corte (dá para trocar em ✎ Ajustar → "Texto no topo"). Funciona mesmo com a legenda desligada.</p>
         </div>
         <div class="celular" aria-label="Prévia da legenda no celular">
-          <div class="tela9" id="leg-tela"><div class="leg-ui" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-            <div class="leg-ui2" aria-hidden="true"><i style="width:45%"></i><i style="width:80%"></i><i style="width:60%"></i></div>
+          <div class="tela9" id="leg-tela"><img id="leg-fundo" class="leg-fundo" alt="" hidden>
+            <div class="sh-topo" aria-hidden="true"><b>Shorts</b><span>🔍 ⋮</span></div>
+            <div class="sh-lado" aria-hidden="true">
+              <span><i>👍</i>12 mil</span><span><i>👎</i>Não gostei</span><span><i>💬</i>348</span><span><i>↪</i>Compartilhar</span><span><i>🔁</i>Remix</span>
+            </div>
+            <div class="sh-base" aria-hidden="true">
+              <div class="sh-canal"><i class="sh-avatar"></i><b id="sh-nome">@seucanal</b><em>Inscrever-se</em></div>
+              <div class="sh-desc" id="sh-desc">o título do corte aparece aqui #shorts</div>
+              <div class="sh-som">🎵 som original</div>
+            </div>
+            <div class="sh-barra" aria-hidden="true"><i></i></div>
             <div class="leg-topo" id="leg-topo-txt">ELE NÃO ESPERAVA ISSO</div><div class="leg-cap" id="leg-cap"></div><div class="leg-marca" id="leg-marca" hidden></div></div>
+          <div class="leg-previa-ctrl">
+            <input id="leg-texto-previa" maxlength="80" placeholder="escreva o texto da prévia…" title="só para a prévia — não muda os vídeos">
+            <button type="button" class="secundario" id="leg-outro-quadro" title="pega outra foto do seu vídeo">🎲 outra cena</button>
+          </div>
+          <p class="leg-fonte-quadro" id="leg-fonte-quadro"></p>
+          <label class="linha-check leg-zonas-ck"><input type="checkbox" id="leg-ver-zonas"> mostrar as áreas que o app cobre</label>
           <div class="seg-plat" id="leg-zonas"></div>
           <p class="leg-nota" id="leg-nota"></p>
         </div>
@@ -992,13 +1016,7 @@
           <label>Nome do canal
             <input name="canal.nome" placeholder="Meu canal">
           </label>
-          <label>Idioma da fala <span class="sublabel">(transcrição e legenda)</span>
-            <select name="canal.idioma">
-              <option value="pt">Português</option>
-              <option value="en">Inglês</option>
-              <option value="es">Espanhol</option>
-            </select>
-          </label>
+          <p class="dica" style="align-self:end">🗣️ O <b>idioma da fala</b> agora fica no Novo vídeo → passo 4 · Legenda.</p>
         </div>
         <p class="dica sug-explica">✨ <b>Sugerir</b> procura na internet o que funciona em Shorts do seu jogo. As ideias aparecem logo embaixo do campo:
           clique numa para colocar na caixa (clique de novo para tirar). Nada muda até você salvar.</p>
