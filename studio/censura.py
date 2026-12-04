@@ -19,6 +19,7 @@ RE_PALAVRAO = re.compile(
     r"motherfuck\w*|cunt\w*|dick\w*)$")
 MARGEM = 0.06          # segundos a mais antes/depois da palavra
 FREQ_BIP = 1000        # Hz
+BIP_MINIMO = 0.35      # segundos: bip mais curto que isso deixa a palavra escapar
 
 
 def _limpo(t):
@@ -58,6 +59,9 @@ def trechos(words, extras=(), manter=None, dur=None):
         if not eh_palavrao(w.get("word"), extras):
             continue
         a, b = float(w["start"]) - MARGEM, float(w["end"]) + MARGEM
+        if b - a < BIP_MINIMO:                 # o Whisper às vezes marca a palavra curtinha demais
+            meio = (a + b) / 2
+            a, b = meio - BIP_MINIMO / 2, meio + BIP_MINIMO / 2
         if manter:
             a, b = mapear(max(0.0, a), manter), mapear(b, manter)
         a = max(0.0, a)
