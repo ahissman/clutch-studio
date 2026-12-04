@@ -3,6 +3,11 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Etapa 8 do redesenho — Música, Publicação e o botão Cortar (2026-12-04)
+- **Rádio do GTA** (aviso na Música e o "abaixar/silenciar a rádio" no Áudio) só aparece quando o perfil do jogo é GTA. Em outro jogo, se estava ligado, volta para "deixar como está".
+- **Tudo pronto?** virou cartões: vídeo (ou "N vídeos → compilado"), jogo, quem edita, trechos (tipo + segundos antes do pico), cortes (duração · layout · plataformas), legenda (estilo · idioma), música e publicação — cada um com "mudar". Mostra o **tempo estimado**.
+- Botão **✂️ Cortar** grande, no centro, **pulsando** (para quem pediu menos movimento no Windows, não pulsa). No modo vários vídeos vira "Cortar os N vídeos". Depois de cortar, o app continua levando para a **Produção** (etapas + log).
+
 ## Etapa 7 do redesenho — Legenda com prévia num celular estilo Shorts (2026-12-04)
 - A prévia virou um **celular estilo Shorts** (botões curtir/comentar/compartilhar, @canal + Inscrever-se, descrição, som, barra de progresso) com **uma cena do SEU vídeo** no fundo: o vídeo escolhido no passo 1 (arquivo do PC), a capa do vídeo do link do YouTube, ou o último vídeo que o app cortou. Botão **🎲 outra cena**. Novo `studio/previa.py` + rota `GET /api/legenda/quadro` (ffmpeg tira 1 quadro, cache em `<pastaBase>/_previa/`).
 - **Texto da prévia** escrito por você (só a prévia, não muda os vídeos; fica lembrado).

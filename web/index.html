@@ -811,7 +811,7 @@
             </label>
           </div>
           <label class="linha-check"><input type="checkbox" name="musica.abaixarNaFala"> Abaixar a música quando eu falo (usa a faixa da sua voz do OBS)</label>
-          <p class="dica">📻 <b>Rádio do GTA:</b> o OBS grava a rádio junto com o som do jogo, na mesma faixa, então não dá para tirar só ela.
+          <p class="dica" id="musica-radio-dica">📻 <b>Rádio do GTA:</b> o OBS grava a rádio junto com o som do jogo, na mesma faixa, então não dá para tirar só ela.
             Com música ligada, o melhor é desligar a rádio no jogo, ou baixar o "Volume do som do jogo" acima.</p>
           <div class="grade">
             <label>Sincronia com a batida
@@ -834,7 +834,7 @@
       <div class="painel" id="sec-audio-final">
         <h3>🔊 Áudio do Short</h3>
         <label class="linha-check"><input type="checkbox" name="audio.normalizar"> Igualar o volume (padrão do YouTube/TikTok: -14 LUFS) — nenhum Short sai baixinho ou estourado</label>
-        <div class="grade">
+        <div class="grade" id="radio-bloco">
           <label>Música de rádio no som do jogo <span class="sublabel">(EXPERIMENTAL · risco de Content ID)</span>
             <select name="audio.radio">
               <option value="normal">deixar como está</option>
@@ -844,7 +844,7 @@
           </label>
           <div></div>
         </div>
-        <p class="dica">📻 O app procura trechos com batida de música no <b>som do jogo</b> (rádio do carro) e abaixa/silencia só eles — a sua voz fica.
+        <p class="dica" id="radio-dica">📻 O app procura trechos com batida de música no <b>som do jogo</b> (rádio do carro) e abaixa/silencia só eles — a sua voz fica.
           Precisa das <b>faixas separadas do OBS</b> (voz e jogo). É experimental: pode não pegar músicas calmas.</p>
       </div>
 
@@ -921,7 +921,8 @@
 
       <div class="painel" id="sec-pronto">
         <h3>✂️ Tudo pronto? <span class="sublabel">— confira o resumo e corte</span></h3>
-        <ul id="novo-resumo" class="novo-resumo"></ul>
+        <div id="novo-resumo" class="resumo-cards"></div>
+        <p class="resumo-tempo" id="resumo-tempo"></p>
       <div class="opcoes-corte">
         <label>Quantos Shorts
           <select id="opt-qtd"></select>
@@ -943,8 +944,8 @@
           </span>
         </label>
       </div>
-      <div class="linha-botoes">
-        <button type="button" id="btn-cortar-agora" class="primario">✂️ Cortar</button>
+      <div class="cortar-zona">
+        <button type="button" id="btn-cortar-agora" class="primario cortar-grande">✂️ Cortar</button>
         <button type="button" id="btn-enfileirar" class="secundario">＋ Guardar para depois</button>
         <span id="entrada-dica" class="dica"></span>
       </div>

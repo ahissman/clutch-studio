@@ -3673,18 +3673,41 @@ document.addEventListener("secao", (e) => mostrarPassoDe($("#" + e.detail)));
 function renderResumoNovo() {
   const c = coletarConfig();
   const ent = entradaAtual();
-  const nomeVideo = !ent ? "<i>nenhum vídeo escolhido — volte ao passo 1</i>"
-    : escapa(ent.arquivo ? ent.arquivo.split(/[\/]/).pop() : ent.url);
-  const leg = (c.legenda || {}).ativa ? `ligada (${escapa((c.legenda || {}).preset || "personalizada")})` : "desligada";
-  const mus = (c.musica || {}).ativa ? "com música de fundo" : "sem música";
-  const quem = (c.selecao || {}).modo === "automatico" ? "automático: renderiza os melhores direto" : "você revisa os candidatos antes";
-  const itens = [
-    ["Vídeo", nomeVideo, 1], ["Trechos", escapa(quem), 2], ["Cortes", escapa("formato " + ((c.canal || {}).formato || "9:16")), 3],
-    ["Legenda", leg, 4], ["Música", escapa(mus), 5],
-    ["Publicação", escapa(PUB_ROTULO[(c.publicacao || {}).modo] || "só gerar"), 6],
+  const multi = fonteAtual === "arquivo" && qtdVideos === "varios";
+  const DEST = { cada: "cortar cada um", compilado: "virar um compilado (Short)", longo: "virar um resumo longo 16:9" };
+  const nomeVideo = multi ? (multiArquivos.length ? `${multiArquivos.length} vídeos → ${DEST[multiDestino]}` : "<i>nenhum vídeo na lista — volte ao passo 1</i>")
+    : !ent ? "<i>nenhum vídeo escolhido — volte ao passo 1</i>"
+    : escapa(ent.arquivo ? ent.arquivo.split(/[\\/]/).pop() : ent.url);
+  const se = c.selecao || {}, lg = c.legenda || {}, mu = c.musica || {};
+  const quem = se.modo === "automatico" ? "🤖 o app faz tudo" : "👀 você revisa antes";
+  const TM = { equilibrado: "equilibrado", acao: "mais ação", falas: "mais falas e reações" };
+  const tm = TM[$("#tipo-momento").value] || "ajuste personalizado";
+  const ctx = parseFloat(se.contextoAcao) || 2.5;
+  const lay = (LAYOUT_PREVIA[se.layoutPadrao || "auto"] || LAYOUT_PREVIA.auto).nome.replace("✨ ", "");
+  const plats = platsAtuais().map((x) => PLATS[x].nome).join(" + ");
+  const IDI = { auto: "idioma automático", pt: "português", en: "inglês", es: "espanhol" };
+  const leg = lg.ativa ? `ligada · ${escapa(lg.preset || "personalizada")} · ${IDI[(c.canal || {}).idioma] || "português"}` : "desligada";
+  const mus = mu.ativa ? `com música${mu.abaixarNaFala ? " · abaixa quando você fala" : ""}` : "sem música";
+  const qtdSel = $("#opt-qtd").value;
+  const cards = [
+    ["🎬", "Vídeo", nomeVideo, 1],
+    ["🎮", "Jogo", escapa(nomeJogoAtual() || "genérico"), 1],
+    ["✋", "Quem edita", escapa(quem), 1],
+    ["🎯", "Trechos", escapa(`${tm} · ${String(ctx).replace(".", ",")} s antes do pico`), 2],
+    ["✂️", "Cortes", escapa(`${$("#pj-dmin").value || "?"}–${$("#pj-dmax").value || "?"} s · ${lay} · ${plats}`), 3],
+    ["💬", "Legenda", leg, 4],
+    ["🎵", "Música", escapa(mus), 5],
+    ["📺", "Publicação", escapa(PUB_ROTULO[(c.publicacao || {}).modo] || "só gerar"), 6],
   ];
-  $("#novo-resumo").innerHTML = itens.map(([k, v, n]) =>
-    `<li><b>${k}</b><span>${v}</span>${n < 6 ? `<button type="button" class="link" data-passo-ir2="${n}">mudar</button>` : ""}</li>`).join("");
+  $("#novo-resumo").innerHTML = cards.map(([ic, k, v, n]) =>
+    `<div class="resumo-card"><span class="rc-ic">${ic}</span><div><b>${k}</b><span>${v}</span></div>${n < 6 ? `<button type="button" class="link" data-passo-ir2="${n}">mudar</button>` : ""}</div>`).join("");
+  const nVid = multi ? Math.max(1, multiArquivos.length) : 1;
+  const porVideo = /^\d+$/.test(qtdSel) ? Number(qtdSel) : ((c.cortes || {}).porVideo || 5);
+  const min = nVid * porVideo * 1, max = nVid * porVideo * 3;
+  $("#resumo-tempo").innerHTML = `⏱️ Tempo estimado: <b>${min}–${max} min</b> depois de baixar e ouvir o vídeo (cada Short leva de 1 a 3 min).` +
+    (se.modo !== "automatico" ? " O app para no meio e avisa quando os momentos estiverem prontos para você revisar." : "");
+  $("#btn-cortar-agora").textContent = multi ? `✂️ Cortar os ${multiArquivos.length || ""} vídeos`.replace("  ", " ") : "✂️ Cortar";
+  $("#btn-enfileirar").hidden = multi;
 }
 $("#novo-resumo").addEventListener("click", (e) => {
   const b = e.target.closest("[data-passo-ir2]");
@@ -4546,6 +4569,15 @@ document.addEventListener("click", (e) => {
 // escreveu ou apagou à mão: os destaques acompanham
 Object.entries(SUG_CAMPOS).forEach(([k, d]) => campoF(d.campo).addEventListener("input", () => renderPainelSug(k)));
 // trocou o jogo: o Tom volta ao zero e as sugestões do jogo anterior somem
+/* Etapa 8: "Rádio do GTA" só aparece quando o jogo do perfil é GTA */
+function ehGta() { return /gta|grand theft/i.test(((typeof perfilJogo !== "undefined" && perfilJogo) ? (perfilJogo.id || "") + " " + (perfilJogo.nome || "") : "") || nomeJogoAtual()); }
+function renderRadio() {
+  const gta = ehGta();
+  ["#musica-radio-dica", "#radio-bloco", "#radio-dica"].forEach((x) => { if ($(x)) $(x).hidden = !gta; });
+  const r = campoF("audio.radio");
+  if (!gta && r && r.value && r.value !== "normal") { r.value = "normal"; marcarSujo(); }
+}
+document.addEventListener("perfil-trocado", () => setTimeout(renderRadio, 300));
 document.addEventListener("perfil-trocado", () => {
   campoF("canal.tom").value = "";
   sugCanal = {}; sugJogo = "";
@@ -4609,6 +4641,7 @@ document.addEventListener("aba", (e) => { if (e.detail === "inicio" || e.detail 
 /* depois que a config do canal é carregada */
 window.depoisDePreencher = function () {
   setTimeout(renderTrechosCortes, 0);
+  setTimeout(renderRadio, 400);
   renderEdicao(); renderRefs(); renderTom(); renderSugCanal();
   $("#tipo-momento").value = tipoMomentoAtual();
   renderAprendido().catch(() => {});
