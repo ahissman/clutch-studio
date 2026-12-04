@@ -648,10 +648,10 @@ def _processar_corte(cfg, pasta, cp, c, total):
     _efeitos(cfg, pasta, cp, st, vid, i, ini, fim, final, largura, altura, rot)
     _moldura(cfg, pasta, c, st, i, final, largura, altura, rot)
     _musica_no_corte(cfg, pasta, c, st, vid, i, ini, fim, final, rot)
-    _vinheta(cfg, pasta, st, i, final, largura, altura, rot)
     st["final"] = _final_nome(vid, i)
+    st["thumb"] = _thumb(pasta, st["final"], i)      # miniatura ANTES da vinheta (senão vira a intro)
+    _vinheta(cfg, pasta, st, i, final, largura, altura, rot)
     st["duracao"] = round(proc.duracao_midia(final) or (fim - ini), 1)
-    st["thumb"] = _thumb(pasta, st["final"], i)
     # Etapa 9: pasta organizada para postar (<base>/<jogo>/AAAA-MM-DD_tema/) + textos por plataforma
     estado.etapa("finalizar", "rodando", f"{rot}: textos para YouTube/TikTok/Instagram…")
     publicar_textos.escrever(cfg, pasta, c, st, rot)
