@@ -8,8 +8,11 @@
 - **Interface**: o usuário aprovou o overhaul (prévia em `previa/index.html`, plano em `replica/plano.md`). Mudar o
   visual é permitido, mas as FUNÇÕES continuam: fluxo de aprovação (A aprova, R rejeita, E ajusta, ← → navegam),
   player de revisão, sparkline, checkpoint/retomada, fila, rotina diária e upload para o YouTube.
-- **Ideias de outros apps (reelsaw, ClipForge, autoclipper, NeonClipping)**: só pela documentação pública, nunca
-  copiar código (reelsaw e NeonClipping são AGPL). Mapa em `replica/recon.md`.
+- **Código de outros apps (reelsaw, ClipForge, autoclipper, NeonClipping)**: o usuário liberou copiar código (projeto
+  pessoal, uso só dele). Ao copiar: manter o aviso de licença/autor no topo do trecho, registrar a origem no
+  CHANGELOG, e adaptar à arquitetura (stdlib no `studio/`, numpy/cv2 no `motor/`). reelsaw e NeonClipping são AGPL:
+  se o app um dia for distribuído, vendido ou oferecido online a outras pessoas, o código todo teria de ser aberto
+  sob AGPL — avisar o usuário antes disso. Mapa em `replica/recon.md`.
 - **Mantenha a arquitetura**: `app.py` (servidor stdlib) + `studio/` + `motor/` + `web/`. O motor pesado roda no
   venv separado (`C:\Users\Public\GameClipStudio\venv-cortes`: numpy, cv2, faster-whisper; sem librosa/scipy).
 - **Identidade**: nome **"Clutch Studio"** (sem "ClipOS" nem nomes de pessoas nos textos), porta **8480**, pasta de
