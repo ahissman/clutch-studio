@@ -64,6 +64,7 @@ PADRAO = {
         "pausaMax": 0.75,             # pausa maior que isso (s) é cortada (fica 0,15 s)
         "zoomEnfase": False,          # zoom curto nas palavras fortes e picos de ação
         "zoomForca": 10,              # % do zoom (5–15)
+        "efeitos": {"barra": False, "loop": False, "sons": False, "flash": False},   # NeonClipping (AGPL, uso pessoal)
         "render": "rapido",           # Clutch Studio Etapa 6: rapido = NVENC na RTX (x264 se não houver) | qualidade = x264 slow CRF 17
     },
     "legenda": {
@@ -483,6 +484,8 @@ def atualizar(parcial, canal_id=None):
         c["tirarSilencios"] = bool(c.get("tirarSilencios", False))
         c["zoomEnfase"] = bool(c.get("zoomEnfase", False))
         c["zoomForca"] = _int(c.get("zoomForca"), 10, 5, 15)
+        ef = c.get("efeitos") if isinstance(c.get("efeitos"), dict) else {}
+        c["efeitos"] = {k: bool(ef.get(k, False)) for k in ("barra", "loop", "sons", "flash")}
         try:
             c["pausaMax"] = round(max(0.4, min(3.0, float(c.get("pausaMax") or 0.75))), 2)
         except (TypeError, ValueError):

@@ -3,6 +3,19 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 🟢 Efeitos: barra de progresso, final em loop, sons e flash
+
+- **Novo vídeo › 3 · Cortes › ✨ Efeitos** (todos desligados por padrão):
+  - **Barra de progresso** no topo (no rodapé brigaria com a barra do próprio Shorts/TikTok);
+  - **Final em loop**: os últimos 0,3 s fundem no primeiro quadro — o vídeo "dá a volta" sem emenda;
+  - **Sons de impacto e whoosh**: impacto nos picos de ação (até 6, a cada 4 s+), whoosh em cada emenda do corte de
+    silêncios (até 8). Sons sintetizados, sem arquivo;
+  - **Flash** branco rápido no momento mais forte (até 2).
+- Entram depois do corte de silêncios (tempos do Short final) e antes da música; com faixas separadas do OBS os sons
+  são remixados junto com a música. Se falhar, o Short sai sem efeitos e o log avisa.
+- Código adaptado de **NeonClipping** (`clip_effects.py`, © 2026 Ajay K Meena, **AGPL-3.0**) — uso pessoal liberado.
+  Se o app um dia for distribuído/vendido/oferecido online, o código todo precisa ser aberto sob AGPL.
+
 ## 🟢 Zoom de ênfase
 
 - **Novo vídeo › 3 · Cortes**: "🔍 Zoom de ênfase" + "Força do zoom (%)" (padrão 10; 5–15). Desligado por padrão.

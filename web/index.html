@@ -466,6 +466,13 @@
           <label class="sublabel-campo" data-cond="silencios">Cortar pausas maiores que (s) <input type="number" name="cortes.pausaMax" min="0.4" max="3" step="0.05" style="width:80px"> <span class="sublabel">0,75 = ritmo rápido · 1,5 = só os silêncios bem longos</span></label>
           <label class="linha-check"><input type="checkbox" name="cortes.zoomEnfase"> 🔍 Zoom de ênfase <span class="sublabel">(aproxima a imagem por meio segundo nas palavras-gatilho, risadas e picos de ação; a legenda não mexe)</span></label>
           <label class="sublabel-campo" data-cond="zoom">Força do zoom (%) <input type="number" name="cortes.zoomForca" min="5" max="15" step="1" style="width:80px"> <span class="sublabel">8–12 = sutil · 15 = forte</span></label>
+          <div class="efeitos-caixa">
+            <b>✨ Efeitos</b> <span class="sublabel">(o app coloca sozinho nos momentos certos)</span>
+            <label class="linha-check"><input type="checkbox" name="cortes.efeitos.barra"> Barra de progresso no topo <span class="sublabel">(mostra quanto falta — segura a pessoa até o fim)</span></label>
+            <label class="linha-check"><input type="checkbox" name="cortes.efeitos.loop"> Final em loop <span class="sublabel">(o fim funde no começo: o vídeo “dá a volta” sem emenda)</span></label>
+            <label class="linha-check"><input type="checkbox" name="cortes.efeitos.sons"> Sons de impacto e whoosh <span class="sublabel">(impacto nos picos de ação; whoosh em cada emenda do corte de silêncios)</span></label>
+            <label class="linha-check"><input type="checkbox" name="cortes.efeitos.flash"> Flash no momento mais forte <span class="sublabel">(clarão branco rápido)</span></label>
+          </div>
           <label class="linha-check"><input type="checkbox" name="selecao.layoutAuto"> Layout inteligente da cena (2 pessoas empilhadas, gameplay + webcam, tela + apresentador) — desligado = sempre foco no rosto</label>
         </div>
         <p class="dica">O app analisa a cena de cada trecho ao longo do tempo e sugere o layout; você pode trocar por candidato

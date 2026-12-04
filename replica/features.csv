@@ -44,7 +44,7 @@ Capa (thumbnail) com título,publicação,could,NeonClipping,yes,thumb já exist
 Atalho Ctrl+K para buscar projetos,ux,could,reelsaw,no,
 Relatar problema com diagnóstico sem segredos,ux,could,NeonClipping reelsaw,no,
 Avisar modelo de IA que vai sair do ar,ia,could,reelsaw,no,mostrar o modelo atual (Sonnet) é suficiente
-Efeitos: barra de progresso + final em loop + sons de impacto/whoosh/flash,render,could,NeonClipping,no,opcionais por corte
+Efeitos: barra de progresso + final em loop + sons de impacto/whoosh/flash,render,could,NeonClipping,yes,"studio/efeitos.py (NeonClipping, AGPL, uso pessoal) — o app escolhe os momentos sozinho"
 Molduras (post do X / caixa TikTok / Breaking news / cartão arredondado),render,could,NeonClipping,no,visual próprio desenhado do zero
 Exportar para Premiere/DaVinci com jogo e facecam em faixas separadas,publicação,could,NeonClipping,no,XML + SRT; só para edição manual
 GIF de reação a partir do corte,publicação,could,NeonClipping,no,para Discord/X

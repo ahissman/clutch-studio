@@ -148,7 +148,7 @@ def _f(v):
 
 
 def mixar(cfg, pasta, vid, ini, fim, video_entrada, saida, musica_item, offset=0.0, log_arquivo=None, radio=None,
-          manter=None):
+          manter=None, sons=None):
     """Grava `saida` = imagem de `video_entrada` (copiada, sem re-render) + áudio novo:
        voz (faixa do microfone) + jogo (× volumeJogo) + música (× volume, abaixa quando você fala).
     Sem faixas separadas: áudio original + música (sem abaixar na fala — não dá para saber quem é a voz).
@@ -182,7 +182,12 @@ def mixar(cfg, pasta, vid, ini, fim, video_entrada, saida, musica_item, offset=0
             partes.append("[mus][vozsc]sidechaincompress=threshold=0.01:ratio=3:level_sc=3:attack=20:release=450[musd]")
         else:
             partes.append("[vozsc]anullsink;[mus]anull[musd]")
-        partes.append("[voz][jogo][musd]amix=inputs=3:normalize=0:duration=first,alimiter=limit=0.95" + fim_audio)
+        # efeitos: os sons de impacto/whoosh já estão no áudio do vídeo, mas aqui o áudio é refeito das faixas
+        from . import efeitos
+        extra = efeitos.sons([tuple(x) for x in (sons or [])], "mcue")
+        partes += [f for f, _ in extra]
+        partes.append("[voz][jogo][musd]" + "".join(r for _, r in extra)
+                      + f"amix=inputs={3 + len(extra)}:normalize=0:duration=first,alimiter=limit=0.95" + fim_audio)
         entradas = ["-i", video_entrada, "-i", original]
     else:
         partes = [f"[0:a:0]{fmt}[base]", musica,

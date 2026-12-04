@@ -638,6 +638,7 @@ def _processar_corte(cfg, pasta, cp, c, total):
     if audio_final.finalizar(cfg, pasta, vid, ini, fim, final, radio, rot):
         st["audioFinal"] = {"normalizado": audio_final.opcoes(cfg)[0], "radio": len(radio)}
     _sem_silencios(cfg, pasta, cp, st, vid, i, ini, fim, final, rot)
+    _efeitos(cfg, pasta, cp, st, vid, i, ini, fim, final, largura, altura, rot)
     _musica_no_corte(cfg, pasta, c, st, vid, i, ini, fim, final, rot)
     st["final"] = _final_nome(vid, i)
     st["duracao"] = round(proc.duracao_midia(final) or (fim - ini), 1)
@@ -676,6 +677,36 @@ def _zoom_enfase(cfg, pasta, cp, st, vid, i, ini, fim, largura, altura, rot):
     except Exception as e:
         estado.log(f"{rot}: zoom de ênfase desligado neste corte ({str(e)[-160:]})", "aviso")
         return None
+
+
+def _efeitos(cfg, pasta, cp, st, vid, i, ini, fim, final, largura, altura, rot):
+    """Barra de progresso, final em loop, flash e sons (adaptado do NeonClipping, AGPL — uso pessoal).
+    Roda depois do corte de silêncios (tempos do Short final) e antes da música. Nunca derruba o corte."""
+    st.pop("efeitos", None)
+    opc = (cfg.get("cortes") or {}).get("efeitos") or {}
+    if not any(opc.get(k) for k in ("barra", "loop", "sons", "flash")):
+        return
+    from . import efeitos
+    try:
+        sa, sv = _sinais(pasta, vid)
+        dur_total = float(cp.get("duracao") or 0) or float(fim)
+        acao = projeto.curva_acao(sa, sv, dur_total) if (sa or sv) else []
+        manter = (st.get("jumpcut") or {}).get("manter")
+        cues = efeitos.planejar(opc, acao, projeto.ACAO_HOP, float(ini), float(fim) - float(ini), manter)
+        estado.etapa("finalizar", "rodando", f"{rot}: efeitos…")
+        estado.corte(i, detalhe="efeitos…")
+        tmp = final + ".fx.mp4"
+        feitos = efeitos.aplicar(cfg, final, tmp, opc, cues, largura, altura,
+                                 log_arquivo=os.path.join(pasta, "comandos.log"))
+        if not feitos:
+            return
+        os.replace(tmp, final)
+        efeitos.guardar(st, cues, feitos)
+        estado.log(f"{rot}: ✨ efeitos: " + ", ".join(feitos))
+    except estado.Cancelado:
+        raise
+    except Exception as e:
+        estado.log(f"{rot}: não consegui pôr os efeitos ({str(e)[-200:]}) — o Short ficou sem eles", "aviso")
 
 
 def _sem_silencios(cfg, pasta, cp, st, vid, i, ini, fim, final, rot):
@@ -742,7 +773,8 @@ def _musica_no_corte(cfg, pasta, c, st, vid, i, ini, fim, final, rot):
     os.replace(final, sem_musica)
     try:
         info = musica.mixar(cfg, pasta, vid, ini, fim, sem_musica, final, item, offset=sinc["offset"],
-                            log_arquivo=os.path.join(pasta, "comandos.log"), radio=st.get("radio"), manter=manter)
+                            log_arquivo=os.path.join(pasta, "comandos.log"), radio=st.get("radio"), manter=manter,
+                            sons=(st.get("efeitos") or {}).get("sons"))
     except estado.Cancelado:
         os.replace(sem_musica, final)
         raise
