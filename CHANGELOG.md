@@ -3,6 +3,15 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 🟢 Overhaul 7: teste completo + correção da legenda invisível
+
+- Teste de ponta a ponta numa pasta isolada (vídeo de teste por hardlink): 22 candidatos, IA de visão e ranking,
+  2 Shorts renderizados com legenda em português + inglês, música do PC e textos de publicação.
+- **Corrigido (bug antigo)**: o campo de cor do navegador não aceita "sem destaque" e gravava `#000000`; com 1 palavra
+  por vez a palavra saía preta com contorno preto (invisível). Agora destaque da mesma cor do contorno/caixa = sem
+  destaque, e a tela mostra "sem destaque" como branco. Vale também para canais já salvos (o arquivo não é alterado).
+- Player da revisão: "por que esse momento" mostra também o motivo do foco (pico de ação, frase completa).
+
 ## 🟢 Overhaul 6: o seu jeito de editar (sugestões, referências, clipes, aprendizado)
 
 - **Novo vídeo › 1**: "Como é esse vídeo?" — *Gravação longa* ou *Clipes já editados* (tirar o que sobra no começo/fim

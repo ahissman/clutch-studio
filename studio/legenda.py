@@ -108,6 +108,12 @@ def estilo(cfg):
     for k in ("fundo", "brilho"):
         if k in lg:
             base[k] = bool(lg[k])
+    # o campo de cor do navegador não tem "sem cor" e grava #000000: destaque da mesma cor do contorno (ou da
+    # caixa de fundo) deixa a palavra invisível — nesse caso é "sem destaque"
+    dq = str(base.get("corDestaque") or "").upper()
+    if dq and (dq == str(base.get("corContorno") or "").upper()
+               or (base.get("fundo") and dq == str(base.get("fundoCor") or "").upper())):
+        base["corDestaque"] = ""
     return base
 
 

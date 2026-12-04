@@ -885,6 +885,7 @@ function preencherConfig(cfg) {
     if (el.type === "checkbox") el.checked = !!v;
     else if (el.type === "password") { el.placeholder = v || el.placeholder; el.value = ""; }
     else if (el.name === "edicao.referencias") el.value = JSON.stringify(Array.isArray(v) ? v : []);
+    else if (el.name === "legenda.corDestaque" && !v) el.value = "#FFFFFF";   // "sem destaque" (o campo de cor não aceita vazio)
     else el.value = v ?? "";
   }
   carregarMusicas().catch(() => {});   // Clutch Studio: lista de músicas segue a pasta salva
@@ -2009,7 +2010,7 @@ function renderPlayer() {
     (c.scoreIa != null ? ` · IA ${c.scoreIa} / local ${c.scoreLocal}` : ` · local ${c.scoreLocal}`) +
     ({ aprovado: " · ✓ aprovado", rejeitado: " · ✕ rejeitado", renderizando: " · 🎞️ renderizando", pronto: " · ✅ pronto" }[st] || "");
   $("#player-motivos").innerHTML = (c.motivos || []).map((m) => `<span class="badge">${escapa(m)}</span>`).join("");
-  $("#player-porque").textContent = c.motivoIa || c.hook || "";
+  $("#player-porque").textContent = [c.motivoIa || c.hook, c.foco && c.foco.motivo].filter(Boolean).join(" · ");   // Overhaul 6
   const podeDecidir = !["renderizando", "pronto"].includes(st);
   $("#player-aprovar").disabled = !podeDecidir;
   $("#player-rejeitar").disabled = !podeDecidir;
