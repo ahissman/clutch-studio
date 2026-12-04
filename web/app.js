@@ -1536,6 +1536,7 @@ async function carregarHistorico() {
   itens.forEach((it, idx) => {
     const el = document.createElement("article");
     el.className = "hist-item";
+    el.dataset.pasta = it.pasta;              // Ctrl+K rola até aqui
     el.style.setProperty("--i", idx);
     const pasta = escapa(it.pasta);
     const prontos = (it.cortes || []).filter((c) => c.final).length;
@@ -1567,6 +1568,76 @@ async function carregarHistorico() {
     lista.appendChild(el);
   });
 }
+
+/* ─────────────── relatar problema ─────────────── */
+$("#btn-diagnostico").addEventListener("click", async (e) => {
+  const b = e.currentTarget;
+  b.disabled = true;
+  const r = await post("/api/diagnostico", {});
+  b.disabled = false;
+  if (r.erro) return toast(r.erro);
+  toast("Diagnóstico pronto (abri para você) — confira antes de mandar para alguém.");
+});
+
+/* ─────────────── Ctrl+K: ir direto para um vídeo ─────────────── */
+(() => {
+  const modal = document.createElement("div");
+  modal.id = "modal-ctrlk";
+  modal.className = "modal";
+  modal.hidden = true;
+  modal.innerHTML = `<div class="modal-caixa ctrlk-caixa" role="dialog" aria-label="Ir para um vídeo">
+      <input id="ctrlk-busca" placeholder="buscar vídeo ou Short pelo nome…  (Enter abre · Esc fecha)" autocomplete="off">
+      <div id="ctrlk-lista" class="ctrlk-lista"></div></div>`;
+  document.body.appendChild(modal);
+  let itens = [], sel = 0;
+  const render = () => {
+    const q = $("#ctrlk-busca").value.trim().toLowerCase();
+    const achados = itens.filter((it) => !q || it.busca.includes(q)).slice(0, 12);
+    sel = Math.min(sel, Math.max(0, achados.length - 1));
+    $("#ctrlk-lista").innerHTML = achados.length ? achados.map((it, k) =>
+      `<button type="button" class="ctrlk-item${k === sel ? " sel" : ""}" data-k="${k}"><b>${escapa(it.titulo)}</b><span class="dica">${escapa(it.sub)}</span></button>`).join("")
+      : `<div class="dica">nada com esse nome</div>`;
+    return achados;
+  };
+  const ir = (it) => {
+    if (!it) return;
+    modal.hidden = true;
+    if (it.revisar) { candPastaAtual = it.pasta; irParaAba("candidatos"); return; }
+    irParaAba("historico");
+    setTimeout(() => {
+      const alvo = document.querySelector(`.hist-item[data-pasta="${CSS.escape(it.pasta)}"]`);
+      if (alvo) { alvo.scrollIntoView({ behavior: "smooth", block: "start" }); alvo.classList.add("destaque"); setTimeout(() => alvo.classList.remove("destaque"), 1800); }
+    }, 400);
+  };
+  const abrir = async () => {
+    const r = await getJson("/api/historico").catch(() => ({ itens: [] }));
+    itens = (r.itens || []).map((it) => {
+      const prontos = (it.cortes || []).filter((c) => c.final).length;
+      const aguardando = it.projeto && it.projeto.status === "aguardando_aprovacao";
+      return { pasta: it.pasta, titulo: it.titulo || it.pasta, revisar: aguardando,
+               sub: `${formataPasta(it.pasta)} · ${prontos} Short(s)${aguardando ? " · ⏸ aguardando você no Revisar" : ""}`,
+               busca: [it.titulo, it.pasta, ...(it.cortes || []).map((c) => c.titulo)].join(" ").toLowerCase() };
+    });
+    sel = 0;
+    modal.hidden = false;
+    $("#ctrlk-busca").value = "";
+    render();
+    $("#ctrlk-busca").focus();
+  };
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); modal.hidden ? abrir() : (modal.hidden = true); return; }
+    if (modal.hidden) return;
+    if (e.key === "Escape") { modal.hidden = true; return; }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sel = Math.max(0, sel + (e.key === "ArrowDown" ? 1 : -1)); render(); }
+    if (e.key === "Enter") { e.preventDefault(); ir(render()[sel]); }
+  });
+  modal.addEventListener("input", () => { sel = 0; render(); });
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) { modal.hidden = true; return; }
+    const b = e.target.closest(".ctrlk-item");
+    if (b) ir(render()[+b.dataset.k]);
+  });
+})();
 
 /* ─────────────── lixeira com desfazer ─────────────── */
 async function carregarLixeira() {

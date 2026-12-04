@@ -1238,6 +1238,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"erro": "este Short ainda não tem a pasta organizada"})
                 _abrir_no_sistema(alvo)
                 return self._json({"ok": True})
+            if rota == "/api/diagnostico":              # Relatar problema: .txt sem segredos, nada é enviado
+                from studio import diagnostico
+                caminho = diagnostico.gerar(config.carregar())
+                _abrir_no_sistema(caminho)
+                return self._json({"ok": True, "caminho": caminho})
             if rota == "/api/extras":                   # Prontos: .srt, GIF de reação, pacote Premiere/DaVinci
                 corpo = self._ler_corpo()
                 cfg = config.carregar()
