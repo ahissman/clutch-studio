@@ -49,6 +49,7 @@ PADRAO = {
         "palavrasEvitar": "",         # palavras a evitar: o card ganha a etiqueta "Conferir antes de postar"
     },
     # Overhaul 6: como é o vídeo e como você quer a edição (passo 1 do Novo vídeo)
+    "vinheta": {"intro": "", "outro": ""},   # vídeos curtos no começo/fim de cada Short (caminho no PC)
     "marca": {                        # marca d'água: texto (vazio = @nome do canal) ou logo PNG
         "ativa": False, "texto": "", "logo": "", "posicao": "te", "tamanho": 16, "opacidade": 70,
     },
@@ -71,6 +72,7 @@ PADRAO = {
         "efeitos": {"barra": False, "loop": False, "sons": False, "flash": False},   # NeonClipping (AGPL, uso pessoal)
         # palavrão: bip no áudio, *** na legenda e facecam desfocada na hora (protege a monetização)
         "censura": {"bip": False, "mascarar": False, "desfocar": False, "extras": ""},
+        "moldura": {"tipo": "nenhuma", "texto": ""},   # nenhuma | post | noticia | cartao
         "render": "rapido",           # Clutch Studio Etapa 6: rapido = NVENC na RTX (x264 se não houver) | qualidade = x264 slow CRF 17
     },
     "legenda": {
@@ -500,6 +502,12 @@ def atualizar(parcial, canal_id=None):
         ef = c.get("efeitos") if isinstance(c.get("efeitos"), dict) else {}
         c["efeitos"] = {k: bool(ef.get(k, False)) for k in ("barra", "loop", "sons", "flash")}
         cs = c.get("censura") if isinstance(c.get("censura"), dict) else {}
+        mo = c.get("moldura") if isinstance(c.get("moldura"), dict) else {}
+        c["moldura"] = {"tipo": mo.get("tipo") if mo.get("tipo") in ("nenhuma", "post", "noticia", "cartao") else "nenhuma",
+                        "texto": str(mo.get("texto") or "")[:90]}
+        vn = novo.setdefault("vinheta", {})
+        for k in ("intro", "outro"):
+            vn[k] = str(vn.get(k) or "").strip()[:400]
         c["censura"] = {"bip": bool(cs.get("bip", False)), "mascarar": bool(cs.get("mascarar", False)),
                         "desfocar": bool(cs.get("desfocar", False)), "extras": str(cs.get("extras") or "")[:600]}
         try:

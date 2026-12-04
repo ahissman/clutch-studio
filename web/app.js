@@ -1326,8 +1326,9 @@ window.abrirArquivo = (pasta, nome) => post("/api/abrir-arquivo", { pasta, nome 
 /* ═════════════════════════ navegador de arquivos ══════════════════════════ */
 let navPasta = "";
 let navTipo = "video";
+let navDestino = null;     // campo do formulário que recebe o arquivo escolhido (vinheta de intro/outro)
 async function abrirNavegador(pasta, tipo) {
-  if (tipo) navTipo = tipo;
+  if (tipo) { navTipo = tipo; navDestino = null; }
   const modal = $("#modal-arquivos");
   modal.hidden = false;
   const r = await getJson("/api/arquivos?pasta=" + encodeURIComponent(pasta || "") + "&tipo=" + navTipo).catch(() => null);
@@ -1360,6 +1361,7 @@ async function abrirNavegador(pasta, tipo) {
     el.className = "nav-item";
     el.innerHTML = `<span class="icone">${{ audio: "🎵", imagem: "🖼️" }[navTipo] || "🎬"}</span><span class="nome">${escapa(a.nome)}</span><span class="tam">${a.tamanhoMB} MB</span>`;
     el.onclick = () => {
+      if (navDestino) { modal.hidden = true; F().elements[navDestino].value = a.caminho; marcarSujo(); toast(`Vinheta escolhida: ${a.nome}`); navDestino = null; return; }
       if (navTipo === "audio") { modal.hidden = true; importarMusica(a.caminho); return; }
       if (navTipo === "imagem") { modal.hidden = true; F().elements["marca.logo"].value = a.caminho; marcarSujo(); desenharLegenda(); toast("Logo escolhido — ele entra no lugar do texto."); return; }
       $("#entrada-arquivo").value = a.caminho;
@@ -1375,6 +1377,10 @@ async function abrirNavegador(pasta, tipo) {
 let navPastaMusica = "";
 $("#btn-marca-logo").addEventListener("click", () => abrirNavegador("", "imagem"));
 $("#btn-marca-tirar-logo").addEventListener("click", () => { F().elements["marca.logo"].value = ""; marcarSujo(); desenharLegenda(); });
+["intro", "outro"].forEach((k) => {
+  $(`#btn-vinheta-${k}`).addEventListener("click", () => { abrirNavegador("", "video"); navDestino = `vinheta.${k}`; });
+  $(`#btn-vinheta-${k}-tirar`).addEventListener("click", () => { F().elements[`vinheta.${k}`].value = ""; marcarSujo(); });
+});
 $("#btn-escolher-arquivo").addEventListener("click", () => abrirNavegador(navTipo === "video" ? navPasta : "", "video"));
 $("#modal-fechar").addEventListener("click", () => { $("#modal-arquivos").hidden = true; });
 $("#modal-arquivos").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.hidden = true; });

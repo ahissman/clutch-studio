@@ -493,6 +493,33 @@
               <input name="cortes.censura.extras" maxlength="600" placeholder="ex.: otário, lixo">
             </label>
           </div>
+          <div class="efeitos-caixa">
+            <b>🖼️ Moldura</b> <span class="sublabel">(visual em volta do vídeo — o texto vazio usa o título do corte)</span>
+            <div class="grade">
+              <label>Estilo
+                <select name="cortes.moldura.tipo">
+                  <option value="nenhuma">sem moldura</option>
+                  <option value="post">post de rede social (nome + texto em cima)</option>
+                  <option value="noticia">notícia urgente (faixa vermelha)</option>
+                  <option value="cartao">cartão arredondado (vídeo menor, fundo desfocado)</option>
+                </select>
+              </label>
+              <label>Texto da moldura <input name="cortes.moldura.texto" maxlength="90" placeholder="(vazio = título do corte)"></label>
+            </div>
+          </div>
+          <div class="efeitos-caixa">
+            <b>🎬 Vinheta</b> <span class="sublabel">(um vídeo seu no começo e/ou no fim de cada Short — curtinho, 1–3 s; conta no tempo do Short)</span>
+            <div class="linha-botoes">
+              <input name="vinheta.intro" placeholder="intro (vídeo do começo)" readonly style="flex:1;min-width:200px">
+              <button type="button" id="btn-vinheta-intro" class="secundario">📂 Escolher…</button>
+              <button type="button" id="btn-vinheta-intro-tirar" class="link">tirar</button>
+            </div>
+            <div class="linha-botoes">
+              <input name="vinheta.outro" placeholder="outro (vídeo do fim)" readonly style="flex:1;min-width:200px">
+              <button type="button" id="btn-vinheta-outro" class="secundario">📂 Escolher…</button>
+              <button type="button" id="btn-vinheta-outro-tirar" class="link">tirar</button>
+            </div>
+          </div>
           <label class="linha-check"><input type="checkbox" name="selecao.layoutAuto"> Layout inteligente da cena (2 pessoas empilhadas, gameplay + webcam, tela + apresentador) — desligado = sempre foco no rosto</label>
         </div>
         <p class="dica">O app analisa a cena de cada trecho ao longo do tempo e sugere o layout; você pode trocar por candidato

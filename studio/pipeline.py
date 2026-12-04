@@ -646,7 +646,9 @@ def _processar_corte(cfg, pasta, cp, c, total):
     _sem_silencios(cfg, pasta, cp, st, vid, i, ini, fim, final, rot)
     _censura(cfg, pasta, st, vid, i, ini, fim, final, largura, altura, rot)
     _efeitos(cfg, pasta, cp, st, vid, i, ini, fim, final, largura, altura, rot)
+    _moldura(cfg, pasta, c, st, i, final, largura, altura, rot)
     _musica_no_corte(cfg, pasta, c, st, vid, i, ini, fim, final, rot)
+    _vinheta(cfg, pasta, st, i, final, largura, altura, rot)
     st["final"] = _final_nome(vid, i)
     st["duracao"] = round(proc.duracao_midia(final) or (fim - ini), 1)
     st["thumb"] = _thumb(pasta, st["final"], i)
@@ -714,6 +716,54 @@ def _efeitos(cfg, pasta, cp, st, vid, i, ini, fim, final, largura, altura, rot):
         raise
     except Exception as e:
         estado.log(f"{rot}: não consegui pôr os efeitos ({str(e)[-200:]}) — o Short ficou sem eles", "aviso")
+
+
+def _moldura(cfg, pasta, c, st, i, final, largura, altura, rot):
+    """Moldura (post, notícia, cartão) por cima do Short, antes da música. Nunca derruba o corte."""
+    st.pop("moldura", None)
+    from . import moldura
+    if not moldura.opcoes(cfg)[0]:
+        return
+    try:
+        estado.corte(i, detalhe="moldura…")
+        tmp = final + ".mold.mp4"
+        canal = str((cfg.get("canal") or {}).get("nome") or "")
+        feito = moldura.aplicar(cfg, pasta, final, tmp, c.get("title") or "", canal, largura, altura,
+                                log_arquivo=os.path.join(pasta, "comandos.log"))
+        if feito:
+            os.replace(tmp, final)
+            st["moldura"] = feito
+            estado.log(f"{rot}: 🖼️ moldura: {feito}")
+    except estado.Cancelado:
+        raise
+    except Exception as e:
+        estado.log(f"{rot}: não consegui pôr a moldura ({str(e)[-200:]}) — o Short ficou sem ela", "aviso")
+
+
+def _vinheta(cfg, pasta, st, i, final, largura, altura, rot):
+    """Intro/outro: entra no fim de tudo, nas duas versões (com e sem música). Nunca derruba o corte."""
+    st.pop("vinheta", None)
+    v = cfg.get("vinheta") or {}
+    if not (v.get("intro") or v.get("outro")):
+        return
+    from . import moldura
+    try:
+        estado.corte(i, detalhe="vinheta…")
+        feitos = []
+        for nome in [final] + ([os.path.join(pasta, st["semMusica"])] if st.get("semMusica") else []):
+            if not os.path.exists(nome):
+                continue
+            tmp = nome + ".vin.mp4"
+            feitos = moldura.com_vinheta(cfg, nome, tmp, largura, altura, log_arquivo=os.path.join(pasta, "comandos.log"))
+            if feitos:
+                os.replace(tmp, nome)
+        if feitos:
+            st["vinheta"] = feitos
+            estado.log(f"{rot}: 🎬 vinheta: " + " + ".join(feitos))
+    except estado.Cancelado:
+        raise
+    except Exception as e:
+        estado.log(f"{rot}: não consegui pôr a vinheta ({str(e)[-200:]}) — o Short ficou sem ela", "aviso")
 
 
 def _censura(cfg, pasta, st, vid, i, ini, fim, final, largura, altura, rot):
