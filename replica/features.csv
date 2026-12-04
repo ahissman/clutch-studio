@@ -17,10 +17,10 @@ Escolher trechos de um vídeo longo numa linha do tempo,entrada,should,reelsaw N
 Modo rápido: baixar só o áudio primeiro,entrada,should,NeonClipping,no,link longo do YouTube
 Aprender com estrelas/decisões e mostrar o que aprendeu,aprendizado,should,NeonClipping reelsaw,yes,Etapa 10 (pesos); ampliar para legenda música layout duração
 Registro de decisões que sobrevive ao projeto apagado,aprendizado,should,reelsaw,yes,historico_decisoes.json na pasta base
-Remover "é/hã" e silêncios longos (jump cut),edição,should,ClipForge reelsaw,no,usar tempos de palavra do Whisper
+"Remover ""é/hã"" e silêncios longos (jump cut)",edição,should,ClipForge reelsaw,yes,"studio/jumpcut.py (adaptado do ClipForge, MIT) — só onde o jogo está parado"
 Mistura de momentos: equilibrado / ação / falas,seleção,should,NeonClipping,no,vira escolha simples no Novo vídeo
 Ajustar um corte pronto sem refazer tudo,edição,should,NeonClipping reelsaw,yes,Ajustar (E) + re-render
-Aplicar estilo a todos os cortes do vídeo,edição,should,NeonClipping reelsaw,no,botão "usar em todos"
+Aplicar estilo a todos os cortes do vídeo,edição,should,NeonClipping reelsaw,no,"botão ""usar em todos"""
 Fade de entrada/saída e transições,render,should,reelsaw ClipForge,yes,compilado tem corte/flash/escurecer
 Música de fundo que abaixa na voz,áudio,should,todos,yes,musica.py com sidechain
 Compilados por tema,compilado,should,NeonClipping (timeline),yes,Etapa 8

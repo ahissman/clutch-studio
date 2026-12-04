@@ -462,6 +462,8 @@
               <option value="16:9">16:9 — sem recorte, só aparar (1920×1080)</option>
             </select>
           </label>
+          <label class="linha-check"><input type="checkbox" name="cortes.tirarSilencios"> ✂️ Tirar silêncios longos de dentro do corte (jump cut) <span class="sublabel">(só onde você fica calado E o jogo está parado; tira também os “hã” do áudio)</span></label>
+          <label class="sublabel-campo" data-cond="silencios">Cortar pausas maiores que (s) <input type="number" name="cortes.pausaMax" min="0.4" max="3" step="0.05" style="width:80px"> <span class="sublabel">0,75 = ritmo rápido · 1,5 = só os silêncios bem longos</span></label>
           <label class="linha-check"><input type="checkbox" name="selecao.layoutAuto"> Layout inteligente da cena (2 pessoas empilhadas, gameplay + webcam, tela + apresentador) — desligado = sempre foco no rosto</label>
         </div>
         <p class="dica">O app analisa a cena de cada trecho ao longo do tempo e sugere o layout; você pode trocar por candidato

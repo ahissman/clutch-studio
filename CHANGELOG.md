@@ -3,6 +3,17 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 🟢 Corte de silêncios (jump cut)
+
+- **Novo vídeo › 3 · Cortes**: "✂️ Tirar silêncios longos de dentro do corte" + "Cortar pausas maiores que (s)" (padrão 0,75).
+  Desligado por padrão.
+- Pausa longa da sua fala vira 0,15 s, e o "hã/ahn/hum" sai também do **áudio** — mas **só onde o jogo está parado**
+  (sem impacto, clarão, grito ou risada): calado no meio de uma perseguição continua no Short.
+- Roda no Short já legendado (legenda continua sincronizada) e antes da música (a música não fica picotada; voz e jogo
+  seguem os trechos mantidos). Se falhar, o Short fica com as pausas e o log avisa.
+- Código adaptado de **ClipForge** (`backend/app/pipeline/fillers.py`, MIT, © 2026 Lunar0769) — aviso de licença
+  em `studio/jumpcut.py`.
+
 ## 🟢 Overhaul 8: checagem do sistema, armazenamento e erros em linguagem simples
 
 - **Chip "sistema" no topo** (verde ✔ / amarelo ⚠ / vermelho ✖): leva a **Programa › Checagem do sistema**, que mostra

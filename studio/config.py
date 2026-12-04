@@ -60,6 +60,8 @@ PADRAO = {
         "por10min": 2,
         "rosto": True,                # False = corte fixo no centro (rápido)
         "plataformas": ["shorts", "tiktok", "reels"],   # Overhaul 4: zonas seguras da legenda e tempos sugeridos
+        "tirarSilencios": False,      # jump cut: tira pausas longas da fala onde o jogo está parado
+        "pausaMax": 0.75,             # pausa maior que isso (s) é cortada (fica 0,15 s)
         "render": "rapido",           # Clutch Studio Etapa 6: rapido = NVENC na RTX (x264 se não houver) | qualidade = x264 slow CRF 17
     },
     "legenda": {
@@ -476,6 +478,11 @@ def atualizar(parcial, canal_id=None):
         c["por10min"] = _int(c.get("por10min"), 2, 1, 10)
         c["rosto"] = bool(c.get("rosto", True))
         c["render"] = c.get("render") if c.get("render") in ("rapido", "qualidade") else "rapido"
+        c["tirarSilencios"] = bool(c.get("tirarSilencios", False))
+        try:
+            c["pausaMax"] = round(max(0.4, min(3.0, float(c.get("pausaMax") or 0.75))), 2)
+        except (TypeError, ValueError):
+            c["pausaMax"] = 0.75
         pl = c.get("plataformas")
         if isinstance(pl, str):
             pl = [x for x in pl.split(",") if x]

@@ -147,16 +147,19 @@ def _f(v):
     return f"{float(v):.3f}"
 
 
-def mixar(cfg, pasta, vid, ini, fim, video_entrada, saida, musica_item, offset=0.0, log_arquivo=None, radio=None):
+def mixar(cfg, pasta, vid, ini, fim, video_entrada, saida, musica_item, offset=0.0, log_arquivo=None, radio=None,
+          manter=None):
     """Grava `saida` = imagem de `video_entrada` (copiada, sem re-render) + áudio novo:
        voz (faixa do microfone) + jogo (× volumeJogo) + música (× volume, abaixa quando você fala).
     Sem faixas separadas: áudio original + música (sem abaixar na fala — não dá para saber quem é a voz).
     `offset` = de que segundo da música começar (a Parte 3, sincronia, escolhe esse número).
     Etapa 7: `radio` = trechos com música de rádio no som do jogo (abaixados/silenciados) e, com
-    "Igualar o volume" ligado, loudnorm no fim (-14 LUFS)."""
-    from . import audio_final
+    "Igualar o volume" ligado, loudnorm no fim (-14 LUFS).
+    `manter` = trechos que ficaram depois do corte de silêncios (voz e jogo seguem o vídeo; a música não picota)."""
+    from . import audio_final, jumpcut
     m = (cfg or {}).get("musica") or {}
-    dur = max(1.0, float(fim) - float(ini))
+    dur = max(1.0, jumpcut.duracao(manter, float(fim) - float(ini)))
+    sel = jumpcut.filtro_audio(manter)
     vol_m = max(0, min(100, int(m.get("volume", 25)))) / 100.0
     vol_j = max(0, min(100, int(m.get("volumeJogo", 100)))) / 100.0
     fx = faixas.ler(pasta, vid)
@@ -171,8 +174,8 @@ def mixar(cfg, pasta, vid, ini, fim, video_entrada, saida, musica_item, offset=0
     musica = (f"[2:a]atrim=start={_f(offset)},asetpts=PTS-STARTPTS,{fmt},atrim=end={_f(dur)},"
               f"volume={_f(vol_m)},afade=t=in:d=0.4,afade=t=out:st={_f(fade_out)}:d=1.5[mus]")
     if separado:
-        partes = [f"[1:a:{int(fx['voz']) - 1}]{corte},asplit=2[voz][vozsc]",
-                  f"[1:a:{int(fx['jogo']) - 1}]{corte},volume={_f(vol_j)}{audio_final.filtro_jogo(cfg, radio)}[jogo]", musica]
+        partes = [f"[1:a:{int(fx['voz']) - 1}]{corte}{sel},asplit=2[voz][vozsc]",
+                  f"[1:a:{int(fx['jogo']) - 1}]{corte},volume={_f(vol_j)}{audio_final.filtro_jogo(cfg, radio)}{sel}[jogo]", musica]
         if m.get("abaixarNaFala", True):
             # sidechain: quando a SUA voz toca, a música desce ~10–15 dB (calibrado no clipe de 19/11: fala normal
             # rms 0,02–0,07 na faixa do microfone) e volta em ~0,5 s depois que você para

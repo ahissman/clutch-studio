@@ -1200,6 +1200,7 @@ function atualizarCondicionais() {
     "faixas-manual": v("audio.faixas") === "manual",
     musica: !!v("musica.ativa"),
     "leg-fundo": !!v("legenda.fundo"),
+    silencios: !!v("cortes.tirarSilencios"),
     "musica-pasta": v("musica.fonte") === "pasta",
     "musica-youtube": v("musica.fonte") === "youtube",
   };

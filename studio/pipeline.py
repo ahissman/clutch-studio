@@ -634,6 +634,7 @@ def _processar_corte(cfg, pasta, cp, c, total):
     st["radio"] = radio
     if audio_final.finalizar(cfg, pasta, vid, ini, fim, final, radio, rot):
         st["audioFinal"] = {"normalizado": audio_final.opcoes(cfg)[0], "radio": len(radio)}
+    _sem_silencios(cfg, pasta, cp, st, vid, i, ini, fim, final, rot)
     _musica_no_corte(cfg, pasta, c, st, vid, i, ini, fim, final, rot)
     st["final"] = _final_nome(vid, i)
     st["duracao"] = round(proc.duracao_midia(final) or (fim - ini), 1)
@@ -646,6 +647,38 @@ def _processar_corte(cfg, pasta, cp, c, total):
     estado.etapa("finalizar", "ok", f"{rot} ✓ {st['final']}")
     estado.corte(i, status="ok", detalhe="", final=st["final"], thumb=st["thumb"], duracao=st["duracao"],
                  layout=st.get("layout"), formato=st.get("formato"), t=int(dt.datetime.now().timestamp()))
+
+
+def _sem_silencios(cfg, pasta, cp, st, vid, i, ini, fim, final, rot):
+    """Jump cut (adaptado do ClipForge, MIT): tira as pausas longas da fala e os "hã" — só onde o jogo também
+    está parado. Roda no Short já legendado (a legenda vai junto) e ANTES da música (ela não fica picotada).
+    Nunca derruba o corte: se falhar, o Short fica como estava."""
+    st.pop("jumpcut", None)
+    ct = cfg.get("cortes") or {}
+    if not ct.get("tirarSilencios"):
+        return
+    from . import jumpcut
+    try:
+        sa, sv = _sinais(pasta, vid)
+        dur_total = float(cp.get("duracao") or 0) or float(fim)
+        acao = projeto.curva_acao(sa, sv, dur_total) if (sa or sv) else []
+        words = jumpcut.palavras(pasta, vid, i, ini, fim)
+        manter, economia = jumpcut.detectar(words, float(fim) - float(ini), acao, projeto.ACAO_HOP, float(ini),
+                                            pausa_max=float(ct.get("pausaMax") or jumpcut.PAUSA_MAX))
+        if economia < jumpcut.MINIMO_ECONOMIA:
+            estado.log(f"{rot}: sem pausas longas para tirar ✓")
+            return
+        estado.etapa("finalizar", "rodando", f"{rot}: tirando {economia:.1f} s de silêncio…")
+        estado.corte(i, detalhe="tirando silêncios…")
+        tmp = final + ".jc.mp4"
+        jumpcut.aplicar(cfg, final, tmp, manter, log_arquivo=os.path.join(pasta, "comandos.log"))
+        os.replace(tmp, final)
+        st["jumpcut"] = {"manter": manter, "economia": economia, "pausas": len(manter) - 1}
+        estado.log(f"{rot}: ✂️ tirei {economia:.1f} s de silêncio ({len(manter) - 1} pausa(s), só onde o jogo estava parado)")
+    except estado.Cancelado:
+        raise
+    except Exception as e:
+        estado.log(f"{rot}: não consegui tirar os silêncios ({str(e)[-200:]}) — o Short ficou com as pausas", "aviso")
 
 
 def _musica_no_corte(cfg, pasta, c, st, vid, i, ini, fim, final, rot):
@@ -669,13 +702,18 @@ def _musica_no_corte(cfg, pasta, c, st, vid, i, ini, fim, final, rot):
     # parte 3: de que segundo a música começa (drop no momento mais forte, ou só fundo)
     sa, sv = _sinais(pasta, vid)
     analise = musica.analisar_batida(cfg, item["caminho"])
-    sinc = musica.plano_sincronia(cfg, analise, musica.pico_do_corte(sa, sv, ini, fim), fim - ini)
+    manter = (st.get("jumpcut") or {}).get("manter")
+    pico = musica.pico_do_corte(sa, sv, ini, fim)
+    if manter:
+        from . import jumpcut
+        pico = (round(jumpcut.mapear(pico[0], manter), 2),) + tuple(pico[1:])
+    sinc = musica.plano_sincronia(cfg, analise, pico, jumpcut.duracao(manter, fim - ini) if manter else fim - ini)
     estado.etapa("finalizar", "rodando", f"{rot}: colocando a música ({item['nome']})…")
     sem_musica = os.path.join(pasta, musica.nome_sem_musica(vid, i))
     os.replace(final, sem_musica)
     try:
         info = musica.mixar(cfg, pasta, vid, ini, fim, sem_musica, final, item, offset=sinc["offset"],
-                            log_arquivo=os.path.join(pasta, "comandos.log"), radio=st.get("radio"))
+                            log_arquivo=os.path.join(pasta, "comandos.log"), radio=st.get("radio"), manter=manter)
     except estado.Cancelado:
         os.replace(sem_musica, final)
         raise
