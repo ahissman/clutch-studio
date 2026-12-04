@@ -234,8 +234,14 @@ def montar_ass(cfg, words, largura=1080, altura=1920, topo=None, traducao=None):
     if lg.get("tirarVicios", True):           # Overhaul 6: "hã", "ahn", "hum", "éé"… não viram legenda
         words = [w for w in words if not VICIOS.match(re.sub(r"[^\wáéíóúâêôãõç]", "", str(w.get("word") or "").lower()))]
 
+    from . import censura
+    mascara = censura.opcoes(cfg)["mascarar"]
+    extras = censura.extras_de(cfg) if mascara else ()
+
     def txt(w):
         t = _limpo(w.get("word"))
+        if mascara:                              # palavrão vira "p****" na legenda
+            t = censura.mascarar(t, extras)
         t = t.upper() if est.get("maiusculas") else t
         em = _emoji_de(t, nivel) if nivel != "sem" else ""
         return t, em

@@ -148,7 +148,7 @@ def _f(v):
 
 
 def mixar(cfg, pasta, vid, ini, fim, video_entrada, saida, musica_item, offset=0.0, log_arquivo=None, radio=None,
-          manter=None, sons=None):
+          manter=None, sons=None, bip=None):
     """Grava `saida` = imagem de `video_entrada` (copiada, sem re-render) + áudio novo:
        voz (faixa do microfone) + jogo (× volumeJogo) + música (× volume, abaixa quando você fala).
     Sem faixas separadas: áudio original + música (sem abaixar na fala — não dá para saber quem é a voz).
@@ -174,7 +174,8 @@ def mixar(cfg, pasta, vid, ini, fim, video_entrada, saida, musica_item, offset=0
     musica = (f"[2:a]atrim=start={_f(offset)},asetpts=PTS-STARTPTS,{fmt},atrim=end={_f(dur)},"
               f"volume={_f(vol_m)},afade=t=in:d=0.4,afade=t=out:st={_f(fade_out)}:d=1.5[mus]")
     if separado:
-        partes = [f"[1:a:{int(fx['voz']) - 1}]{corte}{sel},asplit=2[voz][vozsc]",
+        from . import censura   # palavrão: a voz é refeita da faixa do microfone → silenciar de novo aqui
+        partes = [f"[1:a:{int(fx['voz']) - 1}]{corte}{sel}{censura.filtro_voz(bip or [])},asplit=2[voz][vozsc]",
                   f"[1:a:{int(fx['jogo']) - 1}]{corte},volume={_f(vol_j)}{audio_final.filtro_jogo(cfg, radio)}{sel}[jogo]", musica]
         if m.get("abaixarNaFala", True):
             # sidechain: quando a SUA voz toca, a música desce ~10–15 dB (calibrado no clipe de 19/11: fala normal
@@ -184,7 +185,7 @@ def mixar(cfg, pasta, vid, ini, fim, video_entrada, saida, musica_item, offset=0
             partes.append("[vozsc]anullsink;[mus]anull[musd]")
         # efeitos: os sons de impacto/whoosh já estão no áudio do vídeo, mas aqui o áudio é refeito das faixas
         from . import efeitos
-        extra = efeitos.sons([tuple(x) for x in (sons or [])], "mcue")
+        extra = efeitos.sons([tuple(x) for x in (sons or [])], "mcue") + censura.sons_bip(bip or [], "mbip")
         partes += [f for f, _ in extra]
         partes.append("[voz][jogo][musd]" + "".join(r for _, r in extra)
                       + f"amix=inputs={3 + len(extra)}:normalize=0:duration=first,alimiter=limit=0.95" + fim_audio)

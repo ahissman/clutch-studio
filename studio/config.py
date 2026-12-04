@@ -46,6 +46,7 @@ PADRAO = {
         "formato": "9:16",            # 9:16 | 1:1 | 4:5 | 16:9 — formato padrão dos cortes (fase E)
         "jogo": "generico",           # Clutch Studio (Etapa 2): id do perfil em perfis/<id>.json
         "palavrasOuro": "",           # Overhaul 6: palavras que valem ouro nos títulos/descrições do jogo
+        "palavrasEvitar": "",         # palavras a evitar: o card ganha a etiqueta "Conferir antes de postar"
     },
     # Overhaul 6: como é o vídeo e como você quer a edição (passo 1 do Novo vídeo)
     "marca": {                        # marca d'água: texto (vazio = @nome do canal) ou logo PNG
@@ -68,6 +69,8 @@ PADRAO = {
         "zoomEnfase": False,          # zoom curto nas palavras fortes e picos de ação
         "zoomForca": 10,              # % do zoom (5–15)
         "efeitos": {"barra": False, "loop": False, "sons": False, "flash": False},   # NeonClipping (AGPL, uso pessoal)
+        # palavrão: bip no áudio, *** na legenda e facecam desfocada na hora (protege a monetização)
+        "censura": {"bip": False, "mascarar": False, "desfocar": False, "extras": ""},
         "render": "rapido",           # Clutch Studio Etapa 6: rapido = NVENC na RTX (x264 se não houver) | qualidade = x264 slow CRF 17
     },
     "legenda": {
@@ -496,6 +499,9 @@ def atualizar(parcial, canal_id=None):
         mc["opacidade"] = _int(mc.get("opacidade"), 70, 20, 100)
         ef = c.get("efeitos") if isinstance(c.get("efeitos"), dict) else {}
         c["efeitos"] = {k: bool(ef.get(k, False)) for k in ("barra", "loop", "sons", "flash")}
+        cs = c.get("censura") if isinstance(c.get("censura"), dict) else {}
+        c["censura"] = {"bip": bool(cs.get("bip", False)), "mascarar": bool(cs.get("mascarar", False)),
+                        "desfocar": bool(cs.get("desfocar", False)), "extras": str(cs.get("extras") or "")[:600]}
         try:
             c["pausaMax"] = round(max(0.4, min(3.0, float(c.get("pausaMax") or 0.75))), 2)
         except (TypeError, ValueError):
@@ -603,6 +609,7 @@ def atualizar(parcial, canal_id=None):
                              for r in (refs if isinstance(refs, list) else []) if isinstance(r, dict) and str(r.get("url") or "").strip()][:8]
         ed["descricao"] = str(ed.get("descricao") or "")[:2000]
         novo["canal"]["palavrasOuro"] = str(novo["canal"].get("palavrasOuro") or "")[:600]
+        novo["canal"]["palavrasEvitar"] = str(novo["canal"].get("palavrasEvitar") or "")[:600]
         c2 = novo["canal"]
         c2["formato"] = c2.get("formato") if c2.get("formato") in ("9:16", "1:1", "4:5", "16:9") else "9:16"
         from . import perfis   # Clutch Studio (Etapa 2): jogo inexistente volta para o genérico

@@ -473,6 +473,15 @@
             <label class="linha-check"><input type="checkbox" name="cortes.efeitos.sons"> Sons de impacto e whoosh <span class="sublabel">(impacto nos picos de ação; whoosh em cada emenda do corte de silêncios)</span></label>
             <label class="linha-check"><input type="checkbox" name="cortes.efeitos.flash"> Flash no momento mais forte <span class="sublabel">(clarão branco rápido)</span></label>
           </div>
+          <div class="efeitos-caixa">
+            <b>🤐 Palavrão</b> <span class="sublabel">(protege a monetização — usa o tempo de cada palavra da transcrição)</span>
+            <label class="linha-check"><input type="checkbox" name="cortes.censura.bip"> Bip no palavrão <span class="sublabel">(a sua voz some e entra um “piii”; o som do jogo continua)</span></label>
+            <label class="linha-check"><input type="checkbox" name="cortes.censura.mascarar"> Esconder na legenda <span class="sublabel">(“porra” vira “p****”)</span></label>
+            <label class="linha-check"><input type="checkbox" name="cortes.censura.desfocar"> Desfocar a facecam na hora <span class="sublabel">(só nos layouts com a sua câmera: gameplay + webcam, foco no rosto, 2 pessoas)</span></label>
+            <label class="sublabel-campo" data-cond="censura">Palavras a mais para bipar <span class="sublabel">(separe por vírgula — a lista comum em português e inglês já vem pronta)</span>
+              <input name="cortes.censura.extras" maxlength="600" placeholder="ex.: otário, lixo">
+            </label>
+          </div>
           <label class="linha-check"><input type="checkbox" name="selecao.layoutAuto"> Layout inteligente da cena (2 pessoas empilhadas, gameplay + webcam, tela + apresentador) — desligado = sempre foco no rosto</label>
         </div>
         <p class="dica">O app analisa a cena de cada trecho ao longo do tempo e sugere o layout; você pode trocar por candidato

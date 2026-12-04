@@ -644,6 +644,7 @@ def _processar_corte(cfg, pasta, cp, c, total):
     if audio_final.finalizar(cfg, pasta, vid, ini, fim, final, radio, rot):
         st["audioFinal"] = {"normalizado": audio_final.opcoes(cfg)[0], "radio": len(radio)}
     _sem_silencios(cfg, pasta, cp, st, vid, i, ini, fim, final, rot)
+    _censura(cfg, pasta, st, vid, i, ini, fim, final, largura, altura, rot)
     _efeitos(cfg, pasta, cp, st, vid, i, ini, fim, final, largura, altura, rot)
     _musica_no_corte(cfg, pasta, c, st, vid, i, ini, fim, final, rot)
     st["final"] = _final_nome(vid, i)
@@ -715,6 +716,42 @@ def _efeitos(cfg, pasta, cp, st, vid, i, ini, fim, final, largura, altura, rot):
         estado.log(f"{rot}: não consegui pôr os efeitos ({str(e)[-200:]}) — o Short ficou sem eles", "aviso")
 
 
+def _censura(cfg, pasta, st, vid, i, ini, fim, final, largura, altura, rot):
+    """Palavrão: bip no áudio e/ou facecam desfocada naquele instante. Roda depois do corte de silêncios
+    (tempos do Short final) e antes dos efeitos/música. Nunca derruba o corte."""
+    st.pop("censura", None)
+    from . import censura, jumpcut
+    opc = censura.opcoes(cfg)
+    if not (opc["bip"] or opc["desfocar"]):
+        return
+    try:
+        manter = (st.get("jumpcut") or {}).get("manter")
+        words = jumpcut.palavras(pasta, vid, i, ini, fim)
+        dur = jumpcut.duracao(manter, float(fim) - float(ini))
+        spans = censura.trechos(words, censura.extras_de(cfg), manter, dur)
+        if not spans:
+            estado.log(f"{rot}: nenhum palavrão para bipar ✓")
+            return
+        rect = censura.retangulo_cam(st.get("layout"), largura, altura) if opc["desfocar"] else None
+        if opc["desfocar"] and not rect and not opc["bip"]:
+            estado.log(f"{rot}: layout sem facecam fixa — nada para desfocar")
+            return
+        estado.etapa("finalizar", "rodando", f"{rot}: censurando {len(spans)} palavrão(ões)…")
+        estado.corte(i, detalhe="bip no palavrão…")
+        tmp = final + ".bip.mp4"
+        feitos = censura.aplicar(cfg, final, tmp, spans, bip=opc["bip"], rect=rect,
+                                 log_arquivo=os.path.join(pasta, "comandos.log"))
+        if not feitos:
+            return
+        os.replace(tmp, final)
+        st["censura"] = {"trechos": [list(s) for s in spans], "bip": opc["bip"], "feitos": feitos}
+        estado.log(f"{rot}: 🤐 censura: " + ", ".join(feitos))
+    except estado.Cancelado:
+        raise
+    except Exception as e:
+        estado.log(f"{rot}: não consegui pôr o bip ({str(e)[-200:]}) — o Short ficou sem censura", "aviso")
+
+
 def _sem_silencios(cfg, pasta, cp, st, vid, i, ini, fim, final, rot):
     """Jump cut (adaptado do ClipForge, MIT): tira as pausas longas da fala e os "hã" — só onde o jogo também
     está parado. Roda no Short já legendado (a legenda vai junto) e ANTES da música (ela não fica picotada).
@@ -780,7 +817,9 @@ def _musica_no_corte(cfg, pasta, c, st, vid, i, ini, fim, final, rot):
     try:
         info = musica.mixar(cfg, pasta, vid, ini, fim, sem_musica, final, item, offset=sinc["offset"],
                             log_arquivo=os.path.join(pasta, "comandos.log"), radio=st.get("radio"), manter=manter,
-                            sons=(st.get("efeitos") or {}).get("sons"))
+                            sons=(st.get("efeitos") or {}).get("sons"),
+                            bip=[tuple(x) for x in (st.get("censura") or {}).get("trechos") or []]
+                            if (st.get("censura") or {}).get("bip") else None)
     except estado.Cancelado:
         os.replace(sem_musica, final)
         raise

@@ -1203,6 +1203,7 @@ function atualizarCondicionais() {
     silencios: !!v("cortes.tirarSilencios"),
     zoom: !!v("cortes.zoomEnfase"),
     marca: !!v("marca.ativa"),
+    censura: !!(v("cortes.censura.bip") || v("cortes.censura.mascarar") || v("cortes.censura.desfocar")),
     "musica-pasta": v("musica.fonte") === "pasta",
     "musica-youtube": v("musica.fonte") === "youtube",
   };
