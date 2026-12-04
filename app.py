@@ -292,7 +292,11 @@ def _excluir_execucao(cfg, pasta_nome):
     for p in fila.posts(base):
         if p.get("exec") == os.path.basename(alvo):
             fila.remover_post(base, p["id"])
-    shutil.rmtree(alvo, ignore_errors=True)
+    from studio import lixeira          # vai para a lixeira (dá para desfazer por 30 dias)
+    try:
+        lixeira.mover_execucao(base, alvo, pipeline._ler_cp(alvo).get("videoTitle") or "")
+    except OSError as e:
+        raise RuntimeError(f"não consegui mover para a lixeira ({e}) — algum arquivo está aberto?")
 
 
 def _excluir_corte(cfg, pasta_nome, indice):
@@ -301,14 +305,14 @@ def _excluir_corte(cfg, pasta_nome, indice):
         raise RuntimeError("essa execução está rodando agora")
     cp = pipeline._ler_cp(alvo)
     st = (cp.get("cortes") or {}).get(str(indice)) or {}
-    for nome in (st.get("final"), st.get("thumb")):
-        if nome:
-            try:
-                os.remove(os.path.join(alvo, nome))
-            except OSError:
-                pass
-    st["final"] = None
-    st["thumb"] = None
+    from studio import lixeira          # os arquivos do Short vão para a lixeira (dá para desfazer)
+    titulo = next((x.get("title") for x in (cp.get("plano") or []) if x.get("index") == indice), "")
+    try:
+        lixeira.mover_corte(cfg["avancado"]["pastaBase"], alvo, indice, st, titulo)
+    except OSError as e:
+        raise RuntimeError(f"não consegui mover para a lixeira ({e}) — o vídeo está aberto em algum programa?")
+    for k in ("final", "thumb", "semMusica", "youtubeTxt"):
+        st[k] = None
     st["excluido"] = True
     cp.setdefault("cortes", {})[str(indice)] = st
     pipeline._salvar_cp(alvo, cp)
@@ -806,6 +810,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._sse()
             if rota == "/api/historico":
                 return self._json({"itens": _historico(config.carregar())})
+            if rota == "/api/lixeira":
+                from studio import lixeira
+                base = config.carregar()["avancado"]["pastaBase"]
+                lixeira.limpar_antigos(base)
+                return self._json({"itens": lixeira.listar(base), "dias": lixeira.DIAS})
             if rota == "/api/fila":
                 cfg = config.carregar()
                 base = cfg["avancado"]["pastaBase"]
@@ -1155,6 +1164,15 @@ class Handler(BaseHTTPRequestHandler):
                 config.excluir(cid)
                 _cancelar_programado(cid)
                 return self._json({"ok": True})
+            if rota in ("/api/lixeira/restaurar", "/api/lixeira/apagar"):
+                from studio import lixeira
+                base = config.carregar()["avancado"]["pastaBase"]
+                item = str(self._ler_corpo().get("id") or "")
+                if rota.endswith("restaurar"):
+                    info = lixeira.restaurar(base, item, pipeline._ler_cp, pipeline._salvar_cp)
+                else:
+                    info = lixeira.apagar(base, item)
+                return self._json({"ok": True, "titulo": info.get("titulo")})
             if rota == "/api/execucao/excluir":
                 _excluir_execucao(config.carregar(), str(self._ler_corpo().get("pasta") or ""))
                 return self._json({"ok": True})

@@ -1143,3 +1143,8 @@ input, textarea { caret-color: var(--accent); }
 .lt-regua { position: relative; height: 14px; font-size: 10.5px; color: var(--muted); }
 .lt-regua span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .lt-regua span:first-child { transform: none; }
+
+/* lixeira (Prontos) */
+.lixeira-caixa { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin: 0 0 14px; display: grid; gap: 8px; }
+.lixeira-item { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px;
+  padding: 6px 0; border-top: 1px solid var(--border); }

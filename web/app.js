@@ -1514,6 +1514,7 @@ function formataDia(iso) {
 
 async function carregarHistorico() {
   const r = await getJson("/api/historico").catch(() => ({ itens: [] }));
+  carregarLixeira().catch(() => {});
   const itens = r.itens || [];
   const lista = $("#hist-lista");
   const resumo = $("#hist-resumo");
@@ -1560,6 +1561,34 @@ async function carregarHistorico() {
     lista.appendChild(el);
   });
 }
+
+/* ─────────────── lixeira com desfazer ─────────────── */
+async function carregarLixeira() {
+  const r = await getJson("/api/lixeira").catch(() => ({ itens: [] }));
+  const itens = r.itens || [];
+  const btn = $("#btn-lixeira");
+  btn.hidden = !itens.length;
+  btn.textContent = `🗑 Lixeira (${itens.length})`;
+  if (!itens.length) $("#lixeira-caixa").hidden = true;
+  $("#lixeira-dica").textContent = `o que você exclui fica aqui por ${r.dias || 30} dias — depois sai sozinho`;
+  $("#lixeira-lista").innerHTML = itens.map((it) => `
+    <div class="lixeira-item">
+      <span>${it.tipo === "execucao" ? "🎬 vídeo inteiro" : "📱 Short #" + it.index}: <b>${escapa(it.titulo || it.pasta)}</b>
+        <span class="dica">· ${formataData(it.quando)}${it.tamanhoMB ? " · " + it.tamanhoMB + " MB" : ""}</span></span>
+      <span class="linha-botoes">
+        <button type="button" class="secundario" onclick="lixeiraAcao(this,'restaurar','${escapa(it.id)}')">↩ Desfazer</button>
+        <button type="button" class="link perigo-suave" onclick="lixeiraAcao(this,'apagar','${escapa(it.id)}')" title="apaga de vez — não dá para desfazer">apagar de vez</button>
+      </span>
+    </div>`).join("");
+}
+window.lixeiraAcao = async (botao, acao, id) => {
+  if (acao === "apagar" && !cliqueConfirmado(botao)) return;
+  const r = await post("/api/lixeira/" + acao, { id });
+  if (r.erro) return toast(r.erro);
+  toast(acao === "restaurar" ? `↩ "${r.titulo}" voltou para Prontos` : `"${r.titulo}" apagado de vez`);
+  carregarHistorico();
+};
+$("#btn-lixeira").addEventListener("click", () => { $("#lixeira-caixa").hidden = !$("#lixeira-caixa").hidden; });
 
 window.extraCorte = async (botao, pasta, index, tipo) => {
   const antes = botao.textContent;
