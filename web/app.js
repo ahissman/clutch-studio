@@ -183,6 +183,7 @@ function renderCanais() {
   const el = $("#lista-canais");
   if (el.querySelector(".canal-card.novo input")) return;   // digitando: o poll não apaga o input
   el.innerHTML = "";
+  $("#rotulo-canais").textContent = canais.length ? "Seus canais" : "Comece criando o seu canal";
   const rodandoId = execAtual && execAtual.status === "rodando" ? (execAtual.resumo || {}).canalId : null;
   canais.forEach((c, idx) => {
     const card = document.createElement("div");
@@ -192,21 +193,24 @@ function renderCanais() {
     const prog = programadosTodos[c.id];
     const status = c.id === rodandoId ? '<span class="badge warn">Cortando…</span>'
       : prog ? `<span class="badge warn">⏱ ${restanteCurto(prog.quando)}</span>`
-      : c.rotina ? `<span class="badge ok">Rotina · ${escapa(c.hora)}</span>`
-      : '<span class="badge">Manual</span>';
+      : c.rotina ? `<span class="badge ok">Rotina · ${escapa(c.hora)}</span>` : "";
     card.innerHTML = `
       <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 4 L15 15 M18 4 L9 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/><circle cx="7" cy="18" r="2.6" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="17" cy="18" r="2.6" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></span>
       <span class="nome">${escapa(c.nome)}</span>
-      <span class="nicho">${escapa(c.nicho || "canal novo — clique para configurar")}</span>
+      <span class="nicho">${escapa(c.nicho || "ainda não configurado")}</span>
       <span class="badges">
         ${tag ? `<span class="badge tag">#${escapa(tag)}</span>` : ""}
         ${status}
-        <span class="badge ${c.publicacao === "nenhuma" ? "" : "info"}">${escapa(PUB_CURTO[c.publicacao] || "só gerar")}</span>
         ${c.youtube ? '<span class="badge info">▶ YouTube</span>' : ""}
-        ${!c.pronto ? '<span class="badge warn">configurar</span>' : ""}
+        ${!c.pronto ? '<span class="badge warn">falta configurar</span>' : ""}
       </span>
-      <span class="stats">${c.shorts || 0} Short${c.shorts === 1 ? "" : "s"} · ${c.fila || 0} para cortar · ${c.estoque || 0} para publicar</span>
-      <span class="entrar">${c.pronto ? "entrar →" : "configurar →"}</span>`;
+      <span class="stats">${c.shorts || 0} Short${c.shorts === 1 ? "" : "s"} feitos</span>
+      <span class="canal-acoes">
+        <button type="button" class="primario btn-entrar">${c.pronto ? "Entrar" : "Entrar e configurar"} →</button>
+        <button type="button" class="perigo btn-del" title="excluir este canal" aria-label="excluir o canal ${escapa(c.nome)}">🗑</button>
+      </span>`;
+    card.querySelector(".btn-entrar").addEventListener("click", (e) => { e.stopPropagation(); entrarCanal(c.id); });
+    card.querySelector(".btn-del").addEventListener("click", (e) => { e.stopPropagation(); excluirCanal(c); });
     card.addEventListener("click", () => entrarCanal(c.id));
     el.appendChild(card);
   });
@@ -215,31 +219,76 @@ function renderCanais() {
   el.appendChild(novo);
 }
 
+/* pop-up de confirmação (sim/não) — devolve true/false */
+function perguntar({ titulo, texto, sim = "Sim", nao = "Não", perigo = false }) {
+  return new Promise((ok) => {
+    const m = document.createElement("div");
+    m.className = "modal";
+    m.innerHTML = `<div class="modal-caixa confirmar" role="alertdialog" aria-modal="true" aria-labelledby="cf-t">
+        <h3 id="cf-t">${escapa(titulo)}</h3>
+        <p>${texto}</p>
+        <div class="confirmar-acoes">
+          <button type="button" class="secundario cf-nao">${escapa(nao)}</button>
+          <button type="button" class="${perigo ? "perigo" : "primario"} cf-sim">${escapa(sim)}</button>
+        </div></div>`;
+    const fechar = (v) => { document.removeEventListener("keydown", tecla); m.remove(); ok(v); };
+    const tecla = (e) => { if (e.key === "Escape") fechar(false); };
+    document.addEventListener("keydown", tecla);
+    m.addEventListener("click", (e) => { if (e.target === m) fechar(false); });
+    m.querySelector(".cf-nao").addEventListener("click", () => fechar(false));
+    m.querySelector(".cf-sim").addEventListener("click", () => fechar(true));
+    document.body.appendChild(m);
+    m.querySelector(".cf-nao").focus();   // o padrão é o "Não": Enter sem querer não apaga nada
+  });
+}
+
+async function excluirCanal(c) {
+  const sim = await perguntar({
+    titulo: `Excluir o canal "${c.nome}"?`,
+    texto: `As configurações desse canal (perfil, legendas, música, conexão com o YouTube) vão sumir do app.<br>
+      Os Shorts que já foram feitos <b>continuam na pasta</b> do seu PC.`,
+    sim: "Sim, excluir", nao: "Não, manter", perigo: true,
+  });
+  if (!sim) return;
+  const r = await post("/api/canal/excluir", { id: c.id });
+  if (r.erro) return toast(r.erro);
+  toast(`Canal "${c.nome}" excluído.`);
+  await carregarEstado().catch(() => {});
+  mostrarHome();
+}
+
 function cardNovoCanal() {
   const novo = document.createElement("div");
   novo.className = "canal-card novo";
-  novo.innerHTML = `<span class="mais">＋</span><span>Novo canal</span>`;
+  novo.innerHTML = `<span class="mais">＋</span><span>${canais.length ? "Criar outro canal" : "Criar meu canal"}</span>
+    <span class="dica">começa em branco — você preenche tudo</span>`;
   novo.addEventListener("click", () => {
     if (novo.querySelector("input")) return;
     novo.innerHTML = `<span>Nome do novo canal</span>
-      <input maxlength="60" placeholder="ex.: Podcast Finanças">
+      <input maxlength="60" placeholder="ex.: Yogui Games">
+      <span class="nova-erro" role="alert"></span>
       <span class="nova-linha">
-        <button class="primario btn-criar" type="button">criar</button>
-        <button class="secundario btn-desistir" type="button">✕</button>
+        <button class="secundario btn-desistir" type="button">cancelar</button>
+        <button class="primario btn-criar" type="button">criar canal</button>
       </span>`;
     const campo = novo.querySelector("input");
+    const erro = novo.querySelector(".nova-erro");
     campo.focus();
     const criar = async () => {
       const nome = campo.value.trim();
       if (!nome) return campo.focus();
+      if (canais.some((c) => (c.nome || "").trim().toLowerCase() === nome.toLowerCase())) {
+        erro.textContent = `Já existe um canal "${nome}". Para usar ele, clique em Entrar no card dele.`;
+        return campo.focus();
+      }
       const r = await post("/api/canal/criar", { nome });
-      if (r.erro) return toast(r.erro);
+      if (r.erro) { erro.textContent = r.erro; return; }
       await carregarEstado();
       entrarCanal(r.id);
-      toast("Canal criado. Siga os Primeiros passos para deixá-lo pronto.");
+      toast("Canal criado em branco. Siga os Primeiros passos para deixá-lo pronto.");
     };
     novo.querySelector(".btn-criar").addEventListener("click", (e) => { e.stopPropagation(); criar(); });
-    campo.addEventListener("keydown", (e) => { if (e.key === "Enter") criar(); });
+    campo.addEventListener("keydown", (e) => { if (e.key === "Enter") criar(); if (e.key === "Escape") novo.replaceWith(cardNovoCanal()); });
     novo.querySelector(".btn-desistir").addEventListener("click", (e) => {
       e.stopPropagation();
       novo.replaceWith(cardNovoCanal());
@@ -1287,15 +1336,9 @@ $("#btn-yt-desconectar").addEventListener("click", async () => {
   carregarEstado().catch(() => {});
 });
 
-$("#btn-excluir-canal").addEventListener("click", async (e) => {
-  if (!cliqueConfirmado(e.currentTarget)) return;
+$("#btn-excluir-canal").addEventListener("click", () => {
   const c = canais.find((x) => x.id === canalAberto);
-  if (!c) return;
-  const r = await post("/api/canal/excluir", { id: c.id });
-  if (r.erro) return toast(r.erro);
-  toast(`Canal "${c.nome}" excluído (a pasta de Shorts ficou no disco).`);
-  await carregarEstado().catch(() => {});
-  mostrarHome();
+  if (c) excluirCanal(c);
 });
 
 /* ═══════════════════════════════ ações ════════════════════════════════════ */

@@ -154,12 +154,17 @@ button:disabled { opacity: .55; cursor: default; }
 .badge.err { color: #fca5a5; border-color: rgba(239, 68, 68, .45); background: rgba(239, 68, 68, .08); }
 a.badge { text-decoration: none; }
 a.badge:hover { color: #fff; border-color: var(--accent-light); }
-.canal-card .entrar {
-  position: absolute; right: 16px; bottom: 12px; color: var(--accent-light);
-  font-size: 12.5px; font-weight: 500; opacity: 0; transform: translateX(-6px);
-  transition: all .2s var(--ease-std);
-}
-.canal-card:hover .entrar { opacity: 1; transform: none; }
+.canal-acoes { display: flex; gap: 8px; width: 100%; margin-top: 12px; }
+.canal-acoes .btn-entrar { flex: 1; padding: 9px 14px; }
+.canal-acoes .btn-del { padding: 9px 12px; font-size: 15px; line-height: 1; }
+.canal-card.novo .dica { font-size: 12px; }
+.canal-card.novo .nova-erro { color: #fca5a5; font-size: 12px; min-height: 0; }
+.canal-card.novo .nova-erro:empty { display: none; }
+.canal-card.novo .nova-linha { justify-content: flex-end; }
+.modal-caixa.confirmar { width: min(440px, 100%); gap: 14px; }
+.modal-caixa.confirmar h3 { margin: 0; font-family: var(--font-display); font-size: 18px; }
+.modal-caixa.confirmar p { margin: 0; color: #CBD5E1; line-height: 1.55; font-size: 14px; }
+.confirmar-acoes { display: flex; gap: 10px; justify-content: flex-end; }
 .canal-card.novo {
   align-items: center; justify-content: center; border-style: dashed; background: transparent;
   color: var(--muted); font-size: 15px; gap: 6px;

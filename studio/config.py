@@ -7,6 +7,7 @@ ativo. Desde a v1.1 o modelo é o do CLIENTE (não o do nó PERSONALIZE AQUI):
 (modoPodcast/quantidadeCortes/uploadsPorDia/agendador) migra sozinho na carga.
 """
 import json
+import time
 import os
 import re
 import shutil
@@ -639,8 +640,15 @@ def criar(nome):
         while cid in _ids():
             cid = f"{base}-{n}"
             n += 1
+        nome_limpo = str(nome or "").strip()
+        for outro in _ids():
+            dados, ok = _ler_canal(outro)
+            if ok and str(((dados or {}).get("canal") or {}).get("nome") or "").strip().lower() == nome_limpo.lower():
+                raise RuntimeError(f'já existe um canal chamado "{nome_limpo}" — use o botão Entrar nele')
+        # canal novo começa ZERADO: o usuário preenche tudo (nada herdado de outro canal)
         cfg = json.loads(json.dumps(PADRAO))
-        cfg["canal"]["nome"] = str(nome or "").strip() or cid
+        cfg["canal"]["nome"] = nome_limpo or cid
+        cfg["canal"]["hashtags"] = ""
         cfg["avancado"]["pastaBase"] = os.path.join(TRABALHO_PADRAO, cid)
         _escrever_json(_arquivo_canal(cid), cfg)
         _escrever_json(ARQ_HUB, {"canalAtivo": cid})
@@ -660,7 +668,9 @@ def excluir(canal_id):
         ids = _ids()
         if canal_id not in ids:
             raise RuntimeError("canal não existe: " + str(canal_id))
-        os.remove(_arquivo_canal(canal_id))
+        # não apaga de vez: guarda uma cópia .excluido-<data>.bak na pasta canais (dá para recuperar)
+        os.replace(_arquivo_canal(canal_id),
+                   _arquivo_canal(canal_id) + time.strftime(".excluido-%Y%m%d-%H%M%S.bak"))
         restantes = [i for i in ids if i != canal_id]
         _escrever_json(ARQ_HUB, {"canalAtivo": restantes[0] if restantes else ""})
 
