@@ -441,44 +441,38 @@
     </div>
     <div class="passo-p" data-p="2">
       <div class="painel" id="sec-selecao">
-        <h3>🎯 Seleção dos trechos <span class="sublabel">— o "Real Vision" local</span></h3>
-        <div class="grade">
-          <label>Quem escolhe os cortes
-            <select name="selecao.modo">
-              <option value="aprovar">eu reviso os candidatos antes de renderizar (recomendado)</option>
-              <option value="automatico">automático: renderiza os melhores direto (rotina diária sempre usa este)</option>
-            </select>
-          </label>
-          <label>Candidatos por hora de vídeo <span class="sublabel">(15–30)</span>
-            <input name="selecao.candidatosPorHora" type="number" min="5" max="60">
-          </label>
+        <h3>🎯 Trechos <span class="sublabel">— como o app escolhe os melhores momentos</span></h3>
+        <input type="hidden" name="selecao.modo">
+
+        <h4 class="sub-h">Que tipo de momento você quer mais?</h4>
+        <select id="tipo-momento" hidden>
+          <option value="">— do jeito que está (pesos atuais) —</option>
+          <option value="equilibrado">equilibrado</option>
+          <option value="acao">mais ação</option>
+          <option value="falas">mais falas</option>
+        </select>
+        <div class="tipo-cards tres" id="tipo-momento-cards">
+          <button type="button" data-tm="equilibrado"><b>⚖️ Equilibrado</b><span>um pouco de ação e um pouco de fala</span></button>
+          <button type="button" data-tm="acao"><b>💥 Mais ação</b><span>perseguições, tiros, explosões, jogadas</span></button>
+          <button type="button" data-tm="falas"><b>😂 Mais falas e reações</b><span>risadas, zoeira, conversa</span></button>
         </div>
-        <div class="grade">
-          <label>Que tipo de momento você quer mais
-            <select id="tipo-momento">
-              <option value="">— do jeito que está (pesos atuais) —</option>
-              <option value="equilibrado">⚖️ equilibrado: ação e falas</option>
-              <option value="acao">💥 mais ação: explosões, perseguições, tiros</option>
-              <option value="falas">😂 mais falas e reações: risadas, zoeira, conversa</option>
-            </select>
-            <span class="sublabel" id="tipo-momento-dica">muda os pesos de Meu canal → Aprendido com você</span>
-          </label>
-          <label class="linha-check" style="align-self:end"><input type="checkbox" name="selecao.fraseCompleta"> 💬 Terminar o corte com a frase inteira <span class="sublabel">(não corta você no meio da fala)</span></label>
+        <p class="dica" id="tipo-momento-dica" style="margin-top:-4px"></p>
+
+        <h4 class="sub-h">Quanto mostrar antes do momento forte?</h4>
+        <input type="hidden" name="selecao.contextoAcao">
+        <div class="tipo-cards tres" id="contexto-cards">
+          <button type="button" data-ctx="1.5"><b>⚡ Direto na ação</b><span>1,5 s antes — começa quase no pico, bem rápido</span></button>
+          <button type="button" data-ctx="2.5"><b>👍 Equilibrado</b><span>2,5 s antes — dá para entender a cena (recomendado)</span></button>
+          <button type="button" data-ctx="4"><b>📖 Com contexto</b><span>4 s antes — mostra o que levou ao momento</span></button>
         </div>
-        <p class="aviso-mudou">⏱️ A <b>duração dos cortes</b> agora fica no perfil de cada jogo:
-          <b>Perfil do canal → 🎮 Jogo atual</b> (com atalhos para TikTok, Reels e Shorts).
-          <button type="button" class="link" onclick="irParaSecao('perfil-jogo')">ir para lá →</button></p>
-        <div class="grade">
-          <label class="linha-check"><input type="checkbox" name="selecao.usarIa"> Usar a IA para ranquear e escrever títulos (Ollama no PC ou Claude)</label>
-          <label class="linha-check"><input type="checkbox" name="selecao.focarAcao"> ✂️ Focar na ação: corta a parte parada (mapa, menu, parado na rua) e começa o corte perto do pico <span class="sublabel">(trechos de ação sem fala também viram candidatos)</span></label>
-          <label class="sublabel-campo">Contexto antes do pico (s) <input type="number" name="selecao.contextoAcao" min="1" max="5" step="0.5" style="width:80px"> <span class="sublabel">2–3 s: dá para entender a cena sem enrolar</span></label>
-          <label class="linha-check"><input type="checkbox" name="selecao.visaoMomentos"> 👁️ A IA de visão olha a tela e diz o tipo do momento (perseguição, explosão, bug, engraçado…) <span class="sublabel">(~10–30 s por candidato no PC; o peso de cada tipo fica no Perfil do jogo)</span></label>
-          <label>Peso da IA no score final <span class="sublabel">(0 = só sinais locais · 1 = só a IA)</span>
-            <input name="selecao.pesoIa" type="number" min="0" max="1" step="0.1">
-          </label>
-        </div>
-        <p class="dica">Sinais medidos no seu PC (grátis): energia da voz, risadas, ritmo, pausas, entonação, palavras-gatilho,
-          gancho dos 3 primeiros segundos, rostos em close, sorriso, conversa, gestos e cortes de câmera.</p>
+
+        <h4 class="sub-h">Ajudas</h4>
+        <label class="linha-check"><input type="checkbox" name="selecao.focarAcao"> ✂️ Cortar a parte parada (mapa, menu, andando à toa) <span class="sublabel">(trechos de ação sem fala também entram)</span></label>
+        <label class="linha-check"><input type="checkbox" name="selecao.fraseCompleta"> 💬 Terminar o corte com a frase inteira <span class="sublabel">(não corta você no meio da fala)</span></label>
+        <label class="linha-check"><input type="checkbox" name="selecao.visaoMomentos"> 👁️ A IA olha a tela e diz o tipo do momento <span class="sublabel">(perseguição, susto, bug, engraçado… · uns 10–30 s por trecho)</span></label>
+        <label class="linha-check"><input type="checkbox" name="selecao.usarIa"> ✍️ A IA ajuda a escolher e escreve os títulos <span class="sublabel">(no seu PC com Ollama, ou Claude)</span></label>
+        <p class="dica">Quem edita (o app sozinho ou você revisando) fica no passo 1. O app mede no seu PC, de graça: energia da voz,
+          risadas, palavras-gatilho, rosto, movimento da tela e cortes de cena.</p>
       </div>
 
     </div>
@@ -491,6 +485,18 @@
           <div class="plats" id="plats"></div>
           <div class="plat-sug" id="plat-sug"></div>
         </div>
+        <div class="dur-bloco">
+          <span class="rot-forte">⏱️ Quanto tempo cada corte tem?</span>
+          <div class="dur-linha">de <input type="number" id="dur-min" min="5" max="170" style="width:76px"> a
+            <input type="number" id="dur-max" min="10" max="180" style="width:76px"> segundos
+            <span class="sublabel" id="dur-info"></span></div>
+        </div>
+
+        <h4 class="sub-h">🧩 Como o vídeo fica na tela em pé</h4>
+        <input type="hidden" name="selecao.layoutPadrao">
+        <div class="layout-grade" id="layout-grade"></div>
+        <p class="dica" id="layout-dica"></p>
+
         <div class="grade">
           <label>Quantos Shorts por vídeo
             <select name="cortes.modo">
@@ -544,6 +550,9 @@
               <input name="cortes.censura.extras" maxlength="600" placeholder="ex.: otário, lixo">
             </label>
           </div>
+        </div>
+        <details class="apr-avancado" id="extras-editor">
+          <summary>🎨 Moldura e vinheta <span class="sublabel">— vão morar no editor manual (Etapa 9); por enquanto ficam aqui</span></summary>
           <div class="efeitos-caixa">
             <b>🖼️ Moldura</b> <span class="sublabel">(visual em volta do vídeo — o texto vazio usa o título do corte)</span>
             <div class="grade">
@@ -571,10 +580,7 @@
               <button type="button" id="btn-vinheta-outro-tirar" class="link">tirar</button>
             </div>
           </div>
-          <label class="linha-check"><input type="checkbox" name="selecao.layoutAuto"> Layout inteligente da cena (2 pessoas empilhadas, gameplay + webcam, tela + apresentador) — desligado = sempre foco no rosto</label>
-        </div>
-        <p class="dica">O app analisa a cena de cada trecho ao longo do tempo e sugere o layout; você pode trocar por candidato
-          (✎ Ajustar) ou aplicar um layout a todos antes de renderizar.</p>
+        </details>
         <p class="dica">Cada Short leva de 1 a 3 minutos para ficar pronto: a análise do enquadramento e o render em alta
           qualidade são feitos de propósito (qualidade acima de velocidade).</p>
       </div>

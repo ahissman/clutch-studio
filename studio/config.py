@@ -120,6 +120,7 @@ PADRAO = {
         "pesoIa": 0.5,                # score = pesoIa × IA + (1 − pesoIa) × local
         "pesos": {"texto": 1.0, "audio": 1.0, "rosto": 0.7, "cena": 0.4, "jogo": 1.0},   # jogo = impactos/som do jogo (Etapa 3)
         "fraseCompleta": True,        # Overhaul 6: o corte termina na frase inteira
+        "layoutPadrao": "auto",       # Etapa 6: layout de todos os cortes ("auto" = o app decide pela cena)
         "layoutAuto": True,           # fase E: usar o layout sugerido pela análise da cena (False = sempre foco)
     },
     "audio": {
@@ -602,7 +603,11 @@ def atualizar(parcial, canal_id=None):
             ia["ollamaUrl"] = PADRAO["ia"]["ollamaUrl"]
         av = novo["avancado"]
         av["verificarAtualizacoes"] = bool(av.get("verificarAtualizacoes", True))
-        se["layoutAuto"] = bool(se.get("layoutAuto", True))
+        lp = str(se.get("layoutPadrao") or "")
+        if lp not in ("auto", "foco", "duplo", "jogo", "tela", "react", "inteiro", "centro", "dividido"):
+            lp = "auto" if bool(se.get("layoutAuto", True)) else "foco"   # configs antigas: só tinham liga/desliga
+        se["layoutPadrao"] = lp
+        se["layoutAuto"] = lp == "auto"
         se["fraseCompleta"] = bool(se.get("fraseCompleta", True))
         lg["tirarVicios"] = bool(lg.get("tirarVicios", True))
         ed = novo.setdefault("edicao", {})

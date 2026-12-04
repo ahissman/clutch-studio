@@ -394,11 +394,15 @@ def decidir_layout(cfg, c, formato=None):
     cam_manual = c.get("camManual") or None
     if layout == "auto" and cam_manual:          # câmera enquadrada à mão no Ajustar
         layout = "jogo"
+    padrao = (cfg.get("selecao") or {}).get("layoutPadrao") or "auto"
+    if layout == "auto" and padrao in layouts.LAYOUTS and not (padrao in layouts.PRECISA_CAIXA and not caixa):
+        layout = padrao                          # Etapa 6: layout escolhido no passo Cortes vale para todos
+    sugestao_ok = (cfg.get("selecao") or {}).get("layoutAuto", True) or padrao != "auto"   # padrão inviável = automático
     if layout == "auto":
         layout = ("react" if caixa else (c.get("layoutSugerido") or "foco")) \
-            if (cfg.get("selecao") or {}).get("layoutAuto", True) else "foco"
+            if sugestao_ok else "foco"
     if (layout == "foco" and c.get("layout") in (None, "auto") and not caixa
-            and (cfg.get("selecao") or {}).get("layoutAuto", True)
+            and sugestao_ok
             and float(c.get("layoutConfianca") or 0) <= 0.3):
         # Clutch Studio Etapa 5: sem rosto estável = é só gameplay → zoom que segue a ação
         layout = "centro"

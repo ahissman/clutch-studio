@@ -407,6 +407,7 @@ def _projeto_ui(cfg, pasta_nome):
     ui["videoDisponivel"] = os.path.exists(os.path.join(alvo, f"video_{vid}.mp4"))
     ui["formatoCanal"] = cfg["canal"].get("formato") or "9:16"
     ui["layoutAuto"] = bool((cfg.get("selecao") or {}).get("layoutAuto", True))
+    ui["layoutPadrao"] = (cfg.get("selecao") or {}).get("layoutPadrao") or "auto"
     ui["rodandoAqui"] = estado.rodando() and (estado.estado.get("pasta") or "").lower() == alvo.lower()
     return ui
 

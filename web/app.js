@@ -1205,6 +1205,7 @@ function preencherPerfilJogo() {
   presetClicado = "";
   renderPresetsDuracao();
   renderTiposJogo();
+  sincDuracao();
   $("#pj-info").innerHTML = (p.info && p.info.resumo ? escapa(p.info.resumo) + " — " : "") + resumoPerfil(p);
   if ($("#novo-perfil-info")) $("#novo-perfil-info").innerHTML = resumoPerfil(p);
   $("#btn-pj-restaurar").hidden = !p.preset;
@@ -2709,13 +2710,15 @@ document.addEventListener("keydown", (e) => {
 });
 
 /* ═════════════════════════ layouts "Prisma" (fase E) ══════════════════════ */
-const LAYOUT_ROTULO = { auto: "automático", inteiro: "gameplay inteira", centro: "gameplay com zoom", dividido: "gameplay + zoom da ação", foco: "foco no rosto", duplo: "2 pessoas · empilhado", jogo: "gameplay + webcam", tela: "tela + apresentador" };
+const LAYOUT_ROTULO = { auto: "automático", react: "react", inteiro: "gameplay inteira", centro: "gameplay com zoom", dividido: "gameplay + zoom da ação", foco: "foco no rosto", duplo: "2 pessoas · empilhado", jogo: "gameplay + webcam", tela: "tela + apresentador" };
 const FORMATO_ROTULO = { "9:16": "9:16", "1:1": "1:1", "4:5": "4:5", "16:9": "16:9" };
 
 function layoutEfetivo(c) {
   /* layout que será renderizado: escolha manual > sugestão (se layoutAuto) > foco */
   const auto = !candDados || candDados.layoutAuto !== false;
   if (c.layout && c.layout !== "auto") return { layout: c.layout, manual: true };
+  const pad = candDados && candDados.layoutPadrao;
+  if (pad && pad !== "auto" && !((pad === "tela" || pad === "react") && !c.caixaConteudo)) return { layout: pad, manual: false };
   return { layout: auto ? (c.layoutSugerido || "foco") : "foco", manual: false };
 }
 function layoutBadgeTexto(c) {
@@ -3760,6 +3763,7 @@ const ZONAS = { shorts: { t: 13, b: 24, r: 14 }, tiktok: { t: 9, b: 27, r: 13 },
 const platsAtuais = () => ($("#cortes-plataformas").value || "shorts,tiktok,reels").split(",").filter((x) => PLATS[x]);
 
 function renderPlats() {
+  sincDuracao();
   const sel = platsAtuais();
   const largo = (F().elements["canal.formato"] || {}).value === "16:9";
   $("#plats").innerHTML = Object.entries(PLATS).map(([id, p]) =>
@@ -3918,7 +3922,9 @@ const GUIAS = {
     ["#sec-inspiracao", "Vídeos de inspiração", "Cole um Short que você gosta e clique em 📏 Medir: o app mede duração, ritmo e pausas e sugere ajustes.", 1],
     ["#sec-como-edicao", "Como eu quero a edição", "Escreva do seu jeito. O botão 💡 traz ideias da internet para esse jogo.", 1],
     ["#sec-selecao", "2 · Trechos", "Diz como o app escolhe os melhores momentos. Se não souber, deixe como está.", 2],
+    ["#contexto-cards", "Antes do momento forte", "Quanto o corte mostra antes do pico: direto na ação, equilibrado ou com contexto.", 2],
     ["#sec-cortes", "3 · Cortes", "Onde vai postar (Shorts, TikTok, Reels) e quanto tempo cada corte tem.", 3],
+    ["#layout-grade", "Layout", "Como o vídeo deitado vira em pé. Cada desenho mostra onde fica o jogo e onde fica você. Na dúvida: Automático.", 3],
     ["#sec-legenda", "4 · Legenda", "Escolha um estilo. A prévia do celular à direita mostra como fica.", 4],
     ["#sec-musica", "5 · Música", "Música de fundo opcional. Ela abaixa sozinha quando você fala.", 5],
     ["#sec-pronto", "6 · Cortar", "Confira o resumo e clique em Cortar. O app leva você para a Produção.", 6],
@@ -4276,8 +4282,84 @@ $("#tipo-momento").addEventListener("change", (e) => {
   if (!ps) return;
   Object.entries(ps).forEach(([g, v]) => { campoF("selecao.pesos." + g).value = v; });
   marcarSujo();
-  $("#tipo-momento-dica").textContent = "pesos trocados ✅ (salva sozinho quando você clicar em Próximo)";
+  $("#tipo-momento-dica").textContent = "✅ trocado (salva sozinho quando você clicar em Próximo)";
+  renderTrechosCortes();
 });
+
+/* ═══ Etapa 6: Trechos e Cortes com cartões e prévias ═══ */
+$("#tipo-momento-cards").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tm]");
+  if (!b) return;
+  $("#tipo-momento").value = b.dataset.tm;
+  $("#tipo-momento").dispatchEvent(new Event("change"));
+});
+const CONTEXTOS = [1.5, 2.5, 4];
+$("#contexto-cards").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ctx]");
+  if (!b) return;
+  campoF("selecao.contextoAcao").value = b.dataset.ctx;
+  marcarSujo(); renderTrechosCortes();
+});
+
+// mini-prévias desenhadas: g = jogo, r = rosto, t = tela/conteúdo, z = zoom, f = fundo desfocado
+const LAYOUT_PREVIA = {
+  auto: { nome: "✨ Automático", txt: "o app olha cada cena e escolhe sozinho (recomendado)", html: `<div class="lp-auto">?</div>` },
+  centro: { nome: "Gameplay com zoom", txt: "a tela do jogo cheia, o zoom segue a ação", html: `<div class="lp g" style="inset:0"></div><div class="lp-mira"></div>` },
+  inteiro: { nome: "Gameplay inteira", txt: "o jogo inteiro no meio, sem cortar nada, fundo desfocado", html: `<div class="lp f" style="inset:0"></div><div class="lp g" style="left:0;right:0;top:38%;height:24%"></div>` },
+  dividido: { nome: "Jogo + zoom da ação", txt: "em cima o jogo inteiro, embaixo o zoom da ação", html: `<div class="lp g" style="left:0;right:0;top:0;height:34%"></div><div class="lp z" style="left:0;right:0;top:36%;bottom:0"></div>` },
+  jogo: { nome: "Gameplay + webcam", txt: "o jogo em cima e a sua câmera embaixo", html: `<div class="lp g" style="left:0;right:0;top:0;height:62%"></div><div class="lp r" style="left:0;right:0;top:64%;bottom:0">🙂</div>` },
+  foco: { nome: "Foco no rosto", txt: "só você, a câmera segue o seu rosto", html: `<div class="lp r grande" style="inset:0">🙂</div>` },
+  duplo: { nome: "2 pessoas", txt: "duas pessoas, uma em cima da outra", html: `<div class="lp r" style="left:0;right:0;top:0;height:49%">🙂</div><div class="lp r" style="left:0;right:0;top:51%;bottom:0">😄</div>` },
+  tela: { nome: "Tela + apresentador", txt: "a tela (slide, site) em cima e você embaixo", html: `<div class="lp t" style="left:0;right:0;top:0;height:58%"></div><div class="lp r" style="left:0;right:0;top:60%;bottom:0">🙂</div>` },
+  react: { nome: "React", txt: "o vídeo que você assiste em cima e a sua reação embaixo", html: `<div class="lp t" style="left:0;right:0;top:0;height:50%">▶</div><div class="lp r" style="left:0;right:0;top:52%;bottom:0">😮</div>` },
+};
+$("#layout-grade").innerHTML = Object.entries(LAYOUT_PREVIA).map(([k, l]) =>
+  `<button type="button" class="layout-op" data-layout="${k}" title="${escapa(l.txt)}">
+     <span class="lp-celular">${l.html}</span><b>${escapa(l.nome)}</b></button>`).join("");
+$("#layout-grade").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-layout]");
+  if (!b) return;
+  campoF("selecao.layoutPadrao").value = b.dataset.layout;
+  marcarSujo(); renderTrechosCortes();
+});
+
+/* duração: mesmo valor do perfil do jogo (fica salvo no perfil, porque cada jogo tem o seu ritmo) */
+function sincDuracao() {
+  if (!$("#dur-min") || !$("#pj-dmin")) return;
+  if (document.activeElement !== $("#dur-min")) $("#dur-min").value = $("#pj-dmin").value;
+  if (document.activeElement !== $("#dur-max")) $("#dur-max").value = $("#pj-dmax").value;
+  $("#dur-info").textContent = nomeJogoAtual() ? `· salvo no perfil de ${nomeJogoAtual()}` : "";
+}
+let durTimer = null;
+["#dur-min", "#dur-max"].forEach((sel) => $(sel).addEventListener("input", (e) => {
+  e.stopPropagation();
+  clearTimeout(durTimer);
+  durTimer = setTimeout(async () => {
+    let a = parseInt($("#dur-min").value || "0", 10), b = parseInt($("#dur-max").value || "0", 10);
+    if (!a || !b) return;
+    if (b < a + 5) b = a + 5;
+    $("#pj-dmin").value = a; $("#pj-dmax").value = b;
+    if (typeof presetClicado !== "undefined") presetClicado = "";
+    await salvarPerfilJogo(true);
+    sincDuracao(); renderPlats();
+  }, 700);
+}));
+
+function renderTrechosCortes() {
+  const tm = $("#tipo-momento").value;
+  document.querySelectorAll("#tipo-momento-cards [data-tm]").forEach((b) => b.classList.toggle("ativo", b.dataset.tm === tm));
+  if (!tm) $("#tipo-momento-dica").textContent = "Hoje está num ajuste personalizado (feito no “O que o app aprendeu”). Clique num cartão para trocar.";
+  const ctx = parseFloat(campoF("selecao.contextoAcao").value) || 2.5;
+  const perto = CONTEXTOS.reduce((m, x) => Math.abs(x - ctx) < Math.abs(m - ctx) ? x : m, CONTEXTOS[0]);
+  document.querySelectorAll("#contexto-cards [data-ctx]").forEach((b) => b.classList.toggle("ativo", Number(b.dataset.ctx) === perto));
+  const lay = campoF("selecao.layoutPadrao").value || "auto";
+  document.querySelectorAll("#layout-grade [data-layout]").forEach((b) => b.classList.toggle("ativo", b.dataset.layout === lay));
+  const l = LAYOUT_PREVIA[lay] || LAYOUT_PREVIA.auto;
+  $("#layout-dica").innerHTML = `<b>${escapa(l.nome)}:</b> ${escapa(l.txt)}.` +
+    (lay === "auto" ? "" : " Vale para todos os cortes; na revisão (✎ Ajustar) dá para trocar um corte só.") +
+    ((lay === "tela" || lay === "react") ? " Se o app não achar a tela/vídeo na imagem, ele volta para o automático." : "");
+  sincDuracao();
+}
 
 /* ── passo 5: música do PC ── */
 $("#btn-musica-arquivo").addEventListener("click", () => abrirNavegador(navPastaMusica, "audio"));
@@ -4480,6 +4562,7 @@ document.addEventListener("aba", (e) => { if (e.detail === "inicio" || e.detail 
 
 /* depois que a config do canal é carregada */
 window.depoisDePreencher = function () {
+  setTimeout(renderTrechosCortes, 0);
   renderEdicao(); renderRefs(); renderTom(); renderSugCanal();
   $("#tipo-momento").value = tipoMomentoAtual();
   renderAprendido().catch(() => {});

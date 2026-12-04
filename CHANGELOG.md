@@ -3,6 +3,12 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Etapa 6 do redesenho — Trechos e Cortes mais simples, com prévias (2026-12-04)
+- **Trechos**: saíram "candidatos por hora" e "peso da IA" (ficam no padrão: 22 e 0,5). "Que tipo de momento" virou 3 cartões. "Contexto antes do pico" virou 3 cartões: ⚡ direto na ação (1,5 s), 👍 equilibrado (2,5 s), 📖 com contexto (4 s). "Quem escolhe os cortes" agora fica só no passo 1 (Quem edita?).
+- **Cortes**: a **duração de cada corte** se escolhe aqui (de __ a __ s) e continua salva no perfil do jogo. Novo **layout padrão** com **mini-prévias desenhadas** (automático, gameplay com zoom, gameplay inteira, jogo + zoom, gameplay + webcam, foco no rosto, 2 pessoas, tela + apresentador, react). Config nova `selecao.layoutPadrao` (o antigo `layoutAuto` é calculado a partir dele; configs antigas continuam iguais). No motor (`pipeline.decidir_layout`): escolha manual no Ajustar > layout padrão > automático; tela/react sem a caixa do conteúdo voltam para o automático.
+- **Moldura e vinheta** foram para um bloco recolhido "🎨 Moldura e vinheta" (vão para o editor manual na Etapa 9; continuam funcionando).
+- A revisão (Revisar) mostra no selo o layout padrão quando ele vale para o corte. Tour do Assistente com os passos novos.
+
 ## Etapa 5 do redesenho — Novo vídeo: perguntas novas e vídeo de inspiração de verdade (2026-12-04)
 - **Um vídeo × vários vídeos** (no "Arquivo do meu PC"): escolha vários arquivos (a janela fica aberta e marca "✓ na lista") e diga o que fazer: ✂️ cortar cada um, 🎞️ compilado (Short) ou 🖥️ resumo longo 16:9. Os vídeos vão para a fila e o app corta **um atrás do outro** sozinho (`_lote` + `_tique_lote` no `app.py`). No compilado/resumo, a Produção mostra o botão **Montar o compilado** já no formato certo. **Cancelar** para o lote inteiro.
 - **✋ Quem edita?**: 🤖 o app faz tudo / 👀 o app sugere e eu reviso (recomendado) / ✏️ eu edito no editor (em breve, Etapa 9). É o mesmo ajuste "Quem escolhe os cortes" do passo Trechos.

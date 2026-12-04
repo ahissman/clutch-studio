@@ -1310,3 +1310,29 @@ input.recebeu { animation: recebeu .9s var(--ease-out); }
 .banner-lote span { flex: 1; min-width: 220px; }
 #sec-como-edicao textarea { display: block; width: 100%; box-sizing: border-box; resize: vertical; }
 .ref-campos .ref-url { min-width: 0; }
+
+/* ═══ Etapa 6: Trechos e Cortes (cartões, duração, mini-prévias de layout) ═══ */
+.dur-bloco { margin: 14px 0 6px; }
+.dur-linha { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-size: 14px; }
+.layout-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.layout-op { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 6px; border: 1px solid var(--border);
+  border-radius: var(--r-lg); background: transparent; color: var(--text); cursor: pointer; transition: border-color .15s, transform .15s; }
+.layout-op:hover { border-color: #3a414b; transform: translateY(-2px); }
+.layout-op.ativo { border-color: var(--accent); background: rgba(200, 240, 49, .08); }
+.layout-op b { font-size: 12px; font-weight: 600; text-align: center; line-height: 1.25; }
+.lp-celular { position: relative; width: 54px; height: 96px; border-radius: 8px; border: 2px solid #4a515c; overflow: hidden;
+  background: #0d1014; display: block; }
+.layout-op.ativo .lp-celular { border-color: var(--accent); }
+.lp { position: absolute; display: grid; place-items: center; font-size: 14px; color: #fff; }
+.lp.g { background: linear-gradient(135deg, #2f6b3a, #5b8f2a 45%, #8a6a2a); }
+.lp.z { background: radial-gradient(circle at 50% 45%, #c9502b 0 18%, #5b8f2a 19% 60%, #2f6b3a 61%); }
+.lp.r { background: #3a4a63; }
+.lp.r.grande { font-size: 26px; }
+.lp.t { background: repeating-linear-gradient(180deg, #e7e9ee 0 6px, #c7cbd3 6px 8px); color: #333; font-size: 12px; }
+.lp.f { background: linear-gradient(135deg, #2f6b3a, #8a6a2a); filter: blur(3px) brightness(.55); }
+.lp-mira { position: absolute; left: 50%; top: 45%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid #fff;
+  border-radius: 50%; box-shadow: 0 0 0 2px rgba(0, 0, 0, .35); }
+.lp-auto { position: absolute; inset: 0; display: grid; place-items: center; font-size: 28px; font-weight: 800; color: var(--accent);
+  background: repeating-linear-gradient(45deg, #151a20 0 6px, #1b2129 6px 12px); }
+#extras-editor { margin-top: 14px; }
+#extras-editor summary { cursor: pointer; font-weight: 600; }
