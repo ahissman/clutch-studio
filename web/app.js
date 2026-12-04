@@ -1201,6 +1201,7 @@ function atualizarCondicionais() {
     musica: !!v("musica.ativa"),
     "leg-fundo": !!v("legenda.fundo"),
     silencios: !!v("cortes.tirarSilencios"),
+    zoom: !!v("cortes.zoomEnfase"),
     "musica-pasta": v("musica.fonte") === "pasta",
     "musica-youtube": v("musica.fonte") === "youtube",
   };

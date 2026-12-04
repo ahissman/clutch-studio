@@ -467,11 +467,13 @@ def movimento_previa(cfg, pasta, vid, c):
 
 
 def render_vertical(cfg, pasta, vid, ini, fim, layout, formato, caixa, cam_manual, bruto, lay_json, rot, cb,
-                    ao_enquadrar=None, ass=None):
+                    ao_enquadrar=None, ass=None, zoom=None):
     """Enquadra e renderiza o trecho [ini, fim] do video_<vid>.mp4 em `bruto` (ainda sem legenda).
     Usado pelo corte normal e pelo compilado. Devolve o layout usado de verdade."""
     video_path = os.path.join(pasta, f"video_{vid}.mp4")
     vf = f"ass='{legenda._escapar_filtro(ass)}'" if ass else None
+    if zoom:                                  # zoom de ênfase ANTES da legenda: a imagem aproxima, o texto não
+        vf = zoom + ("," + vf if vf else "")
     if not (layout == "foco" and formato == "9:16"):
         # caminho novo: layout_cena.py (cena ao longo do tempo) + write_layout.py (composição)
         rotulo = layouts.ROTULOS.get(layout, layout)
@@ -619,7 +621,8 @@ def _processar_corte(cfg, pasta, cp, c, total):
             _salvar_cp(pasta, cp)
         render_vertical(cfg, pasta, vid, ini, fim, layout, formato, caixa, cam_manual, bruto,
                         os.path.join(pasta, f"layout_{vid}_{i}.json"), rot,
-                        lambda d: estado.corte(i, detalhe=d), _enquadrado, ass=ass)
+                        lambda d: estado.corte(i, detalhe=d), _enquadrado, ass=ass,
+                        zoom=_zoom_enfase(cfg, pasta, cp, st, vid, i, ini, fim, largura, altura, rot))
         st["renderizado"] = True
         st["legendaNoRender"] = bool(ass)
         _salvar_cp(pasta, cp)
@@ -647,6 +650,32 @@ def _processar_corte(cfg, pasta, cp, c, total):
     estado.etapa("finalizar", "ok", f"{rot} ✓ {st['final']}")
     estado.corte(i, status="ok", detalhe="", final=st["final"], thumb=st["thumb"], duracao=st["duracao"],
                  layout=st.get("layout"), formato=st.get("formato"), t=int(dt.datetime.now().timestamp()))
+
+
+def _zoom_enfase(cfg, pasta, cp, st, vid, i, ini, fim, largura, altura, rot):
+    """Zoom de ênfase (técnica do ClipForge, MIT): devolve o filtro de vídeo, ou None. Nunca derruba o corte."""
+    st.pop("zoom", None)
+    ct = cfg.get("cortes") or {}
+    if not ct.get("zoomEnfase"):
+        return None
+    from . import jumpcut, zoom
+    try:
+        sa, sv = _sinais(pasta, vid)
+        dur_total = float(cp.get("duracao") or 0) or float(fim)
+        acao = projeto.curva_acao(sa, sv, dur_total) if (sa or sv) else []
+        words = jumpcut.palavras(pasta, vid, i, ini, fim)
+        inst = zoom.momentos(words, float(fim) - float(ini), projeto.gatilhos_do_canal(cfg), acao,
+                             projeto.ACAO_HOP, float(ini))
+        if not inst:
+            estado.log(f"{rot}: nenhum momento forte para o zoom de ênfase")
+            return None
+        forca = max(5, min(15, int(ct.get("zoomForca") or 10))) / 100.0
+        st["zoom"] = inst
+        estado.log(f"{rot}: 🔍 zoom de ênfase em {len(inst)} momento(s): " + ", ".join(f"{t:.1f}s" for t in inst))
+        return zoom.filtro(inst, largura, altura, forca)
+    except Exception as e:
+        estado.log(f"{rot}: zoom de ênfase desligado neste corte ({str(e)[-160:]})", "aviso")
+        return None
 
 
 def _sem_silencios(cfg, pasta, cp, st, vid, i, ini, fim, final, rot):

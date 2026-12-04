@@ -3,6 +3,14 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 🟢 Zoom de ênfase
+
+- **Novo vídeo › 3 · Cortes**: "🔍 Zoom de ênfase" + "Força do zoom (%)" (padrão 10; 5–15). Desligado por padrão.
+- A imagem aproxima por ~1 s nas **palavras-gatilho do jogo**, palavras fortes (as que ganham emoji), risadas e
+  **picos de ação**; no máximo 1 a cada ~6 s, com pelo menos 4 s entre eles.
+- Entra no mesmo render, **antes da legenda**: a imagem aproxima, a legenda fica parada e nítida; mantém os 60 fps.
+- Técnica adaptada de **ClipForge** (`reframe/layouts.py`, ZOOM_EXPR, MIT) — lá o zoom é num ritmo fixo a cada 12 s.
+
 ## 🟢 Corte de silêncios (jump cut)
 
 - **Novo vídeo › 3 · Cortes**: "✂️ Tirar silêncios longos de dentro do corte" + "Cortar pausas maiores que (s)" (padrão 0,75).
