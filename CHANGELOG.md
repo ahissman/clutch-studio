@@ -3,6 +3,14 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Etapa 2 do redesenho — menu novo e Assistente-guia (2026-12-04)
+- Menu: nova aba **Produção** (etapas do corte + execução atual + log ao vivo), saiu do Início. O app vai para lá sozinho depois de Cortar; bolinha piscando no menu enquanto corta; o chip de status leva para lá.
+- **Início** ficou só com os primeiros passos, o "começar um vídeo" e o rascunho.
+- **Programa → Configurações** (só o nome; os campos são os mesmos).
+- Compilado escondido do menu (volta depois como opção de "vários vídeos").
+- **Assistente-guia**: o "Me guia" explica a aba aberta e faz um tour que escurece a tela e ilumina item por item (Voltar/Próximo, setas ← →, Esc fecha). No Novo vídeo, o tour troca de passo sozinho. Itens escondidos são pulados. Primeira visita a cada aba: o botão pisca.
+- Tela de canais: botões Entrar/Excluir com pop-up, canal novo em branco, nome repetido barrado, exclusão guarda cópia `.bak`.
+
 ## 🟢 Lote de extras: exportar, lixeira, molduras, vinheta, Ctrl+K e relatar problema
 
 - **Prontos › cada Short**: **💬 .srt** (legenda separada, no tempo do Short final, palavrão mascarado se o bip/máscara

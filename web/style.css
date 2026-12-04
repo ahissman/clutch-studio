@@ -1162,3 +1162,27 @@ input, textarea { caret-color: var(--accent); }
   background: transparent; color: inherit; cursor: pointer; }
 .ctrlk-item.sel, .ctrlk-item:hover { border-color: var(--accent-light); background: rgba(200, 240, 49, .08); }
 .hist-item.destaque { outline: 2px solid var(--accent-light); outline-offset: 4px; transition: outline-color .3s; }
+
+/* ── Assistente-guia: balão do tour + Produção ── */
+.guia-balao { position: fixed; z-index: 45; width: min(340px, calc(100vw - 20px)); background: var(--card);
+  border: 1px solid rgba(200, 240, 49, .55); border-radius: 14px; padding: 14px 16px; box-shadow: var(--shadow-elev);
+  transition: left .35s var(--ease-out), top .35s var(--ease-out); }
+.guia-balao.entra { animation: guia-entra .3s var(--ease-out) both; }
+@keyframes guia-entra { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+.guia-balao .guia-n { color: var(--accent); font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.guia-balao b { display: block; font-family: var(--font-display); font-size: 17px; margin: 2px 0 4px; }
+.guia-balao p { margin: 0; color: #cfd3d9; font-size: 13.5px; line-height: 1.5; }
+.guia-acoes { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 12px; }
+.guia-acoes .link { margin-right: auto; }
+.guia-acoes .primario, .guia-acoes .secundario { padding: 7px 14px; font-size: 13px; }
+.gaveta li.guia-intro { display: block; background: rgba(200, 240, 49, .07); }
+.gaveta li.guia-intro p { margin: 0 0 4px; font-size: 13px; color: #cfd3d9; }
+#abrir-assistente.chamando { animation: chamar 1.6s var(--ease-std) 3; }
+@keyframes chamar { 0%, 100% { box-shadow: var(--glow); } 50% { box-shadow: 0 0 0 6px rgba(200, 240, 49, .25), var(--glow); } }
+@media (prefers-reduced-motion: reduce) { .guia-balao, .guia-balao.entra, #abrir-assistente.chamando { animation: none; transition: none; } }
+.rail-nav .rodando-dot { background: transparent; color: var(--accent); font-size: 10px; animation: pisca 1.2s infinite; }
+@keyframes pisca { 50% { opacity: .3; } }
+.prod-intro { margin: 0 0 12px; }
+.prod-vazio { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.prod-vazio[hidden] { display: none; }
+#status-geral { cursor: pointer; }

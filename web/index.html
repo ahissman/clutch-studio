@@ -85,19 +85,20 @@
       <div class="rail-grupo">Criar</div>
       <button type="button" data-aba="inicio" class="ativa"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg><span>Início</span></button>
       <button type="button" data-aba="novo"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Novo vídeo</span></button>
+      <button type="button" data-aba="producao"><svg class="ico" aria-hidden="true"><use href="#i-spark"/></svg><span>Produção</span><span id="prod-badge" class="pill-badge rodando-dot" hidden>●</span></button>
       <div class="rail-grupo">Trabalho</div>
       <button type="button" data-aba="candidatos"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg><span>Revisar</span><span id="cand-badge" class="pill-badge" hidden></span></button>
       <button type="button" data-aba="historico"><svg class="ico" aria-hidden="true"><use href="#i-box"/></svg><span>Prontos</span></button>
       <button type="button" data-aba="programacao"><svg class="ico" aria-hidden="true"><use href="#i-cal"/></svg><span>Agenda</span></button>
       <div class="rail-grupo">Ajustes</div>
       <button type="button" data-aba="canal"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg><span>Meu canal</span></button>
-      <button type="button" data-aba="programa"><svg class="ico" aria-hidden="true"><use href="#i-gear"/></svg><span>Programa</span></button>
+      <button type="button" data-aba="programa"><svg class="ico" aria-hidden="true"><use href="#i-gear"/></svg><span>Configurações</span></button>
     </nav>
     <div class="rail-espaco"></div>
     <div id="rail-rodape" class="rail-rodape">
       <div class="coach">
         <strong>Assistente</strong>
-        <p id="coach-txt">Do vídeo até o Short pronto, um passo por vez.</p>
+        <p id="coach-txt">Ajuda desta aba.</p>
         <div class="barrinha"><i id="coach-barra"></i></div>
         <button type="button" class="primario largo" id="abrir-assistente"><svg class="ico" aria-hidden="true"><use href="#i-spark"/></svg> Me guia</button>
       </div>
@@ -120,7 +121,7 @@
       <button type="button" id="busca-prox" title="próximo (Enter)" hidden>↓</button>
       <button type="button" id="busca-limpar" title="limpar (Esc)" hidden>✕</button>
     </div>
-    <button type="button" id="sistema-chip" class="chip sistema-chip" title="Checagem do sistema (Programa)">sistema…</button>
+    <button type="button" id="sistema-chip" class="chip sistema-chip" title="Checagem do sistema (Configurações)">sistema…</button>
     <span id="status-geral" class="chip">parado</span>
     <button id="btn-revisar" class="primario" hidden>🎯 Revisar candidatos</button>
     <button id="btn-retomar" class="primario" hidden title="">▶ Continuar de onde parou</button>
@@ -142,11 +143,6 @@
       <button type="button" id="btn-atualizacao-depois" class="link">agora não</button>
     </div>
     <p id="fluxo-aviso" class="dica aviso-fluxo" hidden></p>
-    <div id="erro-simples" class="erro-simples" role="alert" hidden>
-      <strong id="erro-simples-titulo"></strong>
-      <p id="erro-simples-fazer"></p>
-      <details><summary>detalhe técnico</summary><code id="erro-simples-tecnico"></code></details>
-    </div>
 
     <div id="passos" class="painel passos">
       <div class="passos-cabecalho">
@@ -184,9 +180,25 @@
       <button type="button" id="rascunho-descartar" class="link">descartar</button>
       <button type="button" id="rascunho-continuar" class="primario">Continuar</button>
     </div>
-    <div id="inicio-aprendido" class="painel" hidden>
-      <h3><svg class="ico" aria-hidden="true"><use href="#i-brain"/></svg> Aprendido com você <span class="sublabel">— clique em Aplicar para usar; nada muda sozinho</span></h3>
-      <div class="aprendido-lista" data-aprendido></div>
+
+
+
+  </section>
+
+
+  <!-- ───────────────────────────── PRODUÇÃO ───────────────────────────── -->
+  <section id="aba-producao" class="aba">
+    <p class="dica prod-intro">Aqui você acompanha o vídeo sendo cortado: cada etapa acende quando começa e fica verde quando termina.
+      Pode trocar de aba à vontade — o corte continua.</p>
+    <div id="prod-vazio" class="painel prod-vazio" hidden>
+      <b>Nada sendo cortado agora.</b>
+      <span class="dica">Quando você clicar em <b>Cortar</b> no Novo vídeo, o app traz você para cá sozinho.</span>
+      <button type="button" class="primario" data-ir="novo">Começar um vídeo novo</button>
+    </div>
+    <div id="erro-simples" class="erro-simples" role="alert" hidden>
+      <strong id="erro-simples-titulo"></strong>
+      <p id="erro-simples-fazer"></p>
+      <details><summary>detalhe técnico</summary><code id="erro-simples-tecnico"></code></details>
     </div>
     <div id="aguardando-banner" class="banner contagem" hidden>
       <span class="pulso"></span>
@@ -196,7 +208,6 @@
       </div>
       <button id="btn-aguardando-revisar" class="mini">revisar candidatos →</button>
     </div>
-
     <div id="programado-banner" class="banner contagem" hidden>
       <span class="pulso"></span>
       <div class="banner-textos">
@@ -205,17 +216,15 @@
       </div>
       <button id="btn-programado-cancelar" class="mini">cancelar</button>
     </div>
-
     <div class="fluxo-canvas">
       <svg id="fluxo-linhas" class="fluxo-linhas" aria-hidden="true"></svg>
       <div id="fluxo" class="fluxo"></div>
     </div>
-
     <div class="paineis">
       <div class="painel">
         <h3>Execução atual</h3>
         <div id="video-hoje" class="video-hoje">
-          <p class="apagado">Nenhuma execução ainda. Cole um link acima e clique em <b>Cortar</b>.</p>
+          <p class="apagado">Nenhuma execução ainda. Comece em <b>Novo vídeo</b> e clique em <b>Cortar</b>.</p>
         </div>
         <div id="cortes-ao-vivo" class="shorts-grade compacta"></div>
       </div>
@@ -238,7 +247,7 @@
         <select id="cand-projeto" class="cand-seletor"></select>
         <button type="button" id="btn-cand-limpar" class="secundario perigo-suave" title="tira este projeto da lista (os Shorts prontos ficam)">🗑 Limpar este</button>
         <button type="button" id="btn-cand-limpar-todos" class="link" title="tira da lista os projetos que não estão aguardando aprovação">limpar concluídos</button>
-        <button type="button" id="btn-compilado" class="secundario" title="junta os momentos engraçados de vários clipes num Short de até 60 s, com música">😂 Compilado engraçado</button>
+        <button type="button" id="btn-compilado" class="secundario" hidden title="junta os momentos engraçados de vários clipes num Short de até 60 s, com música">😂 Compilado engraçado</button>
       </div>
     </div>
 
@@ -345,11 +354,11 @@
     <nav class="passos-nav" id="novo-passos" aria-label="Passos do novo vídeo"></nav>
     <div class="passo-p" data-p="1">
     <div class="painel entrada">
-      <h3>1 · Qual vídeo? <span class="sublabel">— arquivo do PC, link ou compilado</span></h3>
+      <h3>1 · Qual vídeo? <span class="sublabel">— arquivo do PC ou link</span></h3>
       <div class="segmento" id="fonte-segmento">
         <button type="button" data-fonte="link" class="ativo">🔗 Link do YouTube</button>
         <button type="button" data-fonte="arquivo">📁 Arquivo do meu PC</button>
-        <button type="button" id="btn-compilado-cortar" title="junta vários momentos (de um ou vários vídeos) num vídeo só">🎞️ Compilado</button>
+        <button type="button" id="btn-compilado-cortar" hidden title="junta vários momentos (de um ou vários vídeos) num vídeo só">🎞️ Compilado</button>
       </div>
       <div id="fonte-link" class="entrada-linha">
         <input id="entrada-url" placeholder="https://www.youtube.com/watch?v=…  (aceita youtu.be, shorts, live)">
@@ -370,7 +379,7 @@
         <label>O que fazer com os clipes
           <select name="edicao.clipes">
             <option value="limpar">tirar o que sobra (começo e fim parados) e colocar legenda</option>
-            <option value="compilado">juntar vários num compilado</option>
+            
           </select>
         </label>
         <p class="dica" id="edicao-clipes-dica"></p>
@@ -1409,7 +1418,7 @@
 
 <!-- ═════════════════════ Overhaul Etapa 5: assistente "Me guia" e tutorial ═══════════════ -->
 <div class="gaveta" id="gaveta" role="dialog" aria-label="Assistente" hidden>
-  <header><svg class="ico" aria-hidden="true"><use href="#i-spark"/></svg><b>Assistente</b>
+  <header><svg class="ico" aria-hidden="true"><use href="#i-spark"/></svg><b id="gaveta-titulo">Assistente</b>
     <button type="button" class="voltar" id="fechar-gaveta" aria-label="fechar">✕</button></header>
   <ol id="lista-assist"></ol>
 </div>

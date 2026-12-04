@@ -124,15 +124,16 @@ async function entrarCanal(id, aba) {
   mostrarTela($("#tela-canal"));
   renderTopoCanal();
   renderAvisoFluxo();
-  irParaAba(aba || "cortar");
+  irParaAba(aba || "inicio");
 }
 
 $("#btn-voltar").addEventListener("click", mostrarHome);
+$("#status-geral").addEventListener("click", () => irParaAba("producao"));
 
 /* Overhaul Etapa 2: barra lateral com 7 áreas. Os nomes antigos das abas continuam valendo (apelidos). */
-const ABA_APELIDO = { cortar: "inicio", config: "canal" };
-const ABA_NOME = { inicio: "Início", novo: "Novo vídeo", candidatos: "Revisar", historico: "Prontos",
-                   programacao: "Agenda", canal: "Meu canal", programa: "Programa" };
+const ABA_APELIDO = { cortar: "producao", config: "canal" };
+const ABA_NOME = { inicio: "Início", novo: "Novo vídeo", producao: "Produção", candidatos: "Revisar", historico: "Prontos",
+                   programacao: "Agenda", canal: "Meu canal", programa: "Configurações" };
 const ABAS_FORM = new Set(["canal", "programa"]);   // mostram o "Salvar configurações" (o Novo vídeo salva a cada passo)
 let abaAtual = "inicio";
 function irParaAba(nome) {
@@ -155,7 +156,7 @@ function irParaAba(nome) {
   if (nome === "programacao") carregarFila();
   if (nome === "candidatos") carregarProjetos();
   // setTimeout, não requestAnimationFrame: rAF não dispara em aba/janela em segundo plano
-  if (nome === "inicio") { setTimeout(desenharLinhas, 40); setTimeout(desenharLinhas, 400); }
+  if (nome === "producao") { renderProducao(); setTimeout(desenharLinhas, 40); setTimeout(desenharLinhas, 400); }
   document.dispatchEvent(new CustomEvent("aba", { detail: nome }));
 }
 document.querySelectorAll(".rail-nav [data-aba]").forEach((b) =>
@@ -310,7 +311,7 @@ function renderBanner() {
 }
 $("#banner-abrir").addEventListener("click", () => {
   const id = execAtual && (execAtual.resumo || {}).canalId;
-  entrarCanal(id || canalAtivo);
+  entrarCanal(id || canalAtivo, "producao");
 });
 
 /* ═════════════════════════ canal: topo e execução ═════════════════════════ */
@@ -640,9 +641,9 @@ $("#btn-cortar-agora").addEventListener("click", async () => {
     renderProgramado();
     toast(`Programado: começa ${restanteTexto(r.programado.quando)}.`);
   } else {
-    toast("Começando a cortar… acompanhe aqui no Início.");
+    toast("Começando a cortar… acompanhe aqui na Produção.");
   }
-  irParaAba("inicio");
+  irParaAba("producao");
 });
 $("#entrada-url").addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); $("#btn-cortar-agora").click(); }   // está dentro do <form>
@@ -875,6 +876,17 @@ function renderAguardando(exec) {
 $("#btn-aguardando-revisar").addEventListener("click", () => abrirCandidatos(retomavel && retomavel.pasta));
 $("#btn-revisar").addEventListener("click", () => abrirCandidatos(retomavel && retomavel.pasta));
 
+/* Produção: aviso "nada rodando" + bolinha no menu enquanto corta */
+function renderProducao() {
+  const ex = execAtual;
+  const rodando = !!(ex && ex.status === "rodando");
+  const temAlgo = !!(ex && ex.status && ex.status !== "parado");
+  const badge = $("#prod-badge");
+  if (badge) badge.hidden = !rodando;
+  const vazio = $("#prod-vazio");
+  if (vazio) vazio.hidden = temAlgo;
+  document.querySelectorAll("#aba-producao .fluxo-canvas, #aba-producao .paineis").forEach((el) => { el.hidden = !temAlgo; });
+}
 function aplicarExecucao(exec) {
   execAtual = exec;
   renderErroSimples(exec);
@@ -882,6 +894,7 @@ function aplicarExecucao(exec) {
   renderResumo(exec);
   renderLog(exec);
   renderTopo(exec);
+  renderProducao();
   if (canalAberto === null) renderBanner();
   else renderAvisoFluxo();
   if (statusAnterior === "rodando" && exec.status !== "rodando") {
@@ -1517,7 +1530,7 @@ window.cortarDaFila = async (id) => {
 window.rodarRotinaAgora = async () => {
   const r = await post("/api/rodar", { origem: "rotina" });
   if (r.erro) return toast(r.erro);
-  toast("Rotina iniciada — acompanhe no Início.");
+  toast("Rotina iniciada — acompanhe na Produção.");
   irParaAba("cortar");
 };
 $("#btn-cortar-proximo").addEventListener("click", async () => {
@@ -1530,7 +1543,7 @@ $("#btn-cortar-proximo").addEventListener("click", async () => {
 $("#btn-publicar-lote").addEventListener("click", async () => {
   const r = await post("/api/fila/publicar", {});
   if (r.erro) return toast(r.erro);
-  toast("Publicando o lote de hoje — acompanhe no Início.");
+  toast("Publicando o lote de hoje — acompanhe na Produção.");
   irParaAba("cortar");
 });
 window.removerDaFila = async (botao, id) => {
@@ -1737,7 +1750,7 @@ window.publicarCorte = async (botao, pasta, index, modo) => {
   if (modo === "agora" && !cliqueConfirmado(botao)) return;
   const r = await post("/api/execucao/publicar-corte", { pasta, index, modo });
   if (r.erro) return toast(r.erro);
-  toast(modo === "agora" ? `Publicando o Short #${index} — acompanhe no Início.` : `Short #${index} guardado na fila de publicação.`);
+  toast(modo === "agora" ? `Publicando o Short #${index} — acompanhe na Produção.` : `Short #${index} guardado na fila de publicação.`);
   carregarHistorico();
   if (r.iniciado) irParaAba("cortar");
 };
@@ -2205,7 +2218,7 @@ function renderCandidatos() {
   const aprovados = (candDados.candidatos || []).filter((c) => c.status === "aprovado").length;
   $("#btn-cand-renderizar").textContent = `🎬 Renderizar aprovados (${aprovados})`;
   $("#btn-cand-renderizar").disabled = !aprovados || !!candDados.rodandoAqui;
-  $("#cand-render-dica").textContent = candDados.rodandoAqui ? "renderizando agora — acompanhe no Início"
+  $("#cand-render-dica").textContent = candDados.rodandoAqui ? "renderizando agora — acompanhe na Produção"
     : aprovados ? `~${aprovados}–${aprovados * 3} min de render (1–3 min por Short)` : "aprove pelo menos um candidato";
   if (!lista.length) { grade.innerHTML = `<div class="fila-vazia">Nenhum candidato neste filtro.</div>`; return; }
   lista.forEach((c, i) => {
@@ -2296,7 +2309,7 @@ $("#btn-cand-reranquear").addEventListener("click", async (e) => {
 $("#btn-cand-renderizar").addEventListener("click", async () => {
   const r = await post("/api/projeto/renderizar", { pasta: candPastaAtual, publicacao: $("#cand-pub").value });
   if (r.erro) return toast(r.erro);
-  toast(`Renderizando ${r.cortes} Short(s) — acompanhe no Início.`);
+  toast(`Renderizando ${r.cortes} Short(s) — acompanhe na Produção.`);
   irParaAba("cortar");
 });
 
@@ -3386,7 +3399,7 @@ $("#btn-cmp-montar").addEventListener("click", async () => {
   btn.disabled = false;
   if (r.erro) { $("#cmp-resumo").textContent = "⚠ " + r.erro; return; }
   fecharCompilado();
-  toast("Montando o compilado 🎬 — acompanhe no Início. Quando terminar, ele aparece em Prontos.");
+  toast("Montando o compilado 🎬 — acompanhe na Produção. Quando terminar, ele aparece em Prontos.");
   irParaAba("cortar");
 });
 
@@ -3712,54 +3725,97 @@ F().addEventListener("change", (e) => {
 setInterval(() => { if (abaAtual === "novo" && passoNovo === 4) { previaPalavra = (previaPalavra + 1) % FRASE_PREVIA.length; desenharLegenda(); } }, 650);
 document.addEventListener("aba", (e) => { if (e.detail === "novo") { renderPlats(); renderPresetCards(); desenharLegenda(); } });
 
-/* ═══════════════ Overhaul Etapa 5: assistente "Me guia" (ilumina o próximo passo) e tutorial ═══════════════ */
-// [título, explicação, área, passo do Novo vídeo (0 = não é passo), seletor do que iluminar]
-const ASSIST = [
-  ["Deixe o PC pronto", "Primeiros passos: ferramentas e perfil do canal.", "inicio", 0, "#passos"],
-  ["Escolha o vídeo", "Gravação do OBS (arquivo) ou link.", "novo", 1, '#aba-novo .passo-p[data-p="1"]'],
-  ["Como escolher os trechos", "Você revisa antes (recomendado) ou automático.", "novo", 2, '#aba-novo .passo-p[data-p="2"]'],
-  ["Plataforma e cortes", "Marque onde vai postar e use a duração sugerida.", "novo", 3, "#plat-bloco"],
-  ["Escolha a legenda", "Veja no celular como fica.", "novo", 4, "#leg-presets"],
-  ["Música e publicação", "Pode deixar no padrão.", "novo", 5, '#aba-novo .passo-p[data-p="5"]'],
-  ["Corte!", "Confira o resumo e clique em Cortar.", "novo", 6, "#sec-pronto"],
-  ["Revise os momentos", "A aprova, R rejeita, E ajusta.", "candidatos", 0, "#cand-grade"],
-  ["Poste", "Abra a pasta pronta para postar.", "historico", 0, "#hist-lista"],
-];
-function assistAtual() {
-  const pronto = !!((configAtual || {}).pronto);
-  const temRevisao = !$("#cand-badge").hidden;
-  if (!pronto && abaAtual !== "novo") return 0;
-  if (abaAtual === "novo") return passoNovo;   // passos 1–6 = itens 1–6
-  if (abaAtual === "candidatos" || temRevisao) return 7;
-  if (abaAtual === "historico") return 8;
-  return 1;
-}
+/* ═══════════════ Assistente-guia: ajuda de CADA aba, com tour que ilumina item por item ═══════════════ */
+// cada passo: [seletor do que iluminar, título, explicação, passo do Novo vídeo (opcional)]
+const GUIAS = {
+  inicio: { intro: "O Início serve para deixar o app pronto. Faça os primeiros passos uma vez só.", passos: [
+    ["#passos", "Primeiros passos", "Siga a lista de cima para baixo. Item com ✓ verde já está feito. Quando tudo ficar verde, o app está pronto para cortar."],
+    [".inicio-novo", "Começar um vídeo", "Com os passos prontos, clique aqui para escolher a gravação do OBS ou colar um link do YouTube."],
+    ["#rascunho-card", "Rascunho", "Se você parou no meio de um vídeo novo, ele fica guardado aqui. Clique em Continuar para voltar de onde parou."],
+    [".rail-nav", "O menu", "Início = preparar · Novo vídeo = configurar o corte · Produção = acompanhar · Revisar = aprovar os momentos · Prontos = seus Shorts."],
+  ] },
+  novo: { intro: "Aqui você monta um corte novo em 6 passos. Pode parar no meio: vira rascunho.", passos: [
+    ["#novo-passos", "Os 6 passos", "Vídeo → Trechos → Cortes → Legenda → Música → Publicação. Clique num passo para pular direto para ele."],
+    ['#aba-novo .passo-p[data-p="1"]', "1 · Qual vídeo", "Escolha o arquivo do PC (gravação do OBS) ou cole o link do YouTube.", 1],
+    ["#sec-selecao", "2 · Trechos", "Diz como o app escolhe os melhores momentos. Se não souber, deixe como está.", 2],
+    ["#sec-cortes", "3 · Cortes", "Onde vai postar (Shorts, TikTok, Reels) e quanto tempo cada corte tem.", 3],
+    ["#sec-legenda", "4 · Legenda", "Escolha um estilo. A prévia do celular à direita mostra como fica.", 4],
+    ["#sec-musica", "5 · Música", "Música de fundo opcional. Ela abaixa sozinha quando você fala.", 5],
+    ["#sec-pronto", "6 · Cortar", "Confira o resumo e clique em Cortar. O app leva você para a Produção.", 6],
+  ] },
+  producao: { intro: "Aqui você acompanha o corte acontecendo. Pode trocar de aba: ele continua.", passos: [
+    ["#prod-vazio", "Nada rodando", "Quando você clicar em Cortar no Novo vídeo, o app traz você para cá."],
+    ["#fluxo", "As etapas", "Cada bolinha é uma etapa (baixar, ouvir, achar momentos, cortar…). Acende quando começa e fica verde quando termina."],
+    ["#video-hoje", "Execução atual", "Qual vídeo está sendo cortado e quantos Shorts já saíram."],
+    ["#log", "Log ao vivo", "É o diário técnico do app. Só precisa olhar se der erro — e aí copie e me mande."],
+    ["#status-geral", "Status", "Mostra se está parado, cortando ou esperando você revisar. Clique nele de qualquer aba para voltar aqui."],
+  ] },
+  candidatos: { intro: "Aqui você decide o que vira Short. Nada vai ao ar sem a sua aprovação.", passos: [
+    ["#cand-projeto", "Qual vídeo", "Se você cortou mais de um vídeo, escolha aqui qual quer revisar."],
+    ["#cand-filtro", "Filtro", "Mostre só os que faltam decidir, os aprovados ou os rejeitados."],
+    ["#cand-grade", "Os momentos", "Clique num card para assistir. Teclas: A aprova · R rejeita · E ajusta · ← → passam para o próximo."],
+    ["#cand-topn", "Aprovar de uma vez", "Aprova os melhores de uma vez, pela nota."],
+  ] },
+  historico: { intro: "Seus Shorts prontos para postar.", passos: [
+    ["#hist-lista", "Seus Shorts", "Cada card é um Short pronto. Abra a pasta, assista, publique ou baixe a legenda (.srt)."],
+    ["#btn-lixeira", "Lixeira", "O que você exclui vem para cá por 30 dias. Dá para desfazer."],
+  ] },
+  programacao: { intro: "A Agenda organiza o que cortar e o que publicar em cada dia.", passos: [
+    ["#prog-cota", "Cota do dia", "Quantos Shorts ainda podem ser publicados hoje."],
+    ["#fila-videos", "Vídeos para cortar", "Vídeos esperando a vez. O app corta um por vez."],
+    ["#fila-posts", "Shorts para publicar", "Shorts prontos esperando o horário de subir para o YouTube."],
+  ] },
+  canal: { intro: "Quem é o seu canal: a IA usa isso para escolher os momentos e escrever os títulos.", passos: [
+    ["#sec-perfil", "Perfil do canal", "Nicho, público e tom. Quanto mais claro, melhores os títulos."],
+    ["#perfil-jogo", "Jogo", "O jogo que você grava. Cada jogo tem as suas palavras e tipos de momento."],
+    ["#sec-aprendido", "Aprendido com você", "O que o app percebeu nas suas aprovações. Nada muda sozinho: você aplica se quiser."],
+    [".rodape-form .primario", "Salvar", "Mexeu em algo? Clique em Salvar configurações."],
+    ["#btn-excluir-canal", "Excluir canal", "Apaga só as configurações deste canal (pede confirmação). Os Shorts continuam na pasta."],
+  ] },
+  programa: { intro: "Configurações técnicas do app. Na maioria dos casos, não precisa mexer.", passos: [
+    ["#sec-sistema", "Checagem do sistema", "Mostra se as ferramentas (ffmpeg, IA, transcrição) estão funcionando. Tudo verde = tudo certo."],
+    ["#sec-armazenamento", "Armazenamento", "Quanto espaço os vídeos estão ocupando e o botão para limpar os antigos."],
+    ["#sec-ia", "Transcrição e IA", "Qual IA escreve os títulos e qual programa transforma a sua fala em texto."],
+    ["#sec-avancado", "Avançado", "Pasta de trabalho, atualizações e outras opções técnicas. Mexa só se souber o que faz."],
+    ["#btn-diagnostico", "Relatar problema", "Gera um arquivo .txt com o que aconteceu (sem senhas) para você me mandar."],
+  ] },
+};
+function visivel(el) { return !!(el && el.offsetParent !== null && el.getBoundingClientRect().height > 0); }
+function guiaDaAba() { return GUIAS[abaAtual] || GUIAS.inicio; }
+
 function montarAssist() {
-  const atual = assistAtual();
-  $("#lista-assist").innerHTML = ASSIST.map((a, i) => {
-    const feito = i < atual, agora = i === atual;
-    return `<li class="${feito ? "feito" : ""} ${agora ? "agora" : ""}"><span class="n">${feito ? "✓" : i + 1}</span>
-      <div><b>${escapa(a[0])}</b><span>${escapa(a[1])}</span>${agora ? `<br><button type="button" class="primario mini-btn" data-mostra="${i}">Me mostra</button>` : ""}</div></li>`;
-  }).join("");
-  const pct = Math.round((atual / (ASSIST.length - 1)) * 100);
-  $("#coach-barra").style.width = Math.max(6, pct) + "%";
-  $("#coach-txt").textContent = `Agora: ${ASSIST[atual][0]}.`;
+  const g = guiaDaAba();
+  const vis = passosVisiveis();
+  $("#coach-txt").textContent = `Ajuda desta aba: ${ABA_NOME[abaAtual] || "Início"}.`;
+  $("#coach-barra").style.width = "100%";
+  $("#gaveta-titulo").textContent = "Ajuda · " + (ABA_NOME[abaAtual] || "Início");
+  $("#lista-assist").innerHTML = `<li class="guia-intro"><p>${escapa(g.intro)}</p>
+      ${vis.length ? `<button type="button" class="primario mini-btn" data-tour="0">▶ Fazer o tour (${vis.length} passos)</button>`
+        : '<span class="dica">Esta tela ainda está vazia — o tour aparece quando tiver algo nela.</span>'}</li>` +
+    vis.map(({ p, i }, n) => `<li><span class="n">${n + 1}</span><div><b>${escapa(p[1])}</b><span>${escapa(p[2])}</span><br>
+      <button type="button" class="link" data-tour="${i}">me mostra</button></div></li>`).join("");
 }
 $("#abrir-assistente").addEventListener("click", () => { $("#gaveta").hidden = false; montarAssist(); });
-$("#fechar-gaveta").addEventListener("click", () => { $("#gaveta").hidden = true; tirarRealce(); });
+$("#fechar-gaveta").addEventListener("click", () => { $("#gaveta").hidden = true; fecharTour(); });
 $("#lista-assist").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-mostra]");
-  if (!b) return;
-  const a = ASSIST[Number(b.dataset.mostra)];
-  irParaAba(a[2]);
-  if (a[3]) irPassoNovo(a[3]);
-  setTimeout(() => realce($(a[4]) || $("#aba-" + a[2])), 350);
+  const b = e.target.closest("[data-tour]");
+  if (b) iniciarTour(Number(b.dataset.tour));
 });
-let realcado = null, holo = null;
+
+/* tour: escurece a tela, ilumina um item e mostra um balão com Voltar / Próximo */
+let tourI = -1, realcado = null, holo = null, balao = null;
 function posHolo() {
   if (!realcado || !holo) return;
   const r = realcado.getBoundingClientRect();
   Object.assign(holo.style, { left: (r.left - 6) + "px", top: (r.top - 6) + "px", width: (r.width + 12) + "px", height: (r.height + 12) + "px" });
+  if (balao) {
+    const bw = balao.offsetWidth, bh = balao.offsetHeight, vw = innerWidth, vh = innerHeight;
+    let top = r.bottom + 14;
+    if (top + bh > vh - 10) top = Math.max(10, r.top - bh - 14);           // sem espaço embaixo: vai para cima
+    if (top < 10 || (r.height > vh * 0.6)) top = Math.min(vh - bh - 10, Math.max(10, r.top + 14));   // item enorme: balão por dentro
+    const left = Math.min(vw - bw - 10, Math.max(10, r.left + r.width / 2 - bw / 2));
+    Object.assign(balao.style, { left: left + "px", top: top + "px" });
+  }
 }
 function realce(el) {
   tirarRealce();
@@ -3773,19 +3829,67 @@ function realce(el) {
   setTimeout(posHolo, 450);
 }
 function tirarRealce() { if (holo) holo.remove(); holo = null; realcado = null; }
-window.addEventListener("scroll", posHolo, { passive: true });
-window.addEventListener("resize", posHolo);
-document.addEventListener("mousedown", (e) => {
-  if (realcado && !e.target.closest(".gaveta") && !realcado.contains(e.target)) tirarRealce();
+function fecharTour() { tourI = -1; tirarRealce(); if (balao) balao.remove(); balao = null; }
+function passosVisiveis() {
+  // o item some quando a parte da tela está escondida (ex.: rascunho que não existe) — o tour pula ele
+  return guiaDaAba().passos.map((p, i) => ({ p, i })).filter(({ p }) => p[3] || visivel($(p[0])));
+}
+function iniciarTour(i) { $("#gaveta").hidden = true; mostrarPassoTour(i, 1); }
+function mostrarPassoTour(i, dir) {
+  const todos = guiaDaAba().passos;
+  while (i >= 0 && i < todos.length) {
+    const p = todos[i];
+    if (p[3] && abaAtual === "novo" && typeof irPassoNovo === "function") irPassoNovo(p[3], false);
+    if (visivel($(p[0]))) break;
+    i += dir;
+  }
+  if (i < 0 || i >= todos.length) return fecharTour();
+  tourI = i;
+  const p = todos[i];
+  const vis = passosVisiveis().map((x) => x.i);
+  const pos = vis.indexOf(i) + 1 || 1;
+  if (!balao) { balao = document.createElement("div"); balao.className = "guia-balao"; balao.setAttribute("role", "dialog"); document.body.appendChild(balao); }
+  const ultimo = vis[vis.length - 1] === i;
+  balao.innerHTML = `<span class="guia-n">${pos} de ${vis.length}</span>
+    <b>${escapa(p[1])}</b><p>${escapa(p[2])}</p>
+    <div class="guia-acoes"><button type="button" class="link" data-g="fechar">fechar</button>
+      ${pos > 1 ? '<button type="button" class="secundario" data-g="volta">← Voltar</button>' : ""}
+      <button type="button" class="primario" data-g="${ultimo ? "fechar" : "vai"}">${ultimo ? "Entendi ✓" : "Próximo →"}</button></div>`;
+  balao.classList.remove("entra"); void balao.offsetWidth; balao.classList.add("entra");
+  realce($(p[0]));
+  balao.querySelector('[data-g="vai"], [data-g="fechar"].primario')?.focus({ preventScroll: true });
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".guia-balao [data-g]");
+  if (!b) return;
+  if (b.dataset.g === "vai") mostrarPassoTour(tourI + 1, 1);
+  else if (b.dataset.g === "volta") mostrarPassoTour(tourI - 1, -1);
+  else fecharTour();
 });
-document.addEventListener("aba", () => { tirarRealce(); if (!$("#gaveta").hidden) montarAssist(); else setTimeout(montarAssist, 50); });
+window.addEventListener("scroll", posHolo, { passive: true, capture: true });
+window.addEventListener("resize", posHolo);
+document.addEventListener("keydown", (e) => {
+  if (tourI < 0) return;
+  if (e.key === "ArrowRight") { e.preventDefault(); mostrarPassoTour(tourI + 1, 1); }
+  if (e.key === "ArrowLeft") { e.preventDefault(); mostrarPassoTour(tourI - 1, -1); }
+}, true);
+document.addEventListener("aba", (e) => {
+  fecharTour();
+  if (!$("#gaveta").hidden) montarAssist(); else setTimeout(montarAssist, 50);
+  // primeira visita a cada aba: o botão "Me guia" pisca para lembrar que existe ajuda
+  const chave = "clutch.guiaVisto." + e.detail;
+  const btn = $("#abrir-assistente");
+  btn.classList.toggle("chamando", !localStorage.getItem(chave));
+  localStorage.setItem(chave, "1");
+});
 
 const TUT = [
   ["🎮", "Bem-vindo ao Clutch Studio", "Você grava jogando. O app acha os melhores lances, corta em pé (9:16), põe legenda e música, e deixa tudo pronto para postar."],
   ["🧭", "Novo vídeo, em 6 passos", "Vídeo → Trechos → Cortes → Legenda → Música → Publicação. Pode parar no meio: vira rascunho e continua depois, no Início."],
   ["✅", "Você decide o que vai ao ar", "Em Revisar: A aprova, R rejeita, E ajusta, as setas ← → passam. Só sai o que você aprovou."],
   ["🧠", "Ele aprende com você", "Cada decisão vira dica em Meu canal → \"Aprendido com você\". Nada muda sozinho: você confere e aplica."],
-  ["✨", "Travou? Chame o Assistente", "O botão \"Me guia\" mostra o próximo passo e ilumina onde clicar. Este tutorial fica sempre no botão Tutorial."],
+  ["📺", "Produção: acompanhe o corte", "Depois de clicar em Cortar, a aba Produção mostra cada etapa acendendo. Pode trocar de aba: o corte continua."],
+  ["✨", "Travou? Chame o Assistente", "Em qualquer aba, o botão \"Me guia\" explica aquela tela e faz um tour iluminando cada parte. Este tutorial fica no botão Tutorial."],
 ];
 let tutI = 0;
 function tut() {
@@ -3804,7 +3908,7 @@ $("#tut-prox").addEventListener("click", () => { if (tutI < TUT.length - 1) { tu
 $("#tut-pular").addEventListener("click", fecharTut);
 $("#tutorial").addEventListener("click", (e) => { if (e.target.id === "tutorial") fecharTut(); });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { if (!$("#tutorial").hidden) fecharTut(); $("#gaveta").hidden = true; tirarRealce(); }
+  if (e.key === "Escape") { if (!$("#tutorial").hidden) fecharTut(); $("#gaveta").hidden = true; fecharTour(); }
   if (!$("#tutorial").hidden && e.key === "ArrowRight") $("#tut-prox").click();
 });
 // primeira vez que abre um canal: mostra o tutorial sozinho
@@ -4039,7 +4143,6 @@ async function renderAprendido() {
         ${it.aplicar ? `<button type="button" class="secundario mini-btn" data-aplicar="${i}">Aplicar</button>` : ""}
       </div>`).join("") : `<p class="dica" style="margin:0">${escapa((r && r.motivo) || "Nada aprendido ainda.")}</p>`;
   });
-  $("#inicio-aprendido").hidden = !itens.length;
   window._aprendidoItens = itens;
 }
 document.addEventListener("click", async (e) => {
