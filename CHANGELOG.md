@@ -3,6 +3,22 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 🟢 Lote: palavrão, conferir antes de postar, nota em 4 partes e linha do tempo
+
+- **Novo vídeo › 3 · Cortes › 🤐 Palavrão** (tudo desligado por padrão): **bip** (a sua voz some e entra um "piii";
+  o som do jogo continua), **esconder na legenda** ("porra" → "p****") e **desfocar a facecam** naquele instante
+  (layouts gameplay + webcam, foco no rosto e 2 pessoas). Lista comum PT/EN pronta + "palavras a mais".
+  Roda depois do corte de silêncios e antes dos efeitos/música; com as faixas do OBS a música também silencia a voz
+  no palavrão. Ideia vista no NeonClipping, código próprio (`studio/censura.py`).
+- **Meu canal › 🚫 Palavras a evitar**: no Revisar, o card ganha "⚠️ Conferir antes de postar" quando elas aparecem no
+  título, gancho, descrição, texto do topo ou na fala. Palavrão no título/gancho sempre avisa (o bip não limpa texto).
+- **Nota em 4 partes** no card (gancho, engajamento, valor, compartilhar) e selo **✅ Pronto pra postar** (nota 70+,
+  nenhuma parte abaixo de 45, nada para conferir, até 60 s). O card diz o que falta para o selo. `studio/checagem.py`.
+- **Revisar › 🕒 Linha do tempo do vídeo**: os candidatos em blocos (verde = aprovado, azul = pronto, vermelho =
+  rejeitado); clicar abre o player; **arrastar** marca um trecho seu. Ou **digitar**: `1:35:00 até 1:36:00`,
+  `1h35m até 1h36m`, `95:00 - 96:10`. O corte entra já aprovado (id `m01`, `m02`…), com nota e sparkline.
+- Já existia: "usar em todos" (botão no Ajustar). Ficou de fora: baixar só o áudio primeiro (só ajuda link do YouTube).
+
 ## 🟢 Marca d'água
 
 - **Novo vídeo › 4 · Legenda › ©️ Marca d'água** (desligada por padrão): texto (vazio = `@nome do canal`) ou **logo PNG**
