@@ -3,6 +3,13 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Etapa 5 do redesenho — Novo vídeo: perguntas novas e vídeo de inspiração de verdade (2026-12-04)
+- **Um vídeo × vários vídeos** (no "Arquivo do meu PC"): escolha vários arquivos (a janela fica aberta e marca "✓ na lista") e diga o que fazer: ✂️ cortar cada um, 🎞️ compilado (Short) ou 🖥️ resumo longo 16:9. Os vídeos vão para a fila e o app corta **um atrás do outro** sozinho (`_lote` + `_tique_lote` no `app.py`). No compilado/resumo, a Produção mostra o botão **Montar o compilado** já no formato certo. **Cancelar** para o lote inteiro.
+- **✋ Quem edita?**: 🤖 o app faz tudo / 👀 o app sugere e eu reviso (recomendado) / ✏️ eu edito no editor (em breve, Etapa 9). É o mesmo ajuste "Quem escolhe os cortes" do passo Trechos.
+- **✨ Vídeos de inspiração** (antes "vídeos de referência"): botão **📏 Medir** baixa o vídeo (até 720p), mede duração, formato, ritmo de cortes (filtro `scene` do ffmpeg) e pausas (`silencedetect`), apaga o vídeo e mostra sugestões com **Aplicar** (duração dos cortes no perfil do jogo, tirar silêncios, texto na edição). O que foi medido vai para a IA ao escolher trechos — antes ela só recebia o link (e IA não assiste vídeo). Novo: `studio/inspiracao.py`, rota `/api/inspiracao/analisar`.
+- **💡 ideias da internet** em "Como eu quero a edição": a IA pesquisa dicas de edição para o jogo do perfil (e usa o que foi medido na inspiração). Rota `/api/edicao/ideias`.
+- "Clipe curto já editado" ficou simples (cada clipe vira um Short); o compilado agora vem pelo "vários vídeos". Tour do Assistente ganhou os passos novos.
+
 ## Etapa 4 do redesenho — botões "Sugerir" e "O que o app aprendeu" (2026-12-04)
 - Cada campo (Nicho, Público, Tom, Linguagem, Temas, Hashtags, Palavras de ouro) tem o seu **✨ sugerir**; as ideias aparecem **logo embaixo do campo** (saiu a caixa de sugestões lá do fim da página).
 - Clicar numa ideia põe na caixa (fica verde com ✓ e a caixa pisca); clicar de novo tira. Nicho e Público são "escolha 1" (troca o texto). "usar todas" e "retirar todas" funcionam; escrever ou apagar à mão também acende/apaga as ideias.

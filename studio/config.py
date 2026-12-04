@@ -57,7 +57,7 @@ PADRAO = {
     "edicao": {
         "tipo": "longo",              # longo = gravação longa (o app acha os momentos) | clipes = já editados
         "clipes": "limpar",           # com clipes: limpar (padrão) | compilado (tira sobras do começo/fim e "hã")
-        "referencias": [],            # [{"url": "...", "uso": "estilo" | "usar"}]
+        "referencias": [],            # [{"url", "uso": "estilo" | "usar", "medido": "Short de 28 s, troca de cena a cada 1,8 s…"}]
         "descricao": "",              # "como eu quero a edição" (vai para a IA)
     },
     "cortes": {
@@ -614,7 +614,8 @@ def atualizar(parcial, canal_id=None):
                 refs = json.loads(refs or "[]")
             except ValueError:
                 refs = []
-        ed["referencias"] = [{"url": str(r.get("url") or "").strip()[:400], "uso": r.get("uso") if r.get("uso") in ("estilo", "usar") else "estilo"}
+        ed["referencias"] = [{"url": str(r.get("url") or "").strip()[:400], "uso": r.get("uso") if r.get("uso") in ("estilo", "usar") else "estilo",
+                              "medido": str(r.get("medido") or "")[:200]}
                              for r in (refs if isinstance(refs, list) else []) if isinstance(r, dict) and str(r.get("url") or "").strip()][:8]
         ed["descricao"] = str(ed.get("descricao") or "")[:2000]
         novo["canal"]["palavrasOuro"] = str(novo["canal"].get("palavrasOuro") or "")[:600]

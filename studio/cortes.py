@@ -76,9 +76,11 @@ def montar_prompt(cfg, qtd):
     ed = cfg.get("edicao") or {}
     if str(ed.get("descricao") or "").strip():
         extra.append("Como o dono do canal quer a edição (siga isso ao escolher e ao escrever): " + str(ed["descricao"]).strip())
-    refs = [r["url"] for r in ed.get("referencias") or [] if r.get("uso") == "estilo" and r.get("url")]
+    # a IA não assiste o link: vai o que o app MEDIU no vídeo de inspiração (duração, ritmo, pausas)
+    refs = [(r.get("medido") or r["url"]) for r in ed.get("referencias") or [] if r.get("uso") == "estilo" and r.get("url")]
     if refs:
-        extra.append("Vídeos de referência de estilo (o dono quer algo parecido): " + " · ".join(refs[:5]))
+        extra.append("Vídeos de inspiração do dono (o que o app mediu neles — escolha trechos que caibam nesse estilo): "
+                     + " · ".join(refs[:5]))
     if extra:
         p += "\n\nPREFERÊNCIAS DO CANAL:\n- " + "\n- ".join(extra)
     return p.replace("__QTD__", str(qtd))

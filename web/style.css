@@ -1053,7 +1053,8 @@ input, textarea { caret-color: var(--accent); }
 .tipo-cards button.ativo { border-color: var(--accent); background: rgba(200, 240, 49, .08); }
 .sub-h { margin: 16px 0 8px; font-size: 14px; }
 .refs-lista { display: grid; gap: 8px; margin-bottom: 6px; }
-.ref-linha { display: grid; grid-template-columns: minmax(0, 1fr) 210px auto; gap: 8px; align-items: center; }
+.ref-linha { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.ref-campos { display: grid; grid-template-columns: minmax(0, 1fr) 200px auto auto; gap: 8px; align-items: center; }
 .chips-sug { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .chip-sug { padding: 4px 11px; font-size: 12.5px; font-weight: 500; border-radius: var(--r-pill); border: 1px solid var(--border);
   background: var(--bg); color: var(--muted); box-shadow: none; }
@@ -1077,7 +1078,7 @@ input, textarea { caret-color: var(--accent); }
 .aprendido-item .ico { color: var(--accent); width: 20px; height: 20px; }
 .aprendido-item .dica { margin: 0; }
 .aprendido-item .mini-btn { margin-top: 0; }
-@media (max-width: 760px) { .tipo-cards, .ref-linha { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .tipo-cards, .tipo-cards.tres, .ref-campos { grid-template-columns: 1fr; } }
 
 /* ═══════════════ Overhaul 8: checagem do sistema · armazenamento · erro simples ═══════════════ */
 .sistema-chip { cursor: pointer; }
@@ -1277,3 +1278,35 @@ input.recebeu { animation: recebeu .9s var(--ease-out); }
 .apr-avancado summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-bottom: 10px; }
 @media (max-width: 720px) { .apr-seta { display: none; } .aprendido-item { grid-template-columns: 1fr !important; } }
 @media (prefers-reduced-motion: reduce) { .apr-passo, .mini-sug.clicou, .mini-sug.carregando .ms-ico, input.recebeu, .chip-sug.on { animation: none; } }
+
+/* ═══ Etapa 5: Novo vídeo (vários vídeos, quem edita, inspiração medida) ═══ */
+.tipo-cards.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tipo-cards button { position: relative; }
+.tipo-cards button:disabled { opacity: .55; cursor: not-allowed; }
+.em-breve { position: absolute; top: 8px; right: 10px; font-style: normal; font-size: 11px; padding: 1px 8px;
+  border-radius: var(--r-pill); background: rgba(255, 255, 255, .08); color: var(--muted); }
+.pergunta-mini { font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
+#qtd-videos { margin-bottom: 10px; }
+.multi-lista { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.multi-item { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--r-md, 8px); }
+.multi-num { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; font-size: 12px;
+  background: var(--accent); color: var(--accent-ink); font-weight: 700; flex: none; }
+.multi-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.nav-item.escolhido { background: rgba(200, 240, 49, .10); }
+.nav-item.escolhido .nome::after { content: "  ✓ na lista"; color: var(--accent); font-size: 12px; }
+.explica-caixa { font-size: 13px; line-height: 1.5; padding: 10px 12px; margin-bottom: 10px; border-radius: var(--r-lg);
+  background: rgba(255, 255, 255, .04); border: 1px solid var(--border); color: var(--muted); }
+.explica-caixa b { color: var(--text); }
+.ref-medido { font-size: 13px; padding: 8px 10px; border-radius: var(--r-lg); background: rgba(200, 240, 49, .06); }
+.ref-medido.carregando { color: var(--muted); background: rgba(255, 255, 255, .04); }
+.ref-medido.erro { background: rgba(255, 90, 90, .08); color: #ff9a9a; }
+.ref-sugs { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.ref-sug { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.ref-sug small { color: var(--muted); }
+.edicao-ideias-topo { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 8px 0 6px; flex-wrap: wrap; }
+.chip-sug.da-net { border-color: rgba(200, 240, 49, .45); }
+.banner-lote { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 12px;
+  border: 1px solid var(--accent); border-radius: var(--r-lg); background: rgba(200, 240, 49, .07); font-size: 13.5px; }
+.banner-lote span { flex: 1; min-width: 220px; }
+#sec-como-edicao textarea { display: block; width: 100%; box-sizing: border-box; resize: vertical; }
+.ref-campos .ref-url { min-width: 0; }

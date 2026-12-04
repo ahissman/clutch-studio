@@ -363,9 +363,27 @@
       <div id="fonte-link" class="entrada-linha">
         <input id="entrada-url" placeholder="https://www.youtube.com/watch?v=…  (aceita youtu.be, shorts, live)">
       </div>
-      <div id="fonte-arquivo" class="entrada-linha" hidden>
-        <input id="entrada-arquivo" placeholder="nenhum arquivo escolhido — clique em Escolher" readonly>
-        <button type="button" id="btn-escolher-arquivo" class="secundario">📁 Escolher arquivo…</button>
+      <div id="fonte-arquivo" hidden>
+        <div class="pergunta-mini">Quantos vídeos?</div>
+        <div class="segmento" id="qtd-videos">
+          <button type="button" data-qtd-v="um" class="ativo">🎬 Um vídeo</button>
+          <button type="button" data-qtd-v="varios">🎞️ Vários vídeos</button>
+        </div>
+        <div id="arquivo-um" class="entrada-linha">
+          <input id="entrada-arquivo" placeholder="nenhum arquivo escolhido — clique em Escolher" readonly>
+          <button type="button" id="btn-escolher-arquivo" class="secundario">📁 Escolher arquivo…</button>
+        </div>
+        <div id="arquivo-varios" hidden>
+          <div id="multi-lista" class="multi-lista"></div>
+          <button type="button" id="btn-multi-add" class="secundario">＋ adicionar vídeo</button>
+          <div class="pergunta-mini">O que fazer com eles?</div>
+          <div class="tipo-cards tres" id="multi-destino">
+            <button type="button" data-destino="cada"><b>✂️ Cortar cada um</b><span>cada vídeo vira os seus próprios Shorts, um atrás do outro</span></button>
+            <button type="button" data-destino="compilado"><b>🎞️ Compilado (Short)</b><span>junta os melhores momentos de todos num Short só</span></button>
+            <button type="button" data-destino="longo"><b>🖥️ Resumo longo 16:9</b><span>um vídeo deitado para o YouTube normal, com os melhores momentos</span></button>
+          </div>
+          <p class="dica" id="multi-dica"></p>
+        </div>
       </div>
     </div>
     <div class="painel" id="sec-perfil-video">
@@ -377,30 +395,46 @@
       <p class="dica" id="novo-perfil-info" style="margin:6px 0 0"></p>
     </div>
     <div class="painel" id="sec-edicao">
-      <h3>🎬 Como é esse vídeo? <span class="sublabel">— e como você quer a edição</span></h3>
+      <h3>🎬 Como é esse vídeo?</h3>
       <input type="hidden" name="edicao.tipo">
       <div class="tipo-cards" id="edicao-tipo">
-        <button type="button" data-tipo="longo"><b>🎙️ Gravação longa</b><span>live, gameplay inteira, podcast — o app procura os melhores momentos</span></button>
-        <button type="button" data-tipo="clipes"><b>✂️ Clipes já editados</b><span>vídeos curtos que você já cortou — o app só limpa ou junta</span></button>
+        <button type="button" data-tipo="longo"><b>🎙️ Gravação longa</b><span>live ou gameplay inteira — o app procura os melhores momentos</span></button>
+        <button type="button" data-tipo="clipes"><b>✂️ Clipe curto já editado</b><span>vídeo curto que você já cortou — o app só limpa as pontas e põe legenda</span></button>
       </div>
       <div id="edicao-clipes" hidden>
-        <label>O que fazer com os clipes
-          <select name="edicao.clipes">
-            <option value="limpar">tirar o que sobra (começo e fim parados) e colocar legenda</option>
-            
-          </select>
-        </label>
+        <input type="hidden" name="edicao.clipes" value="limpar">
         <p class="dica" id="edicao-clipes-dica"></p>
-        <button type="button" id="edicao-abrir-compilado" class="secundario" hidden>🎞️ Montar o compilado agora</button>
       </div>
-      <h4 class="sub-h">🔗 Vídeos de referência <span class="sublabel">(opcional — cole links de Shorts que você gosta)</span></h4>
+
+      <h4 class="sub-h">✋ Quem edita?</h4>
+      <div class="tipo-cards tres" id="quem-edita">
+        <button type="button" data-quem="automatico"><b>🤖 O app faz tudo</b><span>escolhe os melhores momentos e já entrega os Shorts prontos</span></button>
+        <button type="button" data-quem="aprovar"><b>👀 O app sugere, eu reviso</b><span>você vê os momentos antes e aprova (A), rejeita (R) ou ajusta (E) — recomendado</span></button>
+        <button type="button" data-quem="editor" disabled><b>✏️ Eu edito no editor</b><span>editor tipo CapCut dentro do app</span><em class="em-breve">em breve</em></button>
+      </div>
+    </div>
+
+    <div class="painel" id="sec-inspiracao">
+      <h3>✨ Vídeos de inspiração <span class="sublabel">(opcional)</span></h3>
+      <div class="explica-caixa">
+        <b>Como funciona:</b> cole o link de um Short que você queria fazer parecido e clique em <b>📏 Medir</b>.
+        O app baixa o vídeo, <b>mede</b> a duração, o ritmo dos cortes e as pausas, e sugere ajustes para você aplicar.
+        Na hora de escolher os trechos, a IA recebe o que foi medido (ela não assiste o vídeo).
+      </div>
       <input type="hidden" name="edicao.referencias">
       <div id="refs-lista" class="refs-lista"></div>
-      <button type="button" id="refs-add" class="link">＋ adicionar link</button>
-      <p class="dica">“Copiar o estilo”: a IA lê o link como exemplo do que você gosta. “Baixar e usar”: o vídeo entra na fila e também vira cortes.</p>
-      <label>✍️ Como eu quero a edição <span class="sublabel">(a IA lê isso ao escolher os trechos e escrever os títulos)</span>
-        <textarea name="edicao.descricao" rows="3" placeholder="ex.: começar direto na ação, cortes rápidos, manter as minhas risadas, terminar no clímax"></textarea>
-      </label>
+      <button type="button" id="refs-add" class="secundario">＋ adicionar link</button>
+      <p class="dica" style="margin:8px 0 0"><b>Aprender o estilo</b> = só mede e usa como exemplo. <b>Cortar este vídeo também</b> = além disso, o vídeo entra na fila e vira Shorts.</p>
+    </div>
+
+    <div class="painel" id="sec-como-edicao">
+      <h3>✍️ Como eu quero a edição <span class="sublabel">— a IA lê isso ao escolher os trechos e escrever os títulos</span></h3>
+      <textarea name="edicao.descricao" rows="3" placeholder="ex.: começar direto na ação, cortes rápidos, manter as minhas risadas, terminar no clímax"></textarea>
+      <div class="edicao-ideias-topo">
+        <span class="dica" style="margin:0">Clique numa ideia para acrescentar no texto:</span>
+        <button type="button" class="mini-sug" id="btn-edicao-ideias"><span class="ms-ico" aria-hidden="true">💡</span><span class="ms-txt">ideias da internet</span></button>
+      </div>
+      <p class="sug-info" id="edicao-ideias-info" hidden></p>
       <div class="chips-sug" id="edicao-sug"></div>
     </div>
 

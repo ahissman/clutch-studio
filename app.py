@@ -69,6 +69,33 @@ def _iniciar_pipeline(retomar=None, canal_id=None, entrada=None):
     return True
 
 
+# ------------------------------------------------------------------ lote ("vários vídeos": corta um atrás do outro)
+_lote = {}     # canal_id -> {"ids": [ids da fila que ESTE lote colocou], "opcoes": {qtd/selecao/publicacao}}
+
+
+def _tique_lote():
+    """Chamado pela rotina a cada 5 s: se nada está rodando, começa o próximo vídeo do lote."""
+    for cid in list(_lote):
+        if estado.rodando():
+            return
+        lote = _lote[cid]
+        try:
+            base = config.carregar(cid)["avancado"]["pastaBase"]
+            na_fila = {v["id"] for v in fila.videos(base)}
+        except Exception:
+            _lote.pop(cid, None)
+            continue
+        ids = [i for i in lote["ids"] if i in na_fila]
+        lote["ids"] = ids
+        if not ids:
+            _lote.pop(cid, None)
+            continue
+        entrada = dict(lote["opcoes"], origem="fila", filaId=ids[0], url="", arquivo="", forcarCorte=False)
+        if _iniciar_pipeline(canal_id=cid, entrada=entrada):
+            lote["ids"] = ids[1:]
+            print(f"lote: canal '{cid}' — começando o próximo vídeo ({len(ids) - 1} depois deste)")
+
+
 def _cancelar_pipeline():
     estado.cancelar_evento.set()
     p = estado.processo_atual[0]
@@ -169,6 +196,7 @@ def _rotina():
                 if _iniciar_pipeline(canal_id=cid, entrada=entrada):
                     _cancelar_programado(cid)
 
+            _tique_lote()
             agora = dt.datetime.now().strftime("%H:%M")
             hoje = dt.date.today().isoformat()
             for resumo_canal in config.listar():
@@ -713,6 +741,25 @@ def _sugestoes_canal(corpo):
         pass
     return {"ok": True, "jogo": jogo, "sugestoes": sug, "internet": bool(info.get("internet")), "cache": False}
 
+def _ideias_edicao(corpo):
+    """Poucas ideias curtas de COMO editar Shorts do jogo (e no estilo das inspirações medidas). Só sugere."""
+    cfg = config.carregar()
+    jogo = str(corpo.get("jogo") or "").strip()[:80] or "gameplay"
+    estilos = [str(x)[:200] for x in (corpo.get("inspiracoes") or [])][:5]
+    sistema = ("Você é editor de Shorts/TikTok/Reels de gameplay no Brasil. Pesquise como os cortes mais vistos do jogo "
+               "são editados e devolva SÓ JSON em português do Brasil.")
+    usuario = (f"Jogo: {jogo}\n" + (f"Vídeos de inspiração do criador (medidos): {' · '.join(estilos)}\n" if estilos else "")
+               + 'Devolva {"ideias": [6 instruções curtas de edição, até 8 palavras cada, sem vírgula, '
+                 'ex.: "começar no grito do susto"]}')
+    resp, info = ia.pesquisar(cfg, sistema, usuario, timeout=240)
+    ideias = []
+    for x in (resp or {}).get("ideias") or []:
+        x = re.sub(r"[,;]+", " ", str(x)).strip().strip(".")
+        if x and x not in ideias:
+            ideias.append(x[:80])
+    return {"ok": True, "ideias": ideias[:8], "internet": bool(info.get("internet"))}
+
+
 class Servidor(ThreadingHTTPServer):
     # No Windows, SO_REUSEADDR permite DUAS instâncias na MESMA porta (tráfego
     # caindo ora numa ora noutra). Desligado: porta ocupada = erro.
@@ -1119,6 +1166,7 @@ class Handler(BaseHTTPRequestHandler):
                 cid = config.canal_ativo()
                 return self._json({"ok": True, "cancelado": _cancelar_programado(cid) if cid else False})
             if rota == "/api/cancelar":
+                _lote.pop(config.canal_ativo() or "", None)   # cancelar para o lote inteiro (não pula para o próximo)
                 _cancelar_pipeline()
                 return self._json({"ok": True})
             if rota == "/api/fila/adicionar":
@@ -1220,6 +1268,12 @@ class Handler(BaseHTTPRequestHandler):
                 cfg = config.carregar()
                 aprendizado.esquecer(cfg["avancado"]["pastaBase"])
                 return self._json({"ok": True})
+            if rota == "/api/inspiracao/analisar":       # Etapa 5: baixa o vídeo de inspiração e MEDE (ffmpeg)
+                from studio import inspiracao
+                corpo = self._ler_corpo()
+                return self._json({"ok": True, **inspiracao.analisar(config.carregar(), corpo.get("url"), bool(corpo.get("novo")))})
+            if rota == "/api/edicao/ideias":             # Etapa 5: ideias da internet para "como eu quero a edição"
+                return self._json(_ideias_edicao(self._ler_corpo()))
             if rota == "/api/canal/sugestoes":           # Overhaul 6: sugestões da internet para o jogo
                 return self._json(_sugestoes_canal(self._ler_corpo()))
             if rota == "/api/musica/abrir-pasta":
@@ -1334,6 +1388,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"erro": "arquivo não encontrado: " + entrada["arquivo"]}, 400)
         if entrada["arquivo"] and not entrada["arquivo"].lower().endswith(EXT_VIDEO):
             return self._json({"erro": "escolha um arquivo de vídeo (mp4, mkv, mov, webm…)"}, 400)
+        if corpo.get("lote"):                     # Etapa 5: vários vídeos — vão para a fila e são cortados em sequência
+            ids = [str(i) for i in (corpo.get("lote") or []) if str(i).strip()][:50]
+            opcoes = {k: v for k, v in entrada.items() if k in ("qtd", "selecao", "publicacao")}
+            _lote[cid] = {"ids": ids, "opcoes": opcoes}
+            _tique_lote()
+            return self._json({"ok": True, "lote": len(ids)})
         quando = None if retomar else _quando_de(corpo)
         if quando:
             rotulo = (entrada["url"] or os.path.basename(entrada["arquivo"]) or
