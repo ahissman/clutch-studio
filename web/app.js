@@ -1066,12 +1066,13 @@ function renderWhisperGpu() {
   else p.textContent = "sem os pacotes da NVIDIA: vai rodar em CPU. Marque 'usar a placa NVIDIA' em Primeiros passos para instalar (~700 MB).";
 }
 
-/* ═══════════ Clutch Studio (Etapa 2): perfil do JOGO (perfis/<id>.json) ═══════════
+/* ═══════════ Perfil do JOGO (<pasta de trabalho>/perfis/<id>.json — fora do app) ═══════════
    O canal guarda só "canal.jogo"; o perfil (gatilhos, pesos, duração, conteúdo) é
    salvo pelo botão próprio. Trocar o jogo no seletor já grava no canal. */
-let perfisMeta = null;      // {itens, tipos, conteudos, duracao}
+let perfisMeta = null;      // {itens, pasta, niveis, duracaoPresets}
 let perfilJogo = null;      // perfil carregado no editor
 let pjSujo = false;         // editor com mudanças ainda não salvas
+const NIVEL_TXT = ["✗", "✓", "⭐"];
 
 async function carregarPerfis() {
   perfisMeta = await getJson("/api/perfis").catch(() => null);
@@ -1082,9 +1083,11 @@ function renderSelJogo() {
   const sel = $("#sel-jogo");
   if (!sel || !perfisMeta) return;
   const atual = ((configAtual || {}).canal || {}).jogo || "generico";
-  sel.innerHTML = perfisMeta.itens.map((p) => `<option value="${escapa(p.id)}">${escapa(p.nome)}</option>`).join("");
+  const opcoes = perfisMeta.itens.map((p) => `<option value="${escapa(p.id)}">${escapa(p.nome)}</option>`).join("");
+  sel.innerHTML = opcoes;
   sel.value = perfisMeta.itens.some((p) => p.id === atual) ? atual : "generico";
-  $("#pj-conteudo").innerHTML = perfisMeta.conteudos.map((c) => `<option value="${c.id}">${escapa(c.rotulo)}</option>`).join("");
+  const nv = $("#novo-perfil");
+  if (nv) { nv.innerHTML = opcoes; nv.value = sel.value; }
   // não joga fora o que você está editando quando o estado do app atualiza sozinho
   if (!perfilJogo || perfilJogo.id !== sel.value || !pjSujo) carregarPerfilJogo(sel.value);
   else preencherPerfilJogo();
@@ -1098,47 +1101,92 @@ async function carregarPerfilJogo(id) {
   preencherPerfilJogo();
 }
 
+function resumoPerfil(p) {
+  const quero = (p.tipos || []).filter((t) => t.nivel === 2).map((t) => t.rotulo);
+  return `${(p.info && p.info.genero) ? escapa(p.info.genero) + " · " : ""}cortes de ${p.duracao.min}–${p.duracao.max} s` +
+    (quero.length ? ` · prioridade: <b>${escapa(quero.join(", "))}</b>` : "");
+}
+
+function renderTiposJogo() {
+  const p = perfilJogo;
+  $("#pj-tipos").innerHTML = (p.tipos || []).map((t, i) =>
+    `<button type="button" class="pj-tipo n${t.nivel}" data-tipo-i="${i}" title="${escapa(t.desc || t.rotulo)}" aria-label="${escapa(t.rotulo)}: ${["não quero", "quero", "quero muito"][t.nivel]}">
+      <span class="pj-nv">${NIVEL_TXT[t.nivel]}</span> ${escapa(t.emoji || "")} ${escapa(t.rotulo)}
+      <span class="pj-x" data-tipo-tirar="${i}" title="tirar este tipo" aria-label="tirar ${escapa(t.rotulo)}">×</span></button>`).join("") +
+    ((p.tipos || []).length < 8 ? `<button type="button" class="pj-tipo pj-mais" id="pj-tipo-mais">＋ outro tipo</button>` : "");
+}
+
 function preencherPerfilJogo() {
   const p = perfilJogo;
   if (!p || !perfisMeta) return;
-  $("#pj-conteudo").value = p.conteudo;
   $("#pj-gatilhos").value = (p.gatilhos || []).join(", ");
   $("#pj-dmin").value = p.duracao.min;
   $("#pj-dmax").value = p.duracao.max;
   presetClicado = "";
   renderPresetsDuracao();
-  $("#pj-pesos").innerHTML = perfisMeta.tipos.map((t) => {
-    const v = Number((p.pesos || {})[t.id] ?? 1).toFixed(1);
-    return `<label class="pj-peso">${escapa(t.rotulo)}
-      <input type="range" min="0" max="3" step="0.1" value="${v}" data-tipo="${t.id}">
-      <output>${v}</output></label>`;
-  }).join("");
+  renderTiposJogo();
+  $("#pj-info").innerHTML = (p.info && p.info.resumo ? escapa(p.info.resumo) + " — " : "") + resumoPerfil(p);
+  if ($("#novo-perfil-info")) $("#novo-perfil-info").innerHTML = resumoPerfil(p);
   $("#btn-pj-restaurar").hidden = !p.preset;
   $("#btn-pj-excluir").hidden = !!p.preset;
-  $("#pj-arquivo").textContent = `arquivo: perfis\\${p.id}.json` + (p.preset ? " · perfil que vem com o app" : " · jogo criado por você");
-  $("#pj-status").textContent = pjSujo ? "alterações não salvas" : "";
+  $("#pj-arquivo").textContent = `guardado em ${perfisMeta.pasta}\\${p.id}.json — fora da pasta do app, então as atualizações não apagam` +
+    (p.preset ? " · perfil que vem com o app" : "");
+  $("#pj-status").textContent = pjSujo ? "⚠ alterações não salvas — clique em Salvar perfil (ou em Salvar configurações)" : "";
 }
 
 function coletarPerfilJogo() {
-  const pesos = {};
-  document.querySelectorAll("#pj-pesos input[type=range]").forEach((el) => { pesos[el.dataset.tipo] = parseFloat(el.value); });
   return {
     nome: perfilJogo ? perfilJogo.nome : "",
-    conteudo: $("#pj-conteudo").value,
+    conteudo: perfilJogo ? perfilJogo.conteudo : "melhores",
+    info: perfilJogo ? perfilJogo.info : undefined,
+    tipos: perfilJogo ? perfilJogo.tipos : [],
     gatilhos: $("#pj-gatilhos").value,
     duracao: { min: parseInt($("#pj-dmin").value || "0", 10), max: parseInt($("#pj-dmax").value || "0", 10),
                preset: presetDuracaoAtivo() },
-    pesos,
   };
 }
 
-/* atalhos de duração: o clique preenche mín/máx; o botão fica aceso enquanto os números baterem */
+$("#pj-tipos").addEventListener("click", (e) => {
+  if (!perfilJogo) return;
+  const tirar = e.target.closest("[data-tipo-tirar]");
+  if (tirar) {
+    e.stopPropagation();
+    if (perfilJogo.tipos.length <= 1) return toast("O perfil precisa de pelo menos 1 tipo de momento.");
+    perfilJogo.tipos.splice(Number(tirar.dataset.tipoTirar), 1);
+    marcarPjSujo(); renderTiposJogo(); return;
+  }
+  if (e.target.closest("#pj-tipo-mais")) {
+    const b = $("#pj-tipo-mais");
+    b.outerHTML = `<span class="pj-tipo-novo"><input id="pj-tipo-nome" maxlength="30" placeholder="ex.: gerador no último segundo">
+      <button type="button" class="primario mini-btn" id="pj-tipo-ok">adicionar</button></span>`;
+    const campo = $("#pj-tipo-nome");
+    campo.focus();
+    const add = () => {
+      const rotulo = campo.value.trim();
+      if (!rotulo) return campo.focus();
+      perfilJogo.tipos.push({ id: rotulo, rotulo, emoji: "🎮", desc: rotulo, nivel: 1 });
+      marcarPjSujo(); renderTiposJogo();
+    };
+    $("#pj-tipo-ok").addEventListener("click", add);
+    campo.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); add(); } if (ev.key === "Escape") renderTiposJogo(); });
+    return;
+  }
+  const b = e.target.closest("[data-tipo-i]");
+  if (!b) return;
+  const t = perfilJogo.tipos[Number(b.dataset.tipoI)];
+  t.nivel = (t.nivel + 1) % 3;
+  marcarPjSujo(); renderTiposJogo();
+  const novo = $(`#pj-tipos [data-tipo-i="${b.dataset.tipoI}"]`);
+  if (novo) { novo.classList.add("pulou"); novo.focus(); }
+});
+
+/* plataforma: o clique preenche mín/máx; "Personalizado" mostra os números */
 function presetDuracaoAtivo() {
+  if (presetClicado === "personalizado") return "";
   const lista = (perfisMeta || {}).duracaoPresets || [];
   const mn = parseInt($("#pj-dmin").value || "0", 10), mx = parseInt($("#pj-dmax").value || "0", 10);
   const salvo = ((perfilJogo || {}).duracao || {}).preset;
   const bate = lista.filter((p) => p.min === mn && p.max === mx);
-  // "TikTok" e "Gancho + desfecho" podem ter os mesmos números: prefere o que foi clicado/salvo
   const escolhido = bate.find((p) => p.id === presetClicado) || bate.find((p) => p.id === salvo) || bate[0];
   return escolhido ? escolhido.id : "";
 }
@@ -1149,57 +1197,72 @@ function renderPresetsDuracao() {
   const lista = (perfisMeta || {}).duracaoPresets || [];
   if (!caixa || !lista.length) return;
   const ativo = presetDuracaoAtivo();
-  const linha = (grupo, rotulo) => `<div class="pj-dur-linha"><span class="rot">${rotulo}</span>` +
-    lista.filter((p) => p.grupo === grupo).map((p) =>
-      `<button type="button" class="pj-dur-chip${p.id === ativo ? " ativo" : ""}" data-preset="${p.id}" title="${escapa(p.dica)}">` +
-      `${escapa(p.rotulo)}<span class="seg">· ${p.min}–${p.max} s</span></button>`).join("") + `</div>`;
+  const pers = !ativo;
   const atual = lista.find((p) => p.id === ativo);
-  caixa.innerHTML = linha("plataforma", "Para qual plataforma?") + linha("momento", "Ou pelo tipo de momento:") +
-    `<p class="pj-dur-dica">${atual ? "💡 " + escapa(atual.dica) : "✏️ duração personalizada — ou clique num atalho acima"}</p>`;
+  caixa.innerHTML = `<div class="pj-dur-linha">` + lista.map((p) =>
+      `<button type="button" class="pj-dur-chip${p.id === ativo ? " ativo" : ""}" data-preset="${p.id}" title="${escapa(p.dica)}">` +
+      `${escapa(p.rotulo)}<span class="seg">· ${p.min}–${p.max} s</span></button>`).join("") +
+    `<button type="button" class="pj-dur-chip${pers ? " ativo" : ""}" data-preset="personalizado">✏️ Personalizado` +
+    (pers ? `<span class="seg">· ${escapa($("#pj-dmin").value)}–${escapa($("#pj-dmax").value)} s</span>` : "") + `</button></div>` +
+    `<p class="pj-dur-dica">${atual ? "💡 " + escapa(atual.dica) : "✏️ você escolhe o mínimo e o máximo de segundos de cada corte"}</p>`;
+  $("#pj-dur-pers").hidden = !pers;
 }
 $("#pj-dur-presets").addEventListener("click", (e) => {
   const b = e.target.closest("[data-preset]");
   if (!b) return;
+  presetClicado = b.dataset.preset;
   const p = ((perfisMeta || {}).duracaoPresets || []).find((x) => x.id === b.dataset.preset);
-  if (!p) return;
-  presetClicado = p.id;
-  $("#pj-dmin").value = p.min;
-  $("#pj-dmax").value = p.max;
+  if (p) { $("#pj-dmin").value = p.min; $("#pj-dmax").value = p.max; }
   renderPresetsDuracao();
+  if (!p) $("#pj-dmin").focus();
   marcarPjSujo();
 });
 
-function marcarPjSujo() { pjSujo = true; $("#pj-status").textContent = "alterações não salvas"; }
+function marcarPjSujo() {
+  pjSujo = true;
+  $("#pj-status").textContent = "⚠ alterações não salvas — clique em Salvar perfil (ou em Salvar configurações)";
+}
 $("#perfil-jogo").addEventListener("input", (e) => {
-  if (e.target.id === "sel-jogo" || e.target.id === "pj-novo-nome") return;
-  if (e.target.type === "range") e.target.nextElementSibling.textContent = Number(e.target.value).toFixed(1);
-  if (e.target.id === "pj-dmin" || e.target.id === "pj-dmax") { presetClicado = ""; renderPresetsDuracao(); }
+  if (["sel-jogo", "pj-novo-nome", "pj-tipo-nome"].includes(e.target.id)) return;
+  if (e.target.id === "pj-dmin" || e.target.id === "pj-dmax") { presetClicado = "personalizado"; renderPresetsDuracao(); }
   marcarPjSujo();
 });
 
-$("#sel-jogo").addEventListener("change", async (e) => {
-  const id = e.target.value;
+async function trocarPerfilCanal(id) {
+  if (pjSujo && perfilJogo && perfilJogo.id !== id) await salvarPerfilJogo(true);
   pjSujo = false;
+  $("#sel-jogo").value = id;
+  if ($("#novo-perfil")) $("#novo-perfil").value = id;
   await carregarPerfilJogo(id);
-  // o jogo escolhido já fica gravado no canal (sem precisar do "Salvar configurações")
+  // o perfil escolhido já fica gravado no canal (sem precisar do "Salvar configurações")
   const r = await post("/api/config", { canal: { jogo: id, tom: "" } });   // Overhaul 6: Tom volta ao zero
   if (r.erro) return toast(r.erro);
   configAtual.canal = Object.assign({}, configAtual.canal, { jogo: id });
   $("#pj-status").textContent = `✅ este canal agora usa o perfil "${perfilJogo ? perfilJogo.nome : id}"`;
+  document.dispatchEvent(new CustomEvent("perfil-trocado", { detail: id }));
+}
+$("#sel-jogo").addEventListener("change", (e) => trocarPerfilCanal(e.target.value));
+if ($("#novo-perfil")) $("#novo-perfil").addEventListener("change", (e) => {
+  trocarPerfilCanal(e.target.value).then(() => toast(`Este vídeo vai usar o perfil "${perfilJogo ? perfilJogo.nome : ""}".`));
 });
 
-$("#btn-pj-salvar").addEventListener("click", async () => {
-  if (!perfilJogo) return;
+async function salvarPerfilJogo(quieto) {
+  if (!perfilJogo) return true;
   const r = await post("/api/perfil/salvar", { id: perfilJogo.id, perfil: coletarPerfilJogo() });
-  if (r.erro) return toast(r.erro);
+  if (r.erro) { toast(r.erro); return false; }
   perfilJogo = r.perfil;
   pjSujo = false;
   preencherPerfilJogo();
-  $("#pj-status").textContent = "perfil do jogo salvo ✅";
-});
+  if (!quieto) $("#pj-status").textContent = "perfil salvo ✅";
+  return true;
+}
+$("#btn-pj-salvar").addEventListener("click", () => salvarPerfilJogo(false));
 
-$("#btn-pj-restaurar").addEventListener("click", async (e) => {
-  if (!perfilJogo || !cliqueConfirmado(e.currentTarget)) return;
+$("#btn-pj-restaurar").addEventListener("click", async () => {
+  if (!perfilJogo) return;
+  const sim = await perguntar({ titulo: `Voltar "${perfilJogo.nome}" ao padrão?`,
+    texto: "As palavras-gatilho, os tipos de momento e a duração voltam a ser os que vêm com o app.", sim: "Sim, voltar", nao: "Não" });
+  if (!sim) return;
   const r = await post("/api/perfil/restaurar", { id: perfilJogo.id });
   if (r.erro) return toast(r.erro);
   perfilJogo = r.perfil;
@@ -1208,44 +1271,67 @@ $("#btn-pj-restaurar").addEventListener("click", async (e) => {
   $("#pj-status").textContent = "voltou ao padrão do app ✅";
 });
 
-$("#btn-pj-novo").addEventListener("click", () => {
-  // sem prompt() nativo: abre um campo na própria linha
-  if ($("#pj-novo")) return $("#pj-novo-nome").focus();
-  const caixa = document.createElement("span");
-  caixa.id = "pj-novo";
-  caixa.style.cssText = "display:inline-flex;gap:6px;align-items:center";
-  caixa.innerHTML = `<input id="pj-novo-nome" placeholder="nome do jogo (ex.: Minecraft)" style="width:220px">
-    <button type="button" id="btn-pj-criar" class="primario">Criar</button>
-    <button type="button" id="btn-pj-cancelar-novo" class="link">cancelar</button>`;
-  $("#btn-pj-novo").after(caixa);
+/* novo perfil: digita o jogo → busca na internet → "é esse?" → cria */
+let pjRascunho = null;
+function abrirNovoPerfil() {
+  $("#pj-novo-caixa").hidden = false;
+  $("#pj-achado").hidden = true;
+  $("#pj-novo-nome").value = "";
   $("#pj-novo-nome").focus();
-  const criar = async () => {
-    const nome = $("#pj-novo-nome").value.trim();
-    if (!nome) return toast("Dê um nome para o jogo.");
-    // o jogo novo começa como cópia do perfil aberto agora
-    const r = await post("/api/perfil/criar", { nome, base: perfilJogo ? perfilJogo.id : "generico" });
-    if (r.erro) return toast(r.erro);
-    caixa.remove();
-    await carregarPerfis();
-    $("#sel-jogo").value = r.perfil.id;
-    $("#sel-jogo").dispatchEvent(new Event("change"));
-    toast(`Jogo "${r.perfil.nome}" criado — ajuste as palavras e os pesos e clique em Salvar perfil do jogo.`);
-  };
-  $("#btn-pj-criar").addEventListener("click", criar);
-  $("#pj-novo-nome").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); criar(); } });
-  $("#btn-pj-cancelar-novo").addEventListener("click", () => caixa.remove());
-});
+}
+$("#btn-pj-novo").addEventListener("click", abrirNovoPerfil);
+$("#btn-pj-cancelar-novo").addEventListener("click", () => { $("#pj-novo-caixa").hidden = true; });
+async function buscarJogo() {
+  const nome = $("#pj-novo-nome").value.trim();
+  if (!nome) return $("#pj-novo-nome").focus();
+  const b = $("#btn-pj-buscar"), achado = $("#pj-achado");
+  b.disabled = true; b.classList.add("carregando");
+  achado.hidden = false;
+  achado.innerHTML = `<span class="spin" aria-hidden="true"></span> Procurando "${escapa(nome)}" na internet… (pode levar até 1 minuto)`;
+  const r = await post("/api/perfil/buscar", { nome }).catch(() => ({ erro: "o app não respondeu" }));
+  b.disabled = false; b.classList.remove("carregando");
+  if (r.erro) {
+    achado.innerHTML = `⚠ ${escapa(r.erro)}<div class="linha-botoes"><button type="button" class="secundario" id="pj-sem-internet">Criar sem a internet (eu preencho)</button></div>`;
+    $("#pj-sem-internet").addEventListener("click", () => criarPerfil(nome, null));
+    return;
+  }
+  pjRascunho = r.perfil;
+  const p = r.perfil, info = p.info || {};
+  achado.innerHTML = `<div class="pj-achado-cab">${r.encontrado ? "Achei:" : "Não tenho certeza — o mais provável é:"}
+      <b>${escapa(p.nome)}</b>${info.ano ? ` (${escapa(info.ano)})` : ""}${info.genero ? ` · ${escapa(info.genero)}` : ""}</div>
+    ${info.resumo ? `<p>${escapa(info.resumo)}</p>` : ""}
+    <div class="pj-achado-tipos">${(p.tipos || []).map((t) => `<span class="pj-tipo n${t.nivel}">${NIVEL_TXT[t.nivel]} ${escapa(t.emoji || "")} ${escapa(t.rotulo)}</span>`).join("")}</div>
+    <p class="dica">${(p.gatilhos || []).length} palavras-gatilho · cortes de ${p.duracao.min}–${p.duracao.max} s${r.internet ? "" : " · ⚠ sem internet: veio só do que a IA já sabe, confira"}</p>
+    <div class="linha-botoes"><button type="button" class="primario" id="pj-confirmar">✓ É esse, criar o perfil</button>
+      <button type="button" class="secundario" id="pj-outra">Não, buscar de novo</button></div>`;
+  $("#pj-confirmar").addEventListener("click", () => criarPerfil(p.nome, pjRascunho));
+  $("#pj-outra").addEventListener("click", () => { achado.hidden = true; $("#pj-novo-nome").select(); });
+}
+$("#btn-pj-buscar").addEventListener("click", buscarJogo);
+$("#pj-novo-nome").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); buscarJogo(); } });
+async function criarPerfil(nome, dados) {
+  const r = await post("/api/perfil/criar", { nome, base: "generico", dados });
+  if (r.erro) return toast(r.erro);
+  $("#pj-novo-caixa").hidden = true;
+  await carregarPerfis();
+  await trocarPerfilCanal(r.perfil.id);
+  toast(`Perfil "${r.perfil.nome}" criado e escolhido para este canal ✅`);
+}
 
-$("#btn-pj-excluir").addEventListener("click", async (e) => {
-  if (!perfilJogo || perfilJogo.preset || !cliqueConfirmado(e.currentTarget)) return;
+$("#btn-pj-excluir").addEventListener("click", async () => {
+  if (!perfilJogo || perfilJogo.preset) return;
   const nome = perfilJogo.nome;
+  const sim = await perguntar({ titulo: `Excluir o perfil "${nome}"?`,
+    texto: "As palavras e os tipos de momento desse jogo somem da lista (fica uma cópia de segurança na pasta dos perfis).",
+    sim: "Sim, excluir", nao: "Não, manter", perigo: true });
+  if (!sim) return;
   const r = await post("/api/perfil/excluir", { id: perfilJogo.id });
   if (r.erro) return toast(r.erro);
   await post("/api/config", { canal: { jogo: "generico" } });
   configAtual.canal = Object.assign({}, configAtual.canal, { jogo: "generico" });
   perfilJogo = null;
   await carregarPerfis();
-  toast(`Jogo "${nome}" excluído — o canal voltou para o perfil Genérico.`);
+  toast(`Perfil "${nome}" excluído — o canal voltou para o perfil Genérico.`);
 });
 
 function atualizarCondicionais() {
@@ -1317,6 +1403,7 @@ let configSuja = false;
 F().addEventListener("input", () => { configSuja = true; });
 F().addEventListener("change", () => { configSuja = true; });
 async function salvarConfig() {
+  if (pjSujo && !(await salvarPerfilJogo(true))) return false;
   const r = await post("/api/config", coletarConfig());
   if (r.erro) { toast(r.erro); return false; }
   configSuja = false;
@@ -3604,7 +3691,7 @@ function renderPlats() {
   const b = $("#plat-usar");
   if (b) b.addEventListener("click", () => {
     $("#pj-dmin").value = min; $("#pj-dmax").value = max;
-    $("#btn-pj-salvar").click();
+    presetClicado = ""; salvarPerfilJogo(true);
     toast(`Duração dos cortes: ${min} a ${max} s (salva no perfil do jogo).`);
     setTimeout(renderPlats, 600);
   });
@@ -3737,6 +3824,7 @@ const GUIAS = {
   novo: { intro: "Aqui você monta um corte novo em 6 passos. Pode parar no meio: vira rascunho.", passos: [
     ["#novo-passos", "Os 6 passos", "Vídeo → Trechos → Cortes → Legenda → Música → Publicação. Clique num passo para pular direto para ele."],
     ['#aba-novo .passo-p[data-p="1"]', "1 · Qual vídeo", "Escolha o arquivo do PC (gravação do OBS) ou cole o link do YouTube.", 1],
+    ["#sec-perfil-video", "Perfil de jogo", "Qual jogo é esse vídeo. O app usa as palavras e os tipos de momento desse perfil.", 1],
     ["#sec-selecao", "2 · Trechos", "Diz como o app escolhe os melhores momentos. Se não souber, deixe como está.", 2],
     ["#sec-cortes", "3 · Cortes", "Onde vai postar (Shorts, TikTok, Reels) e quanto tempo cada corte tem.", 3],
     ["#sec-legenda", "4 · Legenda", "Escolha um estilo. A prévia do celular à direita mostra como fica.", 4],
@@ -3767,7 +3855,10 @@ const GUIAS = {
   ] },
   canal: { intro: "Quem é o seu canal: a IA usa isso para escolher os momentos e escrever os títulos.", passos: [
     ["#sec-perfil", "Perfil do canal", "Nicho, público e tom. Quanto mais claro, melhores os títulos."],
-    ["#perfil-jogo", "Jogo", "O jogo que você grava. Cada jogo tem as suas palavras e tipos de momento."],
+    ["#perfil-jogo .pj-topo", "Perfil de jogo", "Cada jogo tem o seu perfil. Para um jogo novo, clique em ＋ Novo perfil e escreva só o nome: o app busca o resto na internet."],
+    ["#pj-tipos", "Tipos de momento", "Toque num tipo para mudar: ✗ não quero → ✓ quero → ⭐ quero muito. O app prioriza os ⭐."],
+    ["#pj-gatilhos", "Palavras-gatilho", "Palavras que você fala jogando. Quando aparecem na sua fala, aquele trecho ganha ponto."],
+    ["#pj-dur-presets", "Plataforma", "Escolha onde vai postar e o app usa a duração certa. Em ✏️ Personalizado você escolhe os segundos."],
     ["#sec-aprendido", "Aprendido com você", "O que o app percebeu nas suas aprovações. Nada muda sozinho: você aplica se quiser."],
     [".rodape-form .primario", "Salvar", "Mexeu em algo? Clique em Salvar configurações."],
     ["#btn-excluir-canal", "Excluir canal", "Apaga só as configurações deste canal (pede confirmação). Os Shorts continuam na pasta."],
@@ -4153,7 +4244,7 @@ document.addEventListener("click", async (e) => {
     const a = it.aplicar;
     if (a.duracao) {
       $("#pj-dmin").value = a.duracao[0]; $("#pj-dmax").value = a.duracao[1];
-      $("#btn-pj-salvar").click();
+      salvarPerfilJogo(true);
       toast(`Duração dos cortes deste jogo: ${a.duracao[0]}–${a.duracao[1]} s ✅`);
     } else {
       if (a.contextoAcao != null) campoF("selecao.contextoAcao").value = a.contextoAcao;

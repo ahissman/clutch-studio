@@ -1041,7 +1041,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": True, "perfil": perfis.restaurar(str(self._ler_corpo().get("id") or ""))})
             if rota == "/api/perfil/criar":
                 corpo = self._ler_corpo()
-                return self._json({"ok": True, "perfil": perfis.criar(corpo.get("nome"), corpo.get("base"))})
+                return self._json({"ok": True, "perfil": perfis.criar(corpo.get("nome"), corpo.get("base"),
+                                                                     corpo.get("dados"))})
+            if rota == "/api/perfil/buscar":            # Etapa 3: acha o jogo na internet e devolve um rascunho
+                corpo = self._ler_corpo()
+                return self._json({"ok": True, **perfis.buscar_jogo(config.carregar(), corpo.get("nome"))})
             if rota == "/api/perfil/excluir":
                 perfis.excluir(str(self._ler_corpo().get("id") or ""))
                 return self._json({"ok": True})

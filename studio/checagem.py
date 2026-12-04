@@ -34,7 +34,7 @@ def nota4(c):
     fortes = [float(s[n]) for n in ("risadas", "gritos", "impactos", "claroes") if n in s]
     compart = (0.6 * max(fortes) + 0.4 * sum(fortes) / len(fortes)) if fortes else None
     tipo = str(c.get("tipo") or c.get("visaoTipo") or "").lower()
-    if tipo in TIPOS_COMPARTILHAVEIS:
+    if tipo in TIPOS_COMPARTILHAVEIS or (tipo and tipo != "outro"):   # tipos do perfil do jogo também contam
         compart = min(1.0, (compart or 0.5) + 0.15)
     saida = {}
     for nome, v in zip(PARTES, (gancho, engaj, valor, compart)):

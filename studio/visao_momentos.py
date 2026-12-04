@@ -3,7 +3,7 @@
 
 Para cada candidato tira 4 quadros (início, meio, pico de ação, fim), manda para a IA de visão
 (Ollama qwen3-vl no PC; se falhar, Claude pela assinatura) junto com a fala do jogador e recebe:
-  tipo   — perseguicao | explosao | bug | engracado | fail | clutch | outro
+  tipo   — um dos tipos do PERFIL DO JOGO (ex.: Dead by Daylight: perseguicao, clutch, resgate…) ou outro
   nota   — 0–10 (quanto o trecho prende quem está rolando o feed)
   motivo — 1 frase curta dizendo o que aparece na tela
 O tipo usa o peso do PERFIL DO JOGO (ex.: GTA 6 perseguição 1,5): scoreVisao = nota × 10 × peso (máx. 100).
@@ -22,13 +22,8 @@ TIPOS = perfis.TIPOS
 SISTEMA = (
     "Você é editor de cortes curtos (Shorts/TikTok/Reels) de gameplay de __JOGO__.\n"
     "Você recebe 4 quadros EM ORDEM de um trecho de __DUR__ segundos (início, meio, pico de ação, fim) e o que o "
-    "jogador falou no microfone. Classifique o momento:\n"
-    "- perseguicao: fuga, polícia atrás, corrida, alguém sendo caçado\n"
-    "- explosao: explosão, tiroteio pesado, batida forte, destruição\n"
-    "- bug: glitch, física maluca, personagem voando, coisa impossível\n"
-    "- engracado: situação cômica, reação engraçada, absurdo\n"
-    "- fail: o jogador se dá mal (morre, cai, bate, erra feio)\n"
-    "- clutch: jogada decisiva/impressionante, escapou por pouco, venceu no final\n"
+    "jogador falou no microfone. Classifique o momento em UM destes tipos (use o id):\n"
+    "__TIPOS__"
     "- outro: nada disso (andar, menu, mapa, loading, conversa sem ação)\n"
     "nota de 0 a 10: quanto o trecho prende quem está rolando o feed (ação, surpresa, humor). "
     "Tela parada, menu, mapa ou loading = 0 a 3.\n"
@@ -77,16 +72,22 @@ def peso_tipo(cfg, tipo):
         return 1.0
 
 
+def _lista_tipos(cfg):
+    """Linhas "- id: descrição" com os tipos do perfil do jogo (cada jogo tem os seus)."""
+    return "".join(f"- {t['id']}: {t['desc'] or t['rotulo']}\n" for t in perfis.tipos_do_canal(cfg))
+
+
 def aplicar_no_candidato(cfg, c, item):
     """Copia tipo/nota/motivo para o candidato e calcula scoreVisao com o peso do tipo no perfil."""
-    tipo = item.get("tipo") if item.get("tipo") in TIPOS else "outro"
+    validos = {t["id"] for t in perfis.tipos_do_canal(cfg)}
+    tipo = item.get("tipo") if item.get("tipo") in validos else "outro"
     try:
         nota = max(0.0, min(10.0, float(item.get("nota"))))
     except (TypeError, ValueError):
         return False
     peso = peso_tipo(cfg, tipo)
     c["tipo"] = tipo
-    c["tipoRotulo"] = perfis.ROTULOS_TIPO.get(tipo, tipo)
+    c["tipoRotulo"] = perfis.rotulo_tipo(cfg, tipo)
     c["notaVisao"] = round(nota, 1)
     c["pesoTipo"] = round(peso, 2)
     c["motivoVisao"] = str(item.get("motivo") or "").strip()[:160]
@@ -125,7 +126,8 @@ def classificar(cfg, pasta, vid, dados, sa=None, sv=None, detalhe_cb=None):
             if not fotos:
                 continue
             fala = " ".join(str(c.get("texto") or "").split()[:80]) or "(o jogador não falou nada)"
-            sistema = SISTEMA.replace("__JOGO__", jogo).replace("__DUR__", str(int(fim - ini)))
+            sistema = (SISTEMA.replace("__JOGO__", jogo).replace("__DUR__", str(int(fim - ini)))
+                       .replace("__TIPOS__", _lista_tipos(cfg)))
             try:
                 resp, info = ia.visao(cfg, sistema, f"Fala do jogador neste trecho: {fala}", fotos,
                                       json_saida=True, timeout=300)

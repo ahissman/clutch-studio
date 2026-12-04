@@ -1186,3 +1186,44 @@ input, textarea { caret-color: var(--accent); }
 .prod-vazio { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .prod-vazio[hidden] { display: none; }
 #status-geral { cursor: pointer; }
+
+/* ── Etapa 3: perfil de jogo ── */
+.perfil-jogo { display: flex; flex-direction: column; gap: 14px; }
+.pj-topo { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.pj-topo .pj-sel { flex: 1 1 260px; margin-bottom: 0; }
+.pj-topo #btn-pj-novo { height: 39px; }
+#pj-gatilhos { width: 100%; box-sizing: border-box; }
+.pj-info { margin: -6px 0 0; }
+.pj-bloco { background: var(--elev); border: 1px solid var(--border); border-radius: var(--r-md); padding: 12px 14px; }
+.pj-rot { font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+.pj-legenda { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+.pj-legenda .pj-tipo { cursor: default; padding: 2px 9px; font-size: 11.5px; }
+.pj-tipos, .pj-achado-tipos { display: flex; gap: 8px; flex-wrap: wrap; }
+.pj-tipo { display: inline-flex; align-items: center; gap: 4px; border-radius: var(--r-pill); padding: 6px 12px; font-size: 13px;
+  border: 1px solid var(--border); background: var(--card); color: var(--muted); transition: all .18s var(--ease-std); cursor: pointer; }
+.pj-tipo.n0 { text-decoration: line-through; opacity: .65; }
+.pj-tipo.n1 { color: var(--text); border-color: rgba(200, 240, 49, .35); }
+.pj-tipo.n2 { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); font-weight: 600; }
+.pj-tipo:hover { transform: translateY(-1px); border-color: var(--accent-light); }
+.pj-tipo.pulou { animation: pj-pulo .28s var(--ease-out); }
+@keyframes pj-pulo { 50% { transform: scale(1.08); } }
+.pj-tipo .pj-x { margin-left: 4px; opacity: .45; font-size: 14px; line-height: 1; padding: 0 2px; }
+.pj-tipo .pj-x:hover { opacity: 1; color: var(--error); }
+.pj-tipo.pj-mais { border-style: dashed; color: var(--muted); }
+.pj-tipo-novo { display: inline-flex; gap: 6px; align-items: center; }
+.pj-tipo-novo input { width: 220px; }
+.pj-dur-pers { margin-top: 10px; }
+.pj-novo { display: flex; flex-direction: column; gap: 8px; border: 1px dashed rgba(200, 240, 49, .5); border-radius: var(--r-md); padding: 14px; background: rgba(200, 240, 49, .04); }
+.pj-novo[hidden] { display: none; }
+.pj-novo-linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pj-novo-linha input { flex: 1 1 220px; }
+.pj-achado { background: var(--card); border: 1px solid var(--border); border-radius: var(--r-md); padding: 12px; display: flex; flex-direction: column; gap: 8px; animation: guia-entra .3s var(--ease-out) both; }
+.pj-achado[hidden] { display: none; }
+.pj-achado p { margin: 0; color: #cfd3d9; font-size: 13.5px; }
+.pj-achado-cab b { color: var(--accent-light); font-size: 16px; }
+.spin { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(200, 240, 49, .25); border-top-color: var(--accent);
+  border-radius: 50%; animation: girar .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+@keyframes girar { to { transform: rotate(360deg); } }
+button.carregando { opacity: .7; cursor: progress; }
+.pj-acoes { align-items: center; }
+@media (prefers-reduced-motion: reduce) { .pj-tipo.pulou, .spin { animation: none; } }

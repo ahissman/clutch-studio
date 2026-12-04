@@ -45,7 +45,7 @@ PADRAO = {
         "idioma": "pt",               # idioma da fala (Whisper)
         "tipoVideoCanal": "qualquer", # qualquer | curto | medio | longo — só com channelId
         "formato": "9:16",            # 9:16 | 1:1 | 4:5 | 16:9 — formato padrão dos cortes (fase E)
-        "jogo": "generico",           # Clutch Studio (Etapa 2): id do perfil em perfis/<id>.json
+        "jogo": "generico",           # id do perfil de jogo (<pasta de trabalho>/perfis/<id>.json)
         "palavrasOuro": "",           # Overhaul 6: palavras que valem ouro nos títulos/descrições do jogo
         "palavrasEvitar": "",         # palavras a evitar: o card ganha a etiqueta "Conferir antes de postar"
     },

@@ -368,6 +368,14 @@
         <button type="button" id="btn-escolher-arquivo" class="secundario">📁 Escolher arquivo…</button>
       </div>
     </div>
+    <div class="painel" id="sec-perfil-video">
+      <h3>🎮 Qual perfil de jogo? <span class="sublabel">— o app usa as palavras e os tipos de momento dele</span></h3>
+      <div class="entrada-linha">
+        <select id="novo-perfil" aria-label="Perfil de jogo deste vídeo"></select>
+        <button type="button" class="secundario" data-ir="canal">✏️ editar perfis</button>
+      </div>
+      <p class="dica" id="novo-perfil-info" style="margin:6px 0 0"></p>
+    </div>
     <div class="painel" id="sec-edicao">
       <h3>🎬 Como é esse vídeo? <span class="sublabel">— e como você quer a edição</span></h3>
       <input type="hidden" name="edicao.tipo">
@@ -892,35 +900,52 @@
         <!-- Clutch Studio (Etapa 2): perfil do JOGO — campos sem "name" (não vão para a config do canal;
              são salvos em perfis/<jogo>.json pelo botão próprio). Só "canal.jogo" é do canal. -->
         <div class="perfil-jogo" id="perfil-jogo">
-          <div class="grade">
-            <label>🎮 Jogo atual <span class="sublabel">(cada jogo tem o seu perfil)</span>
+          <div class="pj-topo">
+            <label class="pj-sel">🎮 Perfil de jogo deste canal <span class="sublabel">(cada jogo tem o seu)</span>
               <select name="canal.jogo" id="sel-jogo"></select>
             </label>
-            <label>Tipo de conteúdo
-              <select id="pj-conteudo"></select>
-            </label>
+            <button type="button" id="btn-pj-novo" class="secundario">＋ Novo perfil</button>
           </div>
-          <label>Palavras-gatilho do jogo <span class="sublabel">(separe por vírgula — quando você fala uma delas, o trecho ganha ponto. Pode escrever só o começo: “explodi” pega “explodiu”. Palavra curta, como “bug”, precisa ser a palavra inteira)</span>
-            <textarea id="pj-gatilhos" rows="3" placeholder="polícia, explodiu, wasted"></textarea>
-          </label>
-          <div class="pj-dur-presets" id="pj-dur-presets"></div>
-          <div class="grade">
-            <label>Duração mínima dos cortes <span class="sublabel">(segundos)</span>
-              <input id="pj-dmin" type="number" min="5" max="175" step="1">
-            </label>
-            <label>Duração máxima dos cortes <span class="sublabel">(segundos, até 180 = 3 min)</span>
-              <input id="pj-dmax" type="number" min="10" max="180" step="1">
-            </label>
+          <p class="dica pj-info" id="pj-info"></p>
+          <div id="pj-novo-caixa" class="pj-novo" hidden>
+            <b>Novo perfil de jogo</b>
+            <span class="dica">Escreva só o nome do jogo. O app procura na internet e já sugere as palavras e os tipos de momento desse jogo.</span>
+            <div class="pj-novo-linha">
+              <input id="pj-novo-nome" maxlength="60" placeholder="ex.: Dead by Daylight">
+              <button type="button" id="btn-pj-buscar" class="primario">🔎 Buscar o jogo</button>
+              <button type="button" id="btn-pj-cancelar-novo" class="link">cancelar</button>
+            </div>
+            <div id="pj-achado" class="pj-achado" hidden></div>
           </div>
-          <p class="dica" style="margin:4px 0 6px">Peso de cada tipo de momento — 0 = ignorar · 1 = normal · 3 = prioridade máxima</p>
-          <div class="pj-pesos" id="pj-pesos"></div>
-          <div class="linha-botoes">
-            <button type="button" id="btn-pj-salvar" class="secundario">💾 Salvar perfil do jogo</button>
-            <button type="button" id="btn-pj-restaurar" class="secundario">↺ Restaurar padrão</button>
-            <button type="button" id="btn-pj-novo" class="secundario">＋ Novo jogo</button>
-            <button type="button" id="btn-pj-excluir" class="link perigo-link">excluir este jogo</button>
-            <span id="pj-status" class="dica" style="margin:0"></span>
+          <div class="pj-bloco">
+            <div class="pj-rot">Tipos de momento que você quer <span class="sublabel">— toque num tipo para mudar</span></div>
+            <div class="pj-legenda"><span class="pj-tipo n0">✗ não quero</span><span aria-hidden="true">→</span><span class="pj-tipo n1">✓ quero</span><span aria-hidden="true">→</span><span class="pj-tipo n2">⭐ quero muito</span></div>
+            <div class="pj-tipos" id="pj-tipos"></div>
           </div>
+          <div class="pj-bloco">
+            <div class="pj-rot">Palavras-gatilho <span class="sublabel">— quando você FALA uma delas jogando, o trecho ganha ponto</span></div>
+            <textarea id="pj-gatilhos" rows="3" placeholder="escapei, gancho, me pegou"></textarea>
+            <p class="dica" style="margin:4px 0 0">Separe por vírgula. Pode escrever só o começo: “escap” pega “escapei” e “escapou”.</p>
+          </div>
+          <div class="pj-bloco">
+            <div class="pj-rot">Para qual plataforma? <span class="sublabel">— define quanto tempo cada corte tem</span></div>
+            <div class="pj-dur-presets" id="pj-dur-presets"></div>
+            <div class="grade pj-dur-pers" id="pj-dur-pers" hidden>
+              <label>Duração mínima <span class="sublabel">(segundos)</span>
+                <input id="pj-dmin" type="number" min="5" max="175" step="1">
+              </label>
+              <label>Duração máxima <span class="sublabel">(segundos, até 180 = 3 min)</span>
+                <input id="pj-dmax" type="number" min="10" max="180" step="1">
+              </label>
+            </div>
+          </div>
+          <div class="linha-botoes pj-acoes">
+            <button type="button" id="btn-pj-salvar" class="secundario">💾 Salvar perfil</button>
+            <button type="button" id="btn-pj-restaurar" class="secundario">↺ Voltar ao padrão</button>
+            <span class="respiro"></span>
+            <button type="button" id="btn-pj-excluir" class="perigo">🗑 Excluir perfil</button>
+          </div>
+          <p class="dica" id="pj-status" style="margin:0"></p>
           <p class="dica" id="pj-arquivo"></p>
         </div>
         <div class="grade">
