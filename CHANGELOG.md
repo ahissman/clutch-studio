@@ -3,6 +3,16 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Etapa 3 do redesenho — perfis de jogo (2026-12-04)
+- Os perfis agora ficam em `C:\Users\Public\GameClipStudio\perfis` (fora da pasta do app): atualizações não apagam nem sobrescrevem. Na primeira vez, os perfis da pasta antiga `perfis/` do app são copiados para lá com as suas edições.
+- **＋ Novo perfil**: digita só o nome do jogo → o app busca na internet (Claude com busca; sem ele, a IA local) → mostra "Achei: X (ano) · gênero — é esse?" → cria o perfil com palavras-gatilho, tipos de momento e duração do próprio jogo. Sem internet: "Criar sem a internet".
+- **Tipos de momento por jogo** com chips de 3 estados (✗ não quero → ✓ quero → ⭐ quero muito), dá para tirar (×) e adicionar ("＋ outro tipo"). Ex.: Dead by Daylight tem perseguição, clutch/escapada, resgate do gancho, susto, fail, engraçado (sem "explosão").
+- Perfis antigos são convertidos sozinhos: a barra antiga vira nível (≥ 1,3 = ⭐; < 0,5 = ✗).
+- A IA de visão classifica nos tipos do perfil do jogo (antes eram 7 tipos fixos de GTA).
+- **Para qual plataforma?**: Shorts, TikTok, Reels, As 3 e ✏️ Personalizado (mostra mínimo/máximo). Saiu a linha "pelo tipo de momento" e o seletor "Tipo de conteúdo".
+- Novo vídeo › passo 1: "🎮 Qual perfil de jogo?" para escolher o perfil na hora de cortar.
+- "Salvar configurações" também salva o perfil; restaurar e excluir perfil pedem confirmação (pop-up); excluir guarda cópia `.excluido.bak`.
+
 ## Etapa 2 do redesenho — menu novo e Assistente-guia (2026-12-04)
 - Menu: nova aba **Produção** (etapas do corte + execução atual + log ao vivo), saiu do Início. O app vai para lá sozinho depois de Cortar; bolinha piscando no menu enquanto corta; o chip de status leva para lá.
 - **Início** ficou só com os primeiros passos, o "começar um vídeo" e o rascunho.
