@@ -36,13 +36,13 @@ DURACAO_MIN, DURACAO_MAX = 5, 180
 # Atalhos de duração (botões no editor do perfil). Clicar preenche mín/máx; o id fica em
 # duracao.preset só para a tela acender o botão — quem manda são sempre os números min/max.
 DURACAO_PRESETS = [
-    {"id": "tiktok", "grupo": "plataforma", "rotulo": "TikTok", "min": 15, "max": 35,
-     "dica": "o feed do TikTok pula rápido: entregue o momento e acabe antes da pessoa pensar em passar"},
-    {"id": "reels", "grupo": "plataforma", "rotulo": "Reels", "min": 10, "max": 30,
-     "dica": "Reels curtos repetem sozinhos (loop) — cada repetição conta como mais tempo assistido"},
+    {"id": "tiktok", "grupo": "plataforma", "rotulo": "TikTok", "min": 20, "max": 35,
+     "dica": "o feed do TikTok pula rápido: entregue o momento e acabe antes da pessoa pensar em passar (aceita até 10 min)"},
+    {"id": "reels", "grupo": "plataforma", "rotulo": "Reels", "min": 15, "max": 30,
+     "dica": "Reels curtos repetem sozinhos (loop); acima de 3 min o Instagram não recomenda para quem não te segue"},
     {"id": "shorts", "grupo": "plataforma", "rotulo": "Shorts", "min": 20, "max": 45,
-     "dica": "o YouTube Shorts aguenta um pouco mais; histórias até 60 s ainda funcionam"},
-    {"id": "todas", "grupo": "plataforma", "rotulo": "As 3", "min": 20, "max": 35,
+     "dica": "o YouTube Shorts aguenta um pouco mais (aceita até 3 min); histórias até 60 s ainda funcionam"},
+    {"id": "todas", "grupo": "plataforma", "rotulo": "As 3", "min": 20, "max": 30,
      "dica": "meio-termo seguro para postar o mesmo corte no TikTok, Reels e Shorts"},
     {"id": "momento", "grupo": "momento", "rotulo": "Um momento só", "min": 10, "max": 20,
      "dica": "uma explosão, um fail, um grito: termina antes de pular e repete sozinho"},

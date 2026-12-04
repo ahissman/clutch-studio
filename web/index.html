@@ -366,6 +366,12 @@
     <div class="passo-p" data-p="3">
       <div class="painel" id="sec-cortes">
         <h3>✂️ Cortes</h3>
+        <div class="plat-bloco" id="plat-bloco">
+          <span class="rot-forte">Para qual plataforma? <span class="sublabel">(pode marcar mais de uma — muda a duração sugerida e onde a legenda fica)</span></span>
+          <input type="hidden" name="cortes.plataformas" id="cortes-plataformas">
+          <div class="plats" id="plats"></div>
+          <div class="plat-sug" id="plat-sug"></div>
+        </div>
         <div class="grade">
           <label>Quantos Shorts por vídeo
             <select name="cortes.modo">
@@ -410,8 +416,14 @@
     </div>
     <div class="passo-p" data-p="4">
       <div class="painel" id="sec-legenda">
-        <h3>💬 Legenda</h3>
+        <h3>💬 Legenda <span class="sublabel">— a prévia à direita muda na hora</span></h3>
+        <div class="leg-grade">
+        <div class="leg-campos">
         <label class="linha-check"><input type="checkbox" name="legenda.ativa"> Legenda palavra por palavra (estilo karaokê) no Short</label>
+        <div data-cond="legenda">
+          <span class="rot-forte">Estilo pronto</span>
+          <div class="leg-presets" id="leg-presets"></div>
+        </div>
         <div class="grade" data-cond="legenda">
           <label>Cor da letra
             <input name="legenda.cor" type="color">
@@ -431,8 +443,9 @@
         <div class="grade" data-cond="legenda">
           <label>Posição
             <select name="legenda.posicao">
-              <option value="baixo">embaixo</option>
+              <option value="topo">no topo (abaixo do que o app cobre)</option>
               <option value="centro">bem no centro</option>
+              <option value="baixo">no rodapé (acima do nome e da descrição)</option>
             </select>
           </label>
           <label>Fonte
@@ -453,8 +466,46 @@
           </label>
           <div>
             <label class="linha-check"><input type="checkbox" name="legenda.maiusculas"> TUDO EM MAIÚSCULAS</label>
-            <label class="linha-check"><input type="checkbox" name="legenda.emojis"> Emojis automáticos (😂 no "kkkk", 💥 em "explodiu"…)</label>
+            <label class="linha-check"><input type="checkbox" name="legenda.brilho"> Brilho (neon) em volta das letras</label>
           </div>
+        </div>
+        <div class="grade" data-cond="legenda">
+          <label>Ajuste fino da altura <span class="sublabel" id="leg-ajuste-txt">0</span>
+            <input name="legenda.ajuste" type="range" min="-12" max="12" step="1">
+          </label>
+          <label>Sombra (px) <span class="sublabel">(0 = sem sombra)</span>
+            <input name="legenda.sombra" type="number" min="0" max="12">
+          </label>
+        </div>
+        <div class="grade" data-cond="legenda">
+          <div>
+            <label class="linha-check"><input type="checkbox" name="legenda.fundo"> Fundo retangular atrás do texto <span class="sublabel">(substitui o contorno)</span></label>
+            <div class="grade" data-cond="leg-fundo">
+              <label>Cor do fundo <input name="legenda.fundoCor" type="color"></label>
+              <label>Opacidade (%) <input name="legenda.fundoOpacidade" type="range" min="10" max="100" step="5"></label>
+            </div>
+          </div>
+          <label>Emojis automáticos
+            <select name="legenda.emojisNivel">
+              <option value="sem">sem emojis</option>
+              <option value="poucos">poucos (só nas palavras fortes)</option>
+              <option value="muitos">muitos</option>
+            </select>
+            <span class="emo-ex">
+              <span><b>poucos</b> CARAMBA 😱 EXPLODIU 💥 TUDO</span>
+              <span><b>muitos</b> VAMOS 🚀 CARAMBA 😱 EXPLODIU 💥 NÃO 🚫</span>
+            </span>
+          </label>
+        </div>
+        <div class="grade" data-cond="legenda">
+          <label>Idioma da legenda
+            <select name="legenda.idioma">
+              <option value="original">o que eu falei (original)</option>
+              <option value="en">inglês (tradução da minha voz)</option>
+              <option value="ambos">os dois (original + inglês menor)</option>
+            </select>
+          </label>
+          <p class="dica" style="margin-top:22px">A tradução é feita pela IA de texto do canal (Programa → Transcrição e IA). Se ela falhar, a legenda sai no original.</p>
         </div>
         <div class="linha-botoes" data-cond="legenda">
           <button type="button" id="btn-legenda-salvar-preset" class="secundario">⭐ Salvar este estilo como preset</button>
@@ -471,6 +522,15 @@
           </label>
         </div>
         <p class="dica" data-cond="topo">A IA escreve o texto de cada corte (dá para trocar em ✎ Ajustar → "Texto no topo"). Funciona mesmo com a legenda desligada.</p>
+        </div>
+        <div class="celular" aria-label="Prévia da legenda no celular">
+          <div class="tela9" id="leg-tela"><div class="leg-ui" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div class="leg-ui2" aria-hidden="true"><i style="width:45%"></i><i style="width:80%"></i><i style="width:60%"></i></div>
+            <div class="leg-topo" id="leg-topo-txt">ELE NÃO ESPERAVA ISSO</div><div class="leg-cap" id="leg-cap"></div></div>
+          <div class="seg-plat" id="leg-zonas"></div>
+          <p class="leg-nota" id="leg-nota"></p>
+        </div>
+        </div>
       </div>
 
     </div>

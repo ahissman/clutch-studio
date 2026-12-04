@@ -51,6 +51,7 @@ PADRAO = {
         "porVideo": 5,
         "por10min": 2,
         "rosto": True,                # False = corte fixo no centro (rápido)
+        "plataformas": ["shorts", "tiktok", "reels"],   # Overhaul 4: zonas seguras da legenda e tempos sugeridos
         "render": "rapido",           # Clutch Studio Etapa 6: rapido = NVENC na RTX (x264 se não houver) | qualidade = x264 slow CRF 17
     },
     "legenda": {
@@ -59,7 +60,15 @@ PADRAO = {
         "tamanho": 96,
         "corContorno": "#000000",
         "contorno": 8,
-        "posicao": "baixo",           # baixo | centro
+        "posicao": "baixo",           # baixo | centro | topo (Overhaul 4: respeita a zona segura das plataformas)
+        "ajuste": 0,                  # ajuste fino da altura, em % da tela (−12…12; + sobe)
+        "fundo": False,               # caixa atrás do texto (no lugar do contorno)
+        "fundoCor": "#000000",
+        "fundoOpacidade": 60,
+        "sombra": 0,
+        "brilho": False,
+        "emojisNivel": "sem",         # sem | poucos | muitos
+        "idioma": "original",         # original | en (tradução da sua fala) | ambos
         # Clutch Studio Etapa 7: estilo (o preset preenche os campos; dá para salvar os seus em meusPresets)
         "preset": "classico",
         "fonte": "Arial Black",
@@ -457,6 +466,10 @@ def atualizar(parcial, canal_id=None):
         c["por10min"] = _int(c.get("por10min"), 2, 1, 10)
         c["rosto"] = bool(c.get("rosto", True))
         c["render"] = c.get("render") if c.get("render") in ("rapido", "qualidade") else "rapido"
+        pl = c.get("plataformas")
+        if isinstance(pl, str):
+            pl = [x for x in pl.split(",") if x]
+        c["plataformas"] = [x for x in ("shorts", "tiktok", "reels") if x in (pl or [])] or ["shorts", "tiktok", "reels"]
         p = novo["publicacao"]
         p["modo"] = p.get("modo") if p.get("modo") in MODOS_PUBLICACAO else "nenhuma"
         p["porDia"] = _int(p.get("porDia"), 5, 1, 6)
@@ -467,7 +480,19 @@ def atualizar(parcial, canal_id=None):
         lg["contorno"] = _int(lg.get("contorno"), 8, 0, 30)
         lg["palavrasPorVez"] = _int(lg.get("palavrasPorVez"), 1, 1, 5)
         lg["maiusculas"] = bool(lg.get("maiusculas", False))
-        lg["emojis"] = bool(lg.get("emojis", False))
+        lg["emojisNivel"] = lg.get("emojisNivel") if lg.get("emojisNivel") in ("sem", "poucos", "muitos")             else ("poucos" if lg.get("emojis") else "sem")
+        lg["emojis"] = lg["emojisNivel"] != "sem"
+        lg["posicao"] = lg.get("posicao") if lg.get("posicao") in ("baixo", "centro", "topo") else "baixo"
+        lg["idioma"] = lg.get("idioma") if lg.get("idioma") in ("original", "en", "ambos") else "original"
+        try:
+            lg["ajuste"] = max(-12.0, min(12.0, float(lg.get("ajuste") or 0)))
+        except (TypeError, ValueError):
+            lg["ajuste"] = 0.0
+        lg["fundo"] = bool(lg.get("fundo", False))
+        lg["brilho"] = bool(lg.get("brilho", False))
+        lg["fundoOpacidade"] = _int(lg.get("fundoOpacidade"), 60, 0, 100)
+        lg["sombra"] = _int(lg.get("sombra"), 0, 0, 12)
+        lg["fundoCor"] = lg.get("fundoCor") if re.match(r"^#[0-9a-fA-F]{6}$", str(lg.get("fundoCor") or "")) else "#000000"
         lg["fonte"] = lg.get("fonte") if lg.get("fonte") in ("Arial Black", "Impact", "Bahnschrift", "Segoe UI Black")             else "Arial Black"
         lg["corDestaque"] = lg.get("corDestaque") if re.match(r"^#[0-9a-fA-F]{6}$", str(lg.get("corDestaque") or "")) else ""
         lg["preset"] = str(lg.get("preset") or "classico")[:50]

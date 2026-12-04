@@ -1191,6 +1191,7 @@ function atualizarCondicionais() {
     "ia-local": v("ia.texto") === "local" || v("ia.visao") === "local",
     "faixas-manual": v("audio.faixas") === "manual",
     musica: !!v("musica.ativa"),
+    "leg-fundo": !!v("legenda.fundo"),
     "musica-pasta": v("musica.fonte") === "pasta",
     "musica-youtube": v("musica.fonte") === "youtube",
   };
@@ -3010,6 +3011,8 @@ function renderPassosNovo() {
   $("#novo-voltar").disabled = passoNovo === 1;
   $("#novo-proximo").hidden = passoNovo === PASSOS_NOVO.length;
   if (passoNovo === PASSOS_NOVO.length) renderResumoNovo();
+  if (passoNovo === 3 && window.renderPlats) renderPlats();
+  if (passoNovo === 4 && window.desenharLegenda) { renderPresetCards(); desenharLegenda(); }
 }
 
 async function irPassoNovo(n, salvar = true) {
@@ -3126,3 +3129,154 @@ document.addEventListener("aba", (e) => {
   setTimeout(() => { if (!$("#entrada-url").value && !$("#entrada-arquivo").value) { apagarRascunho(); passoNovo = 1; passoMaxVisto = 1; renderPassosNovo(); } }, 1500);
 }));
 renderPassosNovo();
+
+/* ═══════════════ Overhaul Etapa 4: plataformas + legenda com prévia ao vivo ═══════════════ */
+// tempos conferidos em dez/2026 (Hootsuite, Sprout Social, guias de 2026): ideal ≠ limite
+const PLATS = {
+  shorts: { nome: "YouTube Shorts", min: 20, max: 45, limite: "aceita até 3 min" },
+  tiktok: { nome: "TikTok", min: 20, max: 35, limite: "aceita até 10 min" },
+  reels: { nome: "Instagram Reels", min: 15, max: 30, limite: "acima de 3 min não é recomendado" },
+};
+// zonas seguras (mesmos números do studio/legenda.py): t topo, b rodapé, r botões da direita
+const ZONAS = { shorts: { t: 13, b: 24, r: 14 }, tiktok: { t: 9, b: 27, r: 13 }, reels: { t: 11, b: 22, r: 12 } };
+const platsAtuais = () => ($("#cortes-plataformas").value || "shorts,tiktok,reels").split(",").filter((x) => PLATS[x]);
+
+function renderPlats() {
+  const sel = platsAtuais();
+  const largo = (F().elements["canal.formato"] || {}).value === "16:9";
+  $("#plats").innerHTML = Object.entries(PLATS).map(([id, p]) =>
+    `<button type="button" class="plat-op${sel.includes(id) && !largo ? " on" : ""}" data-plat="${id}"${largo ? " disabled" : ""}>
+      <span class="ck">✓</span><span><b>${p.nome}</b><span>ideal ${p.min}–${p.max} s · ${p.limite}</span></span></button>`).join("");
+  const sug = $("#plat-sug");
+  if (largo) {
+    sug.innerHTML = `<p class="dica">16:9 é para o <b>YouTube normal</b> (vídeo deitado). Shorts, TikTok e Reels são em pé (9:16).</p>`;
+    return;
+  }
+  const min = Math.max(...sel.map((x) => PLATS[x].min)), max = Math.min(...sel.map((x) => PLATS[x].max));
+  const dmin = $("#pj-dmin").value, dmax = $("#pj-dmax").value;
+  const igual = String(min) === String(dmin) && String(max) === String(dmax);
+  sug.innerHTML = `<span>Sugestão para ${sel.length > 1 ? "postar o mesmo corte nas " + sel.length : PLATS[sel[0]].nome}: <b>${min} a ${max} s</b>
+    · agora o perfil do jogo usa ${escapa(dmin || "?")}–${escapa(dmax || "?")} s</span>
+    ${igual ? '<span class="pos-ok">✓ usando a sugestão</span>' : `<button type="button" class="secundario" id="plat-usar">Usar a sugestão</button>`}`;
+  const b = $("#plat-usar");
+  if (b) b.addEventListener("click", () => {
+    $("#pj-dmin").value = min; $("#pj-dmax").value = max;
+    $("#btn-pj-salvar").click();
+    toast(`Duração dos cortes: ${min} a ${max} s (salva no perfil do jogo).`);
+    setTimeout(renderPlats, 600);
+  });
+}
+$("#plats").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-plat]");
+  if (!b) return;
+  let sel = platsAtuais();
+  sel = sel.includes(b.dataset.plat) ? sel.filter((x) => x !== b.dataset.plat) : sel.concat(b.dataset.plat);
+  if (!sel.length) return toast("Deixe pelo menos uma plataforma marcada.");
+  $("#cortes-plataformas").value = sel.join(",");
+  configSuja = true;
+  renderPlats(); desenharLegenda();
+});
+
+/* cartões visuais dos estilos prontos (o <select> continua sendo quem guarda o valor) */
+function renderPresetCards() {
+  if (!presetsLegenda) return;
+  const atual = $("#legenda-preset").value;
+  $("#leg-presets").innerHTML = Object.entries(presetsLegenda.presets).map(([k, p]) => {
+    const st = `font-family:'${p.fonte}';color:${p.cor};text-transform:${p.maiusculas ? "uppercase" : "none"};` +
+      (p.fundo ? `background:rgba(0,0,0,${(p.fundoOpacidade || 60) / 100});padding:1px 6px;border-radius:4px;` : "") +
+      (p.contorno ? `-webkit-text-stroke:${Math.min(3, p.contorno / 3)}px ${p.corContorno};paint-order:stroke fill;` : "") +
+      (p.sombra ? `text-shadow:3px 3px 0 rgba(0,0,0,.8);` : "") + (p.brilho ? `text-shadow:0 0 8px ${p.cor};` : "");
+    const nome = (p.rotulo || k).split(" (")[0];
+    return `<button type="button" class="leg-preset${k === atual ? " on" : ""}" data-leg-preset="${escapa(k)}" title="${escapa(p.rotulo)}">
+      <span style="${st}">Que <em style="color:${p.corDestaque || p.cor};font-style:normal">clutch</em></span><small>${escapa(nome)}</small></button>`;
+  }).join("");
+}
+$("#leg-presets").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-leg-preset]");
+  if (!b) return;
+  $("#legenda-preset").value = b.dataset.legPreset;
+  aplicarPresetLegenda(b.dataset.legPreset);
+  configSuja = true;
+  renderPresetCards(); desenharLegenda();
+});
+
+/* a prévia: mesmo cálculo de posição do studio/legenda.py (zona segura + ajuste fino) */
+const FRASE_PREVIA = [["CARAMBA", "😱"], ["EXPLODIU", "💥"], ["TUDO", ""], ["VAMOS", "🚀"], ["NÃO", "🚫"], ["ACREDITO", ""]];
+let previaPalavra = 0;
+function desenharLegenda() {
+  const tela = $("#leg-tela");
+  if (!tela) return;
+  const c = coletarConfig(), lg = c.legenda || {};
+  const sel = platsAtuais();
+  const z = { t: Math.max(...sel.map((x) => ZONAS[x].t)), b: Math.max(...sel.map((x) => ZONAS[x].b)), r: Math.max(...sel.map((x) => ZONAS[x].r)) };
+  tela.querySelectorAll(".seguro").forEach((x) => x.remove());
+  [["top:0;left:0;right:0;height:" + z.t + "%", "topo coberto pelo app"],
+   ["bottom:0;left:0;right:0;height:" + z.b + "%", "nome, descrição e música"],
+   [`right:0;bottom:${z.b}%;width:${z.r}%;height:38%`, "botões"]].forEach(([css, txt]) => {
+    const d = document.createElement("div"); d.className = "seguro"; d.style.cssText = css;
+    d.innerHTML = `<span>${txt}</span>`; tela.appendChild(d);
+  });
+  const cap = $("#leg-cap");
+  cap.hidden = !lg.ativa;
+  const H = tela.clientHeight || 533, esc = H / 1920;
+  const n = Math.max(1, Math.min(5, Number(lg.palavrasPorVez) || 1));
+  const ini = Math.floor(previaPalavra / n) * n;
+  const grupo = FRASE_PREVIA.slice(ini, ini + n);
+  const nivel = lg.emojisNivel || "sem";
+  cap.innerHTML = grupo.map(([w, em], k) => {
+    const falada = ini + k === previaPalavra;
+    const t = lg.maiusculas ? w : w.charAt(0) + w.slice(1).toLowerCase();
+    const emo = nivel === "muitos" || (nivel === "poucos" && ["😱", "💥"].includes(em)) ? em : "";
+    const cor = falada && lg.corDestaque && lg.corDestaque !== "#FFFFFF" && n > 1 ? lg.corDestaque : lg.cor;
+    return `<span class="w${falada && n > 1 ? " dz" : ""}" style="color:${cor}">${escapa(t)}${emo ? " " + emo : ""}</span>`;
+  }).join(" ");
+  const tam = (Number(lg.tamanho) || 96) * esc;
+  const cont = Math.max(0, Number(lg.contorno) || 0) * esc;
+  Object.assign(cap.style, {
+    fontFamily: `'${lg.fonte || "Arial Black"}', 'Arial Black', sans-serif`, fontSize: tam + "px", fontWeight: 900,
+    left: z.r + "%", right: z.r + "%", top: "", bottom: "", transform: "",
+    background: lg.fundo ? hexRgba(lg.fundoCor || "#000000", (Number(lg.fundoOpacidade) || 60) / 100) : "transparent",
+    padding: lg.fundo ? ".1em .3em" : "0", borderRadius: lg.fundo ? "6px" : "0",
+    webkitTextStroke: !lg.fundo && cont ? `${Math.min(4, cont)}px ${lg.corContorno || "#000"}` : "0",
+    paintOrder: "stroke fill",
+    textShadow: [lg.brilho ? `0 0 ${tam / 4}px ${lg.cor}` : "", Number(lg.sombra) ? `${lg.sombra * esc * 2}px ${lg.sombra * esc * 2}px 0 rgba(0,0,0,.75)` : ""].filter(Boolean).join(",") || "none",
+  });
+  const aj = Number(lg.ajuste) || 0;
+  $("#leg-ajuste-txt").textContent = aj ? (aj > 0 ? `+${aj}% (sobe)` : `${aj}% (desce)`) : "0 (padrão)";
+  const pos = lg.posicao || "baixo";
+  if (pos === "topo") cap.style.top = (z.t + 2 - aj) + "%";
+  else if (pos === "centro") { cap.style.top = (50 - aj) + "%"; cap.style.transform = "translateY(-50%)"; }
+  else cap.style.bottom = (z.b + 1 + aj) + "%";
+  const topoTxt = $("#leg-topo-txt");
+  topoTxt.hidden = !(c.textoTopo || {}).ativo;
+  topoTxt.style.color = (c.textoTopo || {}).cor || "#FFE600";
+  topoTxt.style.top = (pos === "topo" ? z.t + 2 - aj + 13 : Math.max(12, z.t + 1)) + "%";
+  if (lg.idioma && lg.idioma !== "original") {
+    const ing = '<span class="leg-en">wow it all blew up, let\'s go</span>';
+    if (lg.idioma === "en") cap.innerHTML = '<span class="w" style="color:' + lg.cor + '">' + (lg.maiusculas ? "WOW IT ALL BLEW UP" : "Wow it all blew up") + "</span>";
+    else cap.innerHTML += "<br>" + ing;
+  }
+  // aviso: a legenda bate em alguma zona coberta?
+  requestAnimationFrame(() => {
+    const r = cap.getBoundingClientRect(), t = tela.getBoundingClientRect();
+    const topo = (r.top - t.top) / t.height * 100, base = (r.bottom - t.top) / t.height * 100;
+    if (pos === "topo") topoTxt.style.top = (base + 1.5) + "%";   // o gancho desce para baixo da legenda
+    const cobre = sel.filter((x) => topo < ZONAS[x].t || base > 100 - ZONAS[x].b).map((x) => PLATS[x].nome);
+    $("#leg-nota").innerHTML = !lg.ativa ? "legenda desligada" : cobre.length
+      ? `⚠ <b>${cobre.join(", ")}</b> cobre parte da legenda — use o ajuste fino`
+      : `<span class="pos-ok">✓ legível em ${sel.map((x) => PLATS[x].nome).join(", ")}</span>`;
+  });
+  $("#leg-zonas").textContent = "zonas em vermelho: " + sel.map((x) => PLATS[x].nome).join(" + ");
+}
+function hexRgba(hex, a) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+  const n = m ? parseInt(m[1], 16) : 0;
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+}
+F().addEventListener("input", (e) => { if (/^(legenda|textoTopo)\./.test(e.target.name || "")) { if (e.target.name !== "legenda.preset") $("#legenda-preset").value = "personalizado"; desenharLegenda(); renderPresetCards(); } });
+F().addEventListener("change", (e) => {
+  if (/^(legenda|textoTopo)\./.test(e.target.name || "")) { desenharLegenda(); renderPresetCards(); }
+  if (e.target.name === "canal.formato") renderPlats();
+});
+setInterval(() => { if (abaAtual === "novo" && passoNovo === 4) { previaPalavra = (previaPalavra + 1) % FRASE_PREVIA.length; desenharLegenda(); } }, 650);
+document.addEventListener("aba", (e) => { if (e.detail === "novo") { renderPlats(); renderPresetCards(); desenharLegenda(); } });

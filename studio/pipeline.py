@@ -537,6 +537,14 @@ def render_vertical(cfg, pasta, vid, ini, fim, layout, formato, caixa, cam_manua
     return usado
 
 
+def _traducao(cfg, words, pasta, vid, i):
+    """Overhaul Etapa 4: legenda em inglês (só a tradução) ou nos dois idiomas."""
+    if str((cfg.get("legenda") or {}).get("idioma") or "original") not in ("en", "ambos") or not words:
+        return None
+    estado.etapa("legendar", detalhe="traduzindo a legenda para o inglês…")
+    return legenda.traduzir(cfg, words, pasta, vid, i)
+
+
 def legenda_trecho(cfg, pasta, vid, i, ini, fim, largura, altura, rot, cb, reaproveitar=True, topo=None):
     """Legenda palavra a palavra do trecho → clip_audio_<vid>_<i>.ass (na pasta do vídeo). Devolve o caminho.
     Etapa 7: o .ass é SEMPRE remontado (é instantâneo) — estilo/texto do topo mudam sem refazer o Whisper;
@@ -549,7 +557,8 @@ def legenda_trecho(cfg, pasta, vid, i, ini, fim, largura, altura, rot, cb, reapr
     if reaproveitar and os.path.exists(words_path):
         with open(words_path, encoding="utf-8") as f:
             words = json.load(f).get("words") or []
-        legenda.salvar_ass(pasta, vid, i, legenda.montar_ass(cfg, words, largura, altura, topo=topo))
+        legenda.salvar_ass(pasta, vid, i, legenda.montar_ass(cfg, words, largura, altura, topo=topo,
+                                                             traducao=_traducao(cfg, words, pasta, vid, i)))
         estado.etapa("legendar", "ok", f"{rot}: aproveitada ✓")
         return ass_path
     estado.etapa("legendar", "rodando", f"{rot}: extraindo áudio…")
@@ -558,7 +567,8 @@ def legenda_trecho(cfg, pasta, vid, i, ini, fim, largura, altura, rot, cb, reapr
     estado.etapa("legendar", detalhe=f"{rot}: Whisper palavra a palavra…")
     words = transcricao.palavras_corte(cfg, pasta, vid, i,
                                        lambda d: estado.etapa("legendar", detalhe=f"{rot}: {d}"))
-    legenda.salvar_ass(pasta, vid, i, legenda.montar_ass(cfg, words, largura, altura, topo=topo))
+    legenda.salvar_ass(pasta, vid, i, legenda.montar_ass(cfg, words, largura, altura, topo=topo,
+                                                         traducao=_traducao(cfg, words, pasta, vid, i)))
     estado.etapa("legendar", "ok", f"{rot}: {len(words)} palavras")
     return ass_path
 

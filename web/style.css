@@ -952,3 +952,50 @@ input, textarea { caret-color: var(--accent); }
 .rascunho-txt { flex: 1; min-width: 220px; display: flex; flex-direction: column; }
 .rascunho-txt b { overflow-wrap: anywhere; }
 .rascunho-txt .dica { margin: 2px 0 0; }
+
+/* ═══════════════ Overhaul Etapa 4: plataformas e legenda com prévia ao vivo ═══════════════ */
+.rot-forte { display: block; font-weight: 600; font-size: 13.5px; margin: 4px 0 8px; }
+.plat-bloco { margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.plats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.plat-op { display: flex; gap: 10px; text-align: left; padding: 11px 12px; border: 1px solid var(--border);
+  border-radius: var(--r-lg); background: var(--bg); color: var(--text); }
+.plat-op:hover:not(:disabled) { border-color: #3a414b; }
+.plat-op.on { border-color: var(--accent); background: rgba(200, 240, 49, .08); }
+.plat-op .ck { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--border); display: grid;
+  place-items: center; flex: none; margin-top: 2px; font-size: 12px; color: transparent; font-weight: 800; }
+.plat-op.on .ck { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.plat-op b { display: block; font-size: 13.5px; }
+.plat-op span span { color: var(--muted); font-size: 12px; }
+.plat-sug { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; }
+.pos-ok { color: #8ff0bf; }
+.leg-grade { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+.leg-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.leg-preset { height: 70px; border: 1px solid var(--border); border-radius: var(--r-md); position: relative; overflow: hidden;
+  background: linear-gradient(135deg, #3b4a2a, #22303d 55%, #4a2e26); color: #fff; font: 900 15px/1 "Arial Black", sans-serif; }
+.leg-preset small { position: absolute; left: 0; right: 0; bottom: 5px; font: 500 11px var(--font-ui); color: #dfe3e8; }
+.leg-preset > span { position: relative; top: -6px; }
+.leg-preset.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.celular { position: sticky; top: 90px; }
+.tela9 { width: 300px; aspect-ratio: 9 / 16; border-radius: 26px; border: 7px solid #050607; position: relative; overflow: hidden;
+  box-shadow: var(--shadow-elev), 0 0 0 1px #2b3038;
+  background: radial-gradient(120% 70% at 30% 35%, #5d6b3a 0%, transparent 55%), radial-gradient(90% 60% at 80% 70%, #7a3b28 0%, transparent 60%),
+              linear-gradient(180deg, #2c3a4a, #1b2129 60%, #262019); }
+.tela9 .seguro { position: absolute; background: repeating-linear-gradient(135deg, rgba(255,93,93,.22) 0 6px, rgba(255,93,93,.08) 6px 12px);
+  border: 1px dashed rgba(255, 93, 93, .6); }
+.tela9 .seguro span { position: absolute; font-size: 9.5px; color: #ffd2d2; background: rgba(0,0,0,.55); padding: 1px 5px; border-radius: 3px; left: 4px; top: 4px; white-space: nowrap; }
+.leg-topo { position: absolute; left: 8%; right: 8%; text-align: center; font: 900 15px/1.15 "Arial Black", sans-serif; text-shadow: 0 0 4px #000, 0 0 4px #000; }
+.leg-cap { position: absolute; text-align: center; line-height: 1.15; z-index: 2; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.leg-cap .w { display: inline-block; transition: transform .12s; }
+.leg-cap .w.dz { transform: scale(1.12); }
+.leg-cap .leg-en { font-size: .58em; color: #f0f0f0; }
+.leg-ui { position: absolute; right: 8px; bottom: 27%; display: flex; flex-direction: column; gap: 14px; opacity: .85; }
+.leg-ui i { width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,.85); display: block; }
+.leg-ui2 { position: absolute; left: 10px; bottom: 7%; right: 60px; }
+.leg-ui2 i { display: block; height: 7px; border-radius: 4px; background: rgba(255,255,255,.75); margin-top: 5px; }
+.seg-plat { text-align: center; color: var(--muted); font-size: 11.5px; margin-top: 10px; }
+.leg-nota { text-align: center; font-size: 12.5px; margin: 6px 0 0; color: var(--muted); }
+.leg-nota b { color: #ff9d9d; }
+.emo-ex { display: grid; gap: 3px; margin-top: 6px; font-size: 11.5px; color: var(--muted); }
+.emo-ex b { display: inline-block; width: 50px; color: var(--text); font-weight: 600; }
+@media (max-width: 1100px) { .leg-grade { grid-template-columns: 1fr; } .celular { position: static; } .tela9 { margin: 0 auto; } }
+@media (max-width: 700px) { .plats, .leg-presets { grid-template-columns: 1fr 1fr; } }

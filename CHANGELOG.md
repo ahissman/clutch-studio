@@ -3,6 +3,19 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 🟢 Overhaul 4: legenda com prévia ao vivo, zonas seguras e inglês
+- **Passo 3 · Para qual plataforma?** YouTube Shorts (ideal 20–45 s, aceita até 3 min), TikTok (20–35 s, até 10 min),
+  Instagram Reels (15–30 s; acima de 3 min não é recomendado). Com várias marcadas, sugere o tempo que serve para
+  todas (as 3 = 20–30 s) e **Usar a sugestão** grava no perfil do jogo. Em 16:9 avisa que é para o YouTube normal.
+- **Passo 4 · Legenda**: celular com **prévia ao vivo** (as palavras andam como no Short) e as **zonas seguras** em
+  vermelho (onde o app cobre o vídeo). Avisa "⚠ TikTok cobre parte da legenda" ou "✓ legível em…".
+- Opções novas: posição **topo / centro / rodapé** (sempre fora das zonas cobertas), **ajuste fino** da altura,
+  **fundo retangular** semitransparente (cor e opacidade), **sombra**, **brilho neon**, emojis **sem / poucos /
+  muitos** (com exemplos) e **idioma**: original, **inglês** (a IA traduz a sua fala) ou **os dois**.
+- 8 estilos prontos em cartões: Clássico, Gameplay, Impacto, Mínimo, **Caixa, Karaokê, Neon, Sombra**.
+- O Short final usa exatamente isso (`studio/legenda.py`): mesmas margens da prévia, tradução guardada em
+  `tr_<vídeo>_<n>.json`. Se a tradução falhar, a legenda sai no original (o corte nunca para por isso).
+
 ## 🟢 Overhaul 3: Novo vídeo em 6 passos + rascunho
 - **Novo vídeo** virou um passo a passo: 1 Vídeo · 2 Trechos · 3 Cortes · 4 Legenda · 5 Música · 6 Publicação.
   Barra de passos no topo (clica para pular), **← Voltar / Próximo →** embaixo. Cada passo **salva sozinho** ao avançar.
