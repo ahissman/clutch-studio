@@ -960,51 +960,59 @@
             </select>
           </label>
         </div>
+        <p class="dica sug-explica">✨ <b>Sugerir</b> procura na internet o que funciona em Shorts do seu jogo. As ideias aparecem logo embaixo do campo:
+          clique numa para colocar na caixa (clique de novo para tirar). Nada muda até você salvar.</p>
         <div class="grade">
-          <label>Nicho
-            <input name="canal.nicho" placeholder="gameplay de GTA 6">
-            <button type="button" class="mini-sug" data-sugerir="nicho">✨ sugerir</button>
-          </label>
-          <label>Público
-            <input name="canal.publico" placeholder="jovens que curtem jogos">
-            <button type="button" class="mini-sug" data-sugerir="publico">✨ sugerir</button>
-          </label>
+          <div class="campo-sug" data-campo-sug="nicho">
+            <div class="campo-sug-topo"><label for="f-nicho">Nicho <span class="sublabel">(escolha 1)</span></label>
+              <button type="button" class="mini-sug" data-sugerir="nicho"><span class="ms-ico" aria-hidden="true">✨</span><span class="ms-txt">sugerir</span></button></div>
+            <input id="f-nicho" name="canal.nicho" placeholder="gameplay de Dead by Daylight">
+            <div class="sug-painel" data-painel="nicho" hidden></div>
+          </div>
+          <div class="campo-sug" data-campo-sug="publico">
+            <div class="campo-sug-topo"><label for="f-publico">Público <span class="sublabel">(escolha 1)</span></label>
+              <button type="button" class="mini-sug" data-sugerir="publico"><span class="ms-ico" aria-hidden="true">✨</span><span class="ms-txt">sugerir</span></button></div>
+            <input id="f-publico" name="canal.publico" placeholder="jovens que curtem jogos de terror">
+            <div class="sug-painel" data-painel="publico" hidden></div>
+          </div>
         </div>
         <div class="grade">
-          <label>Tom <span class="sublabel">(clique para ligar/desligar; volta ao zero quando troca o jogo)</span>
-            <input name="canal.tom" placeholder="zoeira, reações exageradas">
-            <span class="chips-sug" id="tom-chips"></span>
-          </label>
-          <label>Linguagem
-            <input name="canal.linguagem" placeholder="gírias de gamer, informal">
-          </label>
+          <div class="campo-sug" data-campo-sug="tom">
+            <div class="campo-sug-topo"><label for="f-tom">Tom</label>
+              <button type="button" class="mini-sug" data-sugerir="tom"><span class="ms-ico" aria-hidden="true">✨</span><span class="ms-txt">sugerir</span></button></div>
+            <input id="f-tom" name="canal.tom" placeholder="zoeira, reações exageradas">
+            <div class="sug-painel" data-painel="tom" hidden></div>
+          </div>
+          <div class="campo-sug" data-campo-sug="linguagem">
+            <div class="campo-sug-topo"><label for="f-linguagem">Linguagem</label>
+              <button type="button" class="mini-sug" data-sugerir="linguagem"><span class="ms-ico" aria-hidden="true">✨</span><span class="ms-txt">sugerir</span></button></div>
+            <input id="f-linguagem" name="canal.linguagem" placeholder="gírias de gamer, informal">
+            <div class="sug-painel" data-painel="linguagem" hidden></div>
+          </div>
         </div>
         <div class="grade">
-          <label>Temas recorrentes
-            <input name="canal.temas" placeholder="perseguições, fails, bugs, clutches">
-            <button type="button" class="mini-sug" data-sugerir="temas">✨ sugerir</button>
-          </label>
-          <label>Hashtags das descrições
-            <input name="canal.hashtags" placeholder="#shorts #gta6 #gameplay">
-            <button type="button" class="mini-sug" data-sugerir="hashtags">✨ sugerir</button>
-          </label>
+          <div class="campo-sug" data-campo-sug="temas">
+            <div class="campo-sug-topo"><label for="f-temas">Temas recorrentes</label>
+              <button type="button" class="mini-sug" data-sugerir="temas"><span class="ms-ico" aria-hidden="true">✨</span><span class="ms-txt">sugerir</span></button></div>
+            <input id="f-temas" name="canal.temas" placeholder="perseguições, fails, clutches">
+            <div class="sug-painel" data-painel="temas" hidden></div>
+          </div>
+          <div class="campo-sug" data-campo-sug="hashtags">
+            <div class="campo-sug-topo"><label for="f-hashtags">Hashtags das descrições</label>
+              <button type="button" class="mini-sug" data-sugerir="hashtags"><span class="ms-ico" aria-hidden="true">✨</span><span class="ms-txt">sugerir</span></button></div>
+            <input id="f-hashtags" name="canal.hashtags" placeholder="#shorts #dbd #gameplay">
+            <div class="sug-painel" data-painel="hashtags" hidden></div>
+          </div>
         </div>
-        <label>⭐ Palavras de ouro <span class="sublabel">(termos que o público procura — a IA usa nos títulos e descrições)</span>
-          <input name="canal.palavrasOuro" placeholder="ex.: gta 6, perseguição, polícia, bug, wasted">
-          <button type="button" class="mini-sug" data-sugerir="palavras">✨ sugerir</button>
-        </label>
+          <div class="campo-sug" data-campo-sug="palavras">
+            <div class="campo-sug-topo"><label for="f-palavras">⭐ Palavras de ouro <span class="sublabel">— termos que o público procura; a IA usa nos títulos e descrições</span></label>
+              <button type="button" class="mini-sug" data-sugerir="palavras"><span class="ms-ico" aria-hidden="true">✨</span><span class="ms-txt">sugerir</span></button></div>
+            <input id="f-palavras" name="canal.palavrasOuro" placeholder="ex.: dead by daylight, killer, escapei">
+            <div class="sug-painel" data-painel="palavras" hidden></div>
+          </div>
         <label>🚫 Palavras a evitar <span class="sublabel">(o corte que tiver alguma delas no título, gancho, descrição, texto do topo ou na sua fala ganha a etiqueta “⚠️ Conferir antes de postar” no Revisar)</span>
           <input name="canal.palavrasEvitar" maxlength="600" placeholder="ex.: morte, arma, droga, nome de marca">
         </label>
-        <div class="sug-caixa" id="sug-canal">
-          <div class="linha-botoes">
-            <button type="button" id="sug-buscar" class="secundario">🔎 Buscar sugestões da internet para este jogo</button>
-            <button type="button" id="sug-novo" class="link" hidden>buscar de novo</button>
-            <span id="sug-status" class="dica" style="margin:0"></span>
-          </div>
-          <p class="dica" style="margin:6px 0 0">São só <b>sugestões</b>: nada entra no seu canal até você clicar num item (ou em “usar todas”) e salvar.</p>
-          <div id="sug-campos"></div>
-        </div>
         <div class="grade">
           <label>Acompanhar o canal automaticamente <span class="sublabel">(opcional — ID do canal, UC…)</span>
             <input name="canal.channelId" placeholder="UCxxxxxxxxxxxxxxxxxxxxxx">
@@ -1023,11 +1031,18 @@
       </div>
 
       <div class="painel" id="sec-aprendido">
-        <h3>🧠 Aprendido com você <span class="sublabel">— vem do que você aprova (A), rejeita (R) e ajusta (E); nada muda sozinho</span></h3>
-        <div class="aprendido-lista" data-aprendido></div>
-        <div class="linha-botoes" style="margin-bottom:10px">
-          <button type="button" class="link perigo-link" data-esquecer>esquecer o que aprendeu</button>
+        <h3>🧠 O que o app aprendeu com você</h3>
+        <div class="apr-como" aria-label="Como o app aprende">
+          <div class="apr-passo"><span class="apr-n">1</span><b>Você revisa</b><span>Em Revisar: <kbd>A</kbd> aprova, <kbd>R</kbd> rejeita, <kbd>E</kbd> ajusta o corte.</span></div>
+          <span class="apr-seta" aria-hidden="true">→</span>
+          <div class="apr-passo"><span class="apr-n">2</span><b>O app percebe</b><span>Ex.: “você aprovou 8 de 10 perseguições”.</span></div>
+          <span class="apr-seta" aria-hidden="true">→</span>
+          <div class="apr-passo"><span class="apr-n">3</span><b>Você decide</b><span>Clique em <b>Aplicar</b> se concordar. Nada muda sozinho.</span></div>
         </div>
+        <div class="apr-status" id="apr-status"></div>
+        <div class="aprendido-lista" data-aprendido></div>
+        <details class="apr-avancado">
+          <summary>Ajuste fino (avançado) — pesos de cada sinal</summary>
         <p class="dica" style="margin:0 0 12px">Peso de cada sinal na nota do trecho (0 = ignora · 1 = normal · 2 = dobro).</p>
         <div class="grade grade-4">
           <label>Peso: texto, gancho e palavras-gatilho <input name="selecao.pesos.texto" type="number" min="0" max="2" step="0.1"></label>
@@ -1041,6 +1056,8 @@
           <span class="dica">olha o que você aprova (A) e rejeita (R) e sugere pesos — você confere e salva</span>
         </div>
         <div id="aprender-caixa" class="ajuda" hidden></div>
+        <div class="linha-botoes"><button type="button" class="link perigo-link" data-esquecer>esquecer tudo o que aprendeu</button></div>
+        </details>
       </div>
   </section>
 

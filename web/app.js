@@ -3859,7 +3859,9 @@ const GUIAS = {
     ["#pj-tipos", "Tipos de momento", "Toque num tipo para mudar: ✗ não quero → ✓ quero → ⭐ quero muito. O app prioriza os ⭐."],
     ["#pj-gatilhos", "Palavras-gatilho", "Palavras que você fala jogando. Quando aparecem na sua fala, aquele trecho ganha ponto."],
     ["#pj-dur-presets", "Plataforma", "Escolha onde vai postar e o app usa a duração certa. Em ✏️ Personalizado você escolhe os segundos."],
-    ["#sec-aprendido", "Aprendido com você", "O que o app percebeu nas suas aprovações. Nada muda sozinho: você aplica se quiser."],
+    ['[data-campo-sug="nicho"]', "✨ Sugerir", "Clique em ✨ sugerir: o app procura na internet e as ideias aparecem logo embaixo. Clique numa ideia para pôr na caixa; clique de novo para tirar."],
+    [".apr-como", "O que o app aprendeu", "Você revisa (A/R/E) → o app percebe padrões → você clica em Aplicar se concordar. Nada muda sozinho."],
+    ["#apr-status", "Quanto já aprendeu", "Quantos cortes você já decidiu. Com 5 ou mais, as primeiras dicas aparecem aqui embaixo."],
     [".rodape-form .primario", "Salvar", "Mexeu em algo? Clique em Salvar configurações."],
     ["#btn-excluir-canal", "Excluir canal", "Apaga só as configurações deste canal (pede confirmação). Os Shorts continuam na pasta."],
   ] },
@@ -4136,103 +4138,142 @@ function alternarItem(nome, item, hashtags) {
   l = temItem(l, item) ? l.filter((y) => y.toLowerCase() !== item.toLowerCase()) : l.concat(item);
   gravarLista(nome, l, hashtags);
 }
-function renderTom() {
-  const l = listaDoCampo("canal.tom");
-  $("#tom-chips").innerHTML = TONS.map((t) => `<button type="button" class="chip-sug${temItem(l, t) ? " on" : ""}" data-tom="${escapa(t)}">${escapa(t)}</button>`).join("")
-    + `<button type="button" class="chip-sug" data-tom-outro>✏️ outro…</button>`;
-}
-$("#tom-chips").addEventListener("click", (e) => {
-  e.preventDefault();
-  const b = e.target.closest("button");
-  if (!b) return;
-  if (b.hasAttribute("data-tom-outro")) { const i = campoF("canal.tom"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); return; }
-  alternarItem("canal.tom", b.dataset.tom); renderTom();
-});
-campoF("canal.tom").addEventListener("input", renderTom);
+function renderTom() { renderPainelSug("tom"); }
 
-/* ── Meu canal: sugestões da internet por jogo ── */
+/* ── Meu canal: "✨ sugerir" — as ideias aparecem embaixo de cada campo ── */
+// frase: o campo guarda UMA frase (clicar troca); lista: o campo guarda vários itens (clicar põe/tira)
 const SUG_CAMPOS = {
-  nicho: { campo: "canal.nicho", rotulo: "Nicho" }, publico: { campo: "canal.publico", rotulo: "Público" },
-  tom: { campo: "canal.tom", rotulo: "Tom" }, temas: { campo: "canal.temas", rotulo: "Temas recorrentes" },
-  hashtags: { campo: "canal.hashtags", rotulo: "Hashtags", hashtags: true }, palavras: { campo: "canal.palavrasOuro", rotulo: "Palavras de ouro" },
+  nicho: { campo: "canal.nicho", rotulo: "Nicho", frase: true },
+  publico: { campo: "canal.publico", rotulo: "Público", frase: true },
+  tom: { campo: "canal.tom", rotulo: "Tom", rapidos: TONS },
+  linguagem: { campo: "canal.linguagem", rotulo: "Linguagem" },
+  temas: { campo: "canal.temas", rotulo: "Temas recorrentes" },
+  hashtags: { campo: "canal.hashtags", rotulo: "Hashtags", hashtags: true },
+  palavras: { campo: "canal.palavrasOuro", rotulo: "Palavras de ouro" },
 };
-let sugCanal = {};   // {campo: [..]} do jogo atual
+let sugCanal = {};        // {campo: [..]} do jogo atual
 let sugJogo = "";
+const sugMin = {};        // painéis minimizados
+const sugInfo = {};       // {campo: "texto de status"}
 function nomeJogoAtual() {
   if (typeof perfilJogo !== "undefined" && perfilJogo && perfilJogo.nome) return perfilJogo.nome;
   const sel = $("#sel-jogo");
   return sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.trim() : "";
 }
-function renderSugCanal() {
-  const caixa = $("#sug-campos");
-  const blocos = Object.entries(sugCanal).filter(([, l]) => l && l.length).map(([k, l]) => {
-    const d = SUG_CAMPOS[k];
-    const atual = listaDoCampo(d.campo, d.hashtags);
-    const chips = l.map((x) => `<button type="button" class="chip-sug${temItem(atual, x) ? " on" : ""}" data-sug-campo="${k}" data-sug="${escapa(x)}">${escapa(x)}</button>`).join("");
-    return `<div class="sug-bloco"><div class="sug-cab"><b>${d.rotulo}</b><span class="respiro"></span>
-      <button type="button" class="link" data-sug-todas="${k}">usar todas</button>
-      <button type="button" class="link" data-sug-tirar="${k}">retirar todas</button></div>
-      <div class="chips-sug">${chips}</div></div>`;
-  });
-  caixa.innerHTML = blocos.join("");
+// vírgula e ponto e vírgula separam os itens no campo: dentro de um item viram espaço (senão o item "quebra")
+const limparItem = (x, d) => d.frase ? String(x).trim() : String(x).replace(/[,;]+/g, " ").replace(/\s+/g, " ").trim();
+function itensSug(k) {
+  const d = SUG_CAMPOS[k];
+  const l = (sugCanal[k] || []).map((x) => limparItem(x, d));
+  (d.rapidos || []).forEach((x) => { if (!temItem(l, x)) l.push(x); });
+  return l;
 }
-async function buscarSugestoes(campos, novo) {
+function estaNoCampo(k, x) {
+  const d = SUG_CAMPOS[k];
+  if (d.frase) return String(campoF(d.campo).value || "").trim().toLowerCase() === x.toLowerCase();
+  return temItem(listaDoCampo(d.campo, d.hashtags), x);
+}
+function renderPainelSug(k) {
+  const painel = document.querySelector(`[data-painel="${k}"]`);
+  if (!painel) return;
+  const d = SUG_CAMPOS[k];
+  const l = itensSug(k);
+  if (!l.length && !sugInfo[k]) { painel.hidden = true; return; }
+  painel.hidden = false;
+  const min = !!sugMin[k];
+  const usados = l.filter((x) => estaNoCampo(k, x)).length;
+  painel.classList.toggle("minimizado", min);
+  painel.innerHTML = `<div class="sug-cab">
+      <button type="button" class="sug-min" data-sug-min="${k}" aria-expanded="${!min}">${min ? "▸" : "▾"} Sugestões${sugJogo ? " · " + escapa(sugJogo) : ""}
+        <span class="sug-cont">${usados ? `${usados} na caixa` : ""}</span></button>
+      <span class="respiro"></span>
+      ${min || d.frase || !l.length ? "" : `<button type="button" class="link" data-sug-todas="${k}">usar todas</button>
+        <button type="button" class="link" data-sug-tirar="${k}">retirar todas</button>`}
+      ${sugCanal[k] ? `<button type="button" class="link" data-sug-novo="${k}" title="pesquisar de novo na internet">↻</button>` : ""}
+    </div>
+    ${min ? "" : `${sugInfo[k] ? `<p class="sug-info">${sugInfo[k]}</p>` : ""}
+      ${d.frase && l.length ? '<p class="sug-info">Clique em uma para usar (troca o que está escrito).</p>' : ""}
+      <div class="chips-sug">${l.map((x) => {
+        const on = estaNoCampo(k, x);
+        return `<button type="button" class="chip-sug${on ? " on" : ""}" aria-pressed="${on}" data-sug-campo="${k}" data-sug="${escapa(x)}">${on ? "✓ " : ""}${escapa(x)}</button>`;
+      }).join("")}</div>`}`;
+}
+function renderSugCanal() { Object.keys(SUG_CAMPOS).forEach(renderPainelSug); }
+
+async function buscarSugestoes(k, novo, botao) {
   const jogo = nomeJogoAtual();
-  if (!jogo) return toast("Escolha o jogo atual primeiro.");
-  $("#sug-status").textContent = `🔎 pesquisando o que funciona em Shorts de ${jogo}… (pode levar 1–3 min)`;
-  $("#sug-buscar").disabled = true;
-  const r = await post("/api/canal/sugestoes", { jogo, campos, novo: !!novo }).catch(() => ({ erro: "o app não respondeu" }));
-  $("#sug-buscar").disabled = false;
-  if (r.erro) { $("#sug-status").textContent = "⚠ " + r.erro; return; }
-  if (sugJogo !== jogo) sugCanal = {};
-  sugJogo = jogo;
-  Object.assign(sugCanal, r.sugestoes || {});
-  const n = Object.values(r.sugestoes || {}).reduce((a, l) => a + l.length, 0);
-  $("#sug-status").innerHTML = !n ? "⚠ a IA não devolveu sugestões — tente de novo"
-    : r.internet === false ? `⚠ <b>sem internet</b>: ${n} sugestões vieram só da IA, sem pesquisa — confira antes de usar`
-    : `✅ ${n} sugestões para ${escapa(jogo)}${r.cache ? " (guardadas da última busca)" : " (pesquisadas agora)"}`;
-  $("#sug-novo").hidden = !n;
-  renderSugCanal();
+  if (!jogo) return toast("Escolha o perfil de jogo primeiro (no topo desta tela).");
+  if (sugJogo !== jogo) { sugCanal = {}; sugJogo = jogo; }
+  if (botao) { botao.disabled = true; botao.classList.add("carregando"); botao.querySelector(".ms-txt").textContent = "procurando…"; }
+  sugMin[k] = false;
+  sugInfo[k] = `<span class="spin" aria-hidden="true"></span> procurando na internet o que funciona em Shorts de <b>${escapa(jogo)}</b>… (até 1–2 min)`;
+  renderPainelSug(k);
+  const r = await post("/api/canal/sugestoes", { jogo, campos: [k], novo: !!novo }).catch(() => ({ erro: "o app não respondeu" }));
+  if (botao) { botao.disabled = false; botao.classList.remove("carregando"); botao.querySelector(".ms-txt").textContent = "sugerir"; }
+  if (r.erro) { sugInfo[k] = "⚠ " + escapa(r.erro); renderPainelSug(k); return; }
+  sugCanal[k] = (r.sugestoes || {})[k] || [];
+  sugInfo[k] = !sugCanal[k].length ? "⚠ a IA não devolveu sugestões — clique em ↻ para tentar de novo"
+    : r.internet === false ? "⚠ <b>sem internet</b>: vieram só do que a IA já sabe — confira antes de usar" : "";
+  renderPainelSug(k);
+  if (botao) { botao.classList.add("feito"); setTimeout(() => botao.classList.remove("feito"), 900); }
 }
-$("#sug-buscar").addEventListener("click", () => buscarSugestoes(Object.keys(SUG_CAMPOS), false));
-$("#sug-novo").addEventListener("click", () => buscarSugestoes(Object.keys(SUG_CAMPOS), true));
 document.querySelectorAll("[data-sugerir]").forEach((b) => b.addEventListener("click", (e) => {
   e.preventDefault();
-  buscarSugestoes([b.dataset.sugerir], false);
+  b.classList.remove("clicou"); void b.offsetWidth; b.classList.add("clicou");   // animação de confirmação do clique
+  buscarSugestoes(b.dataset.sugerir, false, b);
 }));
-$("#sug-campos").addEventListener("click", (e) => {
-  const b = e.target.closest("button");
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".sug-painel button");
   if (!b) return;
-  if (b.dataset.sug) { const d = SUG_CAMPOS[b.dataset.sugCampo]; alternarItem(d.campo, b.dataset.sug, d.hashtags); }
-  else if (b.dataset.sugTodas || b.dataset.sugTirar) {
-    const k = b.dataset.sugTodas || b.dataset.sugTirar, d = SUG_CAMPOS[k];
+  e.preventDefault();
+  if (b.dataset.sugMin) { sugMin[b.dataset.sugMin] = !sugMin[b.dataset.sugMin]; renderPainelSug(b.dataset.sugMin); return; }
+  if (b.dataset.sugNovo) { const k = b.dataset.sugNovo; buscarSugestoes(k, true, document.querySelector(`[data-sugerir="${k}"]`)); return; }
+  const k = b.dataset.sugCampo || b.dataset.sugTodas || b.dataset.sugTirar;
+  const d = SUG_CAMPOS[k];
+  if (!d) return;
+  if (b.dataset.sug) {
+    if (d.frase) { const el = campoF(d.campo); el.value = estaNoCampo(k, b.dataset.sug) ? "" : b.dataset.sug; marcarSujo(); }
+    else alternarItem(d.campo, b.dataset.sug, d.hashtags);
+  } else {
     let l = listaDoCampo(d.campo, d.hashtags);
-    if (b.dataset.sugTodas) sugCanal[k].forEach((x) => { if (!temItem(l, x)) l.push(x); });
-    else l = l.filter((y) => !temItem(sugCanal[k], y));
+    const sug = itensSug(k);
+    if (b.dataset.sugTodas) sug.forEach((x) => { if (!temItem(l, x)) l.push(x); });
+    else l = l.filter((y) => !temItem(sug, y));
     gravarLista(d.campo, l, d.hashtags);
   }
-  renderSugCanal(); renderTom();
+  renderPainelSug(k);
+  // mostra onde a sugestão foi parar: a caixa do campo pisca
+  const el = campoF(d.campo);
+  el.classList.remove("recebeu"); void el.offsetWidth; el.classList.add("recebeu");
 });
-Object.values(SUG_CAMPOS).forEach((d) => campoF(d.campo).addEventListener("input", renderSugCanal));
+// escreveu ou apagou à mão: os destaques acompanham
+Object.entries(SUG_CAMPOS).forEach(([k, d]) => campoF(d.campo).addEventListener("input", () => renderPainelSug(k)));
 // trocou o jogo: o Tom volta ao zero e as sugestões do jogo anterior somem
-$("#sel-jogo").addEventListener("change", async () => {
+document.addEventListener("perfil-trocado", () => {
   campoF("canal.tom").value = "";
-  renderTom();
-  sugCanal = {}; sugJogo = ""; renderSugCanal();
-  $("#sug-status").textContent = "jogo trocado: o Tom voltou ao zero — busque sugestões para o novo jogo";
-  $("#sug-novo").hidden = true;
+  sugCanal = {}; sugJogo = "";
+  Object.keys(sugInfo).forEach((k) => delete sugInfo[k]);
+  renderSugCanal();
 });
 
 /* ── Aprendido com você (Início + Meu canal) ── */
 async function renderAprendido() {
   const r = await getJson("/api/aprendizado/resumo").catch(() => null);
   const itens = (r && r.itens) || [];
+  const st = $("#apr-status");
+  if (st && r) {
+    const dec = r.decididos || 0, minimo = r.minimo || 5;
+    const pct = Math.min(100, Math.round((dec / minimo) * 100));
+    st.innerHTML = `<div><b>Você já decidiu ${dec} corte${dec === 1 ? "" : "s"}</b>
+      <span class="dica">· ${r.aprovados || 0} aprovados · ${r.rejeitados || 0} rejeitados · ${r.ajustes || 0} ajustes</span></div>
+      ${dec < minimo ? `<div class="apr-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${minimo}" aria-valuenow="${dec}"><i style="width:${Math.max(4, pct)}%"></i></div>` : ""}`;
+  }
   document.querySelectorAll("[data-aprendido]").forEach((el) => {
     el.innerHTML = itens.length ? itens.map((it, i) => `<div class="aprendido-item">
-        <svg class="ico" aria-hidden="true"><use href="#i-${escapa(it.icone || "brain")}"/></svg>
-        <div><div>${it.texto}</div><span class="dica">${escapa(it.detalhe || "")}</span></div>
-        ${it.aplicar ? `<button type="button" class="secundario mini-btn" data-aplicar="${i}">Aplicar</button>` : ""}
-      </div>`).join("") : `<p class="dica" style="margin:0">${escapa((r && r.motivo) || "Nada aprendido ainda.")}</p>`;
+        <div class="apr-percebi"><span class="apr-rot">O app percebeu</span><div>${it.texto}</div><span class="dica">${escapa(it.detalhe || "")}</span></div>
+        <div class="apr-muda"><span class="apr-rot">Se você aplicar</span><div>${escapa(it.muda || "")}</div></div>
+        ${it.aplicar ? `<button type="button" class="primario mini-btn" data-aplicar="${i}">Aplicar</button>` : '<span class="dica">só aviso</span>'}
+      </div>`).join("") : `<p class="apr-vazio">${escapa((r && r.motivo) || "Nada aprendido ainda.")}</p>`;
   });
   window._aprendidoItens = itens;
 }
@@ -4242,7 +4283,10 @@ document.addEventListener("click", async (e) => {
     const it = (window._aprendidoItens || [])[Number(b.dataset.aplicar)];
     if (!it || !it.aplicar) return;
     const a = it.aplicar;
-    if (a.duracao) {
+    if (a.tipo) {
+      const t = ((perfilJogo || {}).tipos || []).find((x) => x.id === a.tipo);
+      if (t) { t.nivel = a.nivel; renderTiposJogo(); await salvarPerfilJogo(true); toast(`“${t.rotulo}” agora é ${["✗ não quero", "✓ quero", "⭐ quero muito"][a.nivel]} ✅`); }
+    } else if (a.duracao) {
       $("#pj-dmin").value = a.duracao[0]; $("#pj-dmax").value = a.duracao[1];
       salvarPerfilJogo(true);
       toast(`Duração dos cortes deste jogo: ${a.duracao[0]}–${a.duracao[1]} s ✅`);

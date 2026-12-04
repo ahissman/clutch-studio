@@ -141,34 +141,76 @@ def resumo(cfg, base):
         dmin, dmax = int(round(q(0.25))), int(round(q(0.75)))
         if dmax - dmin < 6:
             dmin, dmax = max(5, dmin - 3), dmax + 3
-        itens.append({"icone": "brain", "texto": f"Prefere cortes de <b>{dmin} a {dmax} s</b>", "detalhe": f"em {len(durs)} aprovados",
+        itens.append({"icone": "brain", "texto": f"Os cortes que você aprova têm entre <b>{dmin} e {dmax} segundos</b>",
+                      "detalhe": f"olhei {len(durs)} cortes aprovados",
+                      "muda": f"os próximos cortes deste jogo vão ter {dmin} a {dmax} s",
                       "aplicar": {"duracao": [dmin, dmax]}})
     aj = [e for e in eventos if e.get("acao") == "ajuste"]
     if len(aj) >= 3:
         di = sum(float(e.get("inicioDelta") or 0) for e in aj) / len(aj)
         df = sum(float(e.get("fimDelta") or 0) for e in aj) / len(aj)
         if abs(di) >= 0.5:
-            itens.append({"icone": "cut", "texto": f"Começa o corte <b>{abs(di):.1f} s {'mais tarde' if di > 0 else 'mais cedo'}</b> que o app",
-                          "detalhe": f"em {len(aj)} ajustes" + (" · menos contexto antes do pico" if di > 0 else " · mais contexto antes do pico"),
+            itens.append({"icone": "cut", "texto": f"Quando ajusta, você puxa o começo <b>{abs(di):.1f} s {'para frente' if di > 0 else 'para trás'}</b>",
+                          "detalhe": f"em {len(aj)} ajustes (E)",
+                          "muda": "o corte vai começar " + ("mais perto do momento forte (menos espera)" if di > 0 else "um pouco antes, para dar contexto"),
                           "aplicar": {"contextoAcao": round(max(1.0, min(5.0, float((cfg.get('selecao') or {}).get('contextoAcao') or 2.5) - di)), 1)}})
         if abs(df) >= 0.5:
-            itens.append({"icone": "cut", "texto": f"{'Estica' if df > 0 else 'Encurta'} o fim em <b>{abs(df):.1f} s</b>",
-                          "detalhe": f"em {len(aj)} ajustes", "aplicar": None})
+            itens.append({"icone": "cut", "texto": f"Você costuma <b>{'esticar' if df > 0 else 'encurtar'} o final em {abs(df):.1f} s</b>",
+                          "detalhe": f"em {len(aj)} ajustes (E)", "muda": "por enquanto é só um aviso", "aplicar": None})
     lays = [e.get("layout") for e in eventos if e.get("acao") == "layout" and e.get("layout")]
     if len(lays) >= 3:
         top = max(set(lays), key=lays.count)
         if lays.count(top) / len(lays) >= 0.5:
-            itens.append({"icone": "film", "texto": f"Escolhe o layout <b>{LAYOUT_ROTULO.get(top, top)}</b>",
-                          "detalhe": f"{lays.count(top)} de {len(lays)} vezes que trocou", "aplicar": None})
+            itens.append({"icone": "film", "texto": f"Você quase sempre troca para o layout <b>{LAYOUT_ROTULO.get(top, top)}</b>",
+                          "detalhe": f"{lays.count(top)} de {len(lays)} vezes que trocou", "muda": "por enquanto é só um aviso",
+                          "aplicar": None})
+    itens += _por_tipo(cfg, ultima.values())
     if sug.get("ok"):
         mud = [g for g in sug["grupos"] if g["sugerido"] != g["atual"]]
         if mud:
             g = max(mud, key=lambda x: abs(x["sugerido"] - x["atual"]))
-            itens.append({"icone": "eye", "texto": f"Aprova mais com <b>{g['rotulo']}</b>" if g["sugerido"] > g["atual"]
-                          else f"<b>{g['rotulo']}</b> pesa menos para você",
-                          "detalhe": f"peso {g['atual']:.1f} → {g['sugerido']:.1f} sugerido", "aplicar": {"pesos": sug["sugerido"]}})
+            mais = g["sugerido"] > g["atual"]
+            itens.append({"icone": "eye", "texto": (f"Você aprova mais cortes com <b>{g['rotulo']}</b>" if mais
+                                                    else f"Cortes com <b>{g['rotulo']}</b> você costuma rejeitar"),
+                          "detalhe": f"comparei {sug['aprovados']} aprovados com {sug['rejeitados']} rejeitados",
+                          "muda": f"o app vai dar {'mais' if mais else 'menos'} valor a isso na hora de escolher os trechos",
+                          "aplicar": {"pesos": sug["sugerido"]}})
+    decididos = len(ultima)
     return {"itens": itens, "aprovados": sug["aprovados"], "rejeitados": sug["rejeitados"], "ajustes": sug["ajustes"],
-            "motivo": "" if itens else "Ainda é pouco: aprove (A), rejeite (R) e ajuste (E) alguns cortes que o app começa a aprender o seu gosto."}
+            "decididos": decididos, "minimo": MINIMO_DECISOES,
+            "motivo": "" if itens else (f"Faltam {max(0, MINIMO_DECISOES - decididos)} decisões para o app começar a perceber o seu gosto."
+                                        if decididos < MINIMO_DECISOES else
+                                        "Ainda não apareceu nenhum padrão claro — continue revisando.")}
+
+
+MINIMO_DECISOES = 5
+MINIMO_POR_TIPO = 3
+
+
+def _por_tipo(cfg, decisoes):
+    """'Você aprovou 8 de 10 perseguições' → sugere ⭐; 'rejeitou 5 de 6 bugs' → sugere ✗ (perfil do jogo)."""
+    from . import perfis
+    try:
+        perfil = perfis.carregar(((cfg or {}).get("canal") or {}).get("jogo"))
+    except Exception:
+        return []
+    saida = []
+    for t in perfil.get("tipos") or []:
+        ds = [e for e in decisoes if e.get("tipo") == t["id"]]
+        if len(ds) < MINIMO_POR_TIPO:
+            continue
+        ok = sum(1 for e in ds if e["acao"] == "aprovado")
+        taxa = ok / len(ds)
+        plural = t["rotulo"]
+        if taxa >= 0.75 and t["nivel"] < 2:
+            saida.append({"icone": "brain", "texto": f"Você aprovou <b>{ok} de {len(ds)}</b> cortes de {t['emoji']} {plural}",
+                          "detalhe": f"no perfil {perfil['nome']}", "muda": f"“{plural}” vira ⭐ (o app procura mais disso)",
+                          "aplicar": {"tipo": t["id"], "nivel": 2}})
+        elif taxa <= 0.25 and t["nivel"] > 0:
+            saida.append({"icone": "brain", "texto": f"Você rejeitou <b>{len(ds) - ok} de {len(ds)}</b> cortes de {t['emoji']} {plural}",
+                          "detalhe": f"no perfil {perfil['nome']}", "muda": f"“{plural}” vira ✗ (o app quase não escolhe mais isso)",
+                          "aplicar": {"tipo": t["id"], "nivel": 0}})
+    return saida
 
 
 def esquecer(base):

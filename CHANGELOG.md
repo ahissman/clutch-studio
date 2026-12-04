@@ -3,6 +3,13 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Etapa 4 do redesenho — botões "Sugerir" e "O que o app aprendeu" (2026-12-04)
+- Cada campo (Nicho, Público, Tom, Linguagem, Temas, Hashtags, Palavras de ouro) tem o seu **✨ sugerir**; as ideias aparecem **logo embaixo do campo** (saiu a caixa de sugestões lá do fim da página).
+- Clicar numa ideia põe na caixa (fica verde com ✓ e a caixa pisca); clicar de novo tira. Nicho e Público são "escolha 1" (troca o texto). "usar todas" e "retirar todas" funcionam; escrever ou apagar à mão também acende/apaga as ideias.
+- Bug corrigido: ideias com vírgula dentro (ex.: "jogadas, mortes e sustos") quebravam em pedaços na caixa e por isso o "retirar" não achava. Agora a vírgula dentro de uma ideia vira espaço e a IA é pedida para não usar vírgula.
+- "procurando…" com ícone girando no botão e no painel; botão fica laranja no hover, faz um "clique" animado e fica verde quando chega; cada painel minimiza (▾/▸) e tem ↻ para buscar de novo. Linguagem ganhou sugestões. O Tom mostra os tons rápidos no mesmo painel.
+- **O que o app aprendeu com você**: explicação em 3 passos animados (você revisa → o app percebe → você decide), contador de decisões com barra até as primeiras dicas, e cada dica mostra "O app percebeu" × "Se você aplicar". Dica nova por tipo de momento ("você rejeitou 3 de 3 sustos" → vira ✗ no perfil). Os pesos técnicos foram para "Ajuste fino (avançado)".
+
 ## Etapa 3 do redesenho — perfis de jogo (2026-12-04)
 - Os perfis agora ficam em `C:\Users\Public\GameClipStudio\perfis` (fora da pasta do app): atualizações não apagam nem sobrescrevem. Na primeira vez, os perfis da pasta antiga `perfis/` do app são copiados para lá com as suas edições.
 - **＋ Novo perfil**: digita só o nome do jogo → o app busca na internet (Claude com busca; sem ele, a IA local) → mostra "Achei: X (ano) · gênero — é esse?" → cria o perfil com palavras-gatilho, tipos de momento e duração do próprio jogo. Sem internet: "Criar sem a internet".

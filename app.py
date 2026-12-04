@@ -656,7 +656,8 @@ def _listar_arquivos(pasta, tipo="video"):
 
 # ─────────── Overhaul 6: sugestões do Meu canal (nicho, tom, hashtags, palavras de ouro) para um jogo ───────────
 CAMPOS_SUGESTAO = {"nicho": "nichos/ângulos de canal (frases curtas)", "publico": "públicos (quem assiste)",
-                   "tom": "tons de voz (1–3 palavras cada)", "temas": "temas recorrentes de cortes que funcionam",
+                   "tom": "tons de voz (1–3 palavras cada)", "linguagem": "jeitos de falar/linguagem (1–3 palavras cada)",
+                   "temas": "temas recorrentes de cortes que funcionam",
                    "hashtags": "hashtags (com #, sem espaço, misture grandes e de nicho)",
                    "palavras": "palavras que valem ouro em títulos e buscas (termos que o público procura)"}
 
@@ -683,6 +684,7 @@ def _sugestoes_canal(corpo):
     sistema = ("Você é um estrategista de canais de cortes de gameplay (YouTube Shorts, TikTok e Reels) no Brasil. "
                "Pesquise na internet o que está funcionando AGORA em vídeos curtos do jogo pedido (títulos, hashtags, "
                "termos buscados, estilos de canais que crescem) e devolva SUGESTÕES curtas em português do Brasil. "
+               "Cada item é curto e NÃO tem vírgula nem ponto e vírgula dentro (eles separam os itens). "
                "Responda só com JSON.")
     pedidos = "\n".join(f'- "{c}": lista de 6 a 10 {CAMPOS_SUGESTAO[c]}' for c in campos)
     usuario = (f"Jogo: {jogo}\nIdioma do canal: {cfg['canal'].get('idioma') or 'pt'}\n\n"
