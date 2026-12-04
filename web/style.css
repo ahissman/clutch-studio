@@ -999,3 +999,42 @@ input, textarea { caret-color: var(--accent); }
 .emo-ex b { display: inline-block; width: 50px; color: var(--text); font-weight: 600; }
 @media (max-width: 1100px) { .leg-grade { grid-template-columns: 1fr; } .celular { position: static; } .tela9 { margin: 0 auto; } }
 @media (max-width: 700px) { .plats, .leg-presets { grid-template-columns: 1fr 1fr; } }
+
+/* ═══════════════ Overhaul Etapa 5: assistente e tutorial ═══════════════ */
+.largo { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.coach { background: var(--elev); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 12px; margin-bottom: 10px; }
+.coach strong { display: block; font-size: 13px; }
+.coach p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
+.barrinha { height: 5px; background: var(--border); border-radius: 9px; overflow: hidden; margin: 10px 0; }
+.barrinha i { display: block; height: 100%; width: 6%; background: var(--accent); border-radius: 9px; transition: width .4s var(--ease-out); }
+.gaveta { position: fixed; right: 18px; bottom: 18px; width: 340px; max-height: calc(100vh - 36px); overflow: auto; z-index: 40;
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-elev);
+  animation: sobe .3s var(--ease-out) both; }
+@keyframes sobe { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.gaveta header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border); color: var(--accent); }
+.gaveta header b { font-family: var(--font-display); font-size: 19px; color: var(--text); }
+.gaveta header .voltar { margin-left: auto; width: 32px; height: 32px; font-size: 13px; }
+.gaveta ol { list-style: none; margin: 0; padding: 8px 10px 12px; }
+.gaveta li { display: flex; gap: 10px; padding: 9px 6px; border-radius: 8px; align-items: flex-start; }
+.gaveta li .n { width: 22px; height: 22px; border-radius: 50%; background: var(--elev); display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; }
+.gaveta li.feito .n { background: var(--success); color: #06210f; }
+.gaveta li.agora { background: rgba(200, 240, 49, .10); }
+.gaveta li.agora .n { background: var(--accent); color: var(--accent-ink); }
+.gaveta li b { display: block; font-size: 13.5px; }
+.gaveta li span { color: var(--muted); font-size: 12.5px; }
+.mini-btn { padding: 5px 12px; font-size: 12px; margin-top: 6px; box-shadow: none; }
+.holofote { position: fixed; z-index: 35; pointer-events: none; border-radius: 12px;
+  box-shadow: 0 0 0 3px var(--accent), 0 0 0 9999px rgba(5, 6, 8, .62); transition: all .35s var(--ease-out); }
+.fundo-tut { position: fixed; inset: 0; z-index: 60; background: rgba(5, 6, 8, .72); display: grid; place-items: center; animation: cross-fade .25s both; }
+.tut { width: 540px; max-width: calc(100vw - 40px); background: var(--card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow-elev); }
+.tut-arte { height: 170px; position: relative; display: grid; place-items: center;
+  background: radial-gradient(70% 90% at 30% 20%, rgba(200,240,49,.30), transparent 60%), radial-gradient(60% 80% at 85% 90%, rgba(255,107,74,.28), transparent 60%), #13161a; }
+.tut-icone { font-size: 64px; filter: drop-shadow(0 6px 18px rgba(0,0,0,.5)); }
+.tut-etq { position: absolute; left: 24px; bottom: 12px; font-family: var(--font-display); font-size: 15px; color: var(--accent); }
+.tut-corpo { padding: 8px 24px 18px; }
+.tut-corpo h3 { font-size: 26px; margin: 4px 0 8px; }
+.tut-corpo p { color: #cfd3d9; margin: 0; }
+.tut footer { display: flex; align-items: center; gap: 10px; padding: 14px 24px; border-top: 1px solid var(--border); }
+.bolinhas { display: flex; gap: 6px; margin-right: auto; }
+.bolinhas i { width: 8px; height: 8px; border-radius: 50%; background: var(--border); transition: all .2s; }
+.bolinhas i.on { background: var(--accent); width: 20px; border-radius: 9px; }

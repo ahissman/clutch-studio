@@ -3280,3 +3280,103 @@ F().addEventListener("change", (e) => {
 });
 setInterval(() => { if (abaAtual === "novo" && passoNovo === 4) { previaPalavra = (previaPalavra + 1) % FRASE_PREVIA.length; desenharLegenda(); } }, 650);
 document.addEventListener("aba", (e) => { if (e.detail === "novo") { renderPlats(); renderPresetCards(); desenharLegenda(); } });
+
+/* ═══════════════ Overhaul Etapa 5: assistente "Me guia" (ilumina o próximo passo) e tutorial ═══════════════ */
+// [título, explicação, área, passo do Novo vídeo (0 = não é passo), seletor do que iluminar]
+const ASSIST = [
+  ["Deixe o PC pronto", "Primeiros passos: ferramentas e perfil do canal.", "inicio", 0, "#passos"],
+  ["Escolha o vídeo", "Gravação do OBS (arquivo) ou link.", "novo", 1, '#aba-novo .passo-p[data-p="1"]'],
+  ["Como escolher os trechos", "Você revisa antes (recomendado) ou automático.", "novo", 2, '#aba-novo .passo-p[data-p="2"]'],
+  ["Plataforma e cortes", "Marque onde vai postar e use a duração sugerida.", "novo", 3, "#plat-bloco"],
+  ["Escolha a legenda", "Veja no celular como fica.", "novo", 4, "#leg-presets"],
+  ["Música e publicação", "Pode deixar no padrão.", "novo", 5, '#aba-novo .passo-p[data-p="5"]'],
+  ["Corte!", "Confira o resumo e clique em Cortar.", "novo", 6, "#sec-pronto"],
+  ["Revise os momentos", "A aprova, R rejeita, E ajusta.", "candidatos", 0, "#cand-grade"],
+  ["Poste", "Abra a pasta pronta para postar.", "historico", 0, "#hist-lista"],
+];
+function assistAtual() {
+  const pronto = !!((configAtual || {}).pronto);
+  const temRevisao = !$("#cand-badge").hidden;
+  if (!pronto && abaAtual !== "novo") return 0;
+  if (abaAtual === "novo") return passoNovo;   // passos 1–6 = itens 1–6
+  if (abaAtual === "candidatos" || temRevisao) return 7;
+  if (abaAtual === "historico") return 8;
+  return 1;
+}
+function montarAssist() {
+  const atual = assistAtual();
+  $("#lista-assist").innerHTML = ASSIST.map((a, i) => {
+    const feito = i < atual, agora = i === atual;
+    return `<li class="${feito ? "feito" : ""} ${agora ? "agora" : ""}"><span class="n">${feito ? "✓" : i + 1}</span>
+      <div><b>${escapa(a[0])}</b><span>${escapa(a[1])}</span>${agora ? `<br><button type="button" class="primario mini-btn" data-mostra="${i}">Me mostra</button>` : ""}</div></li>`;
+  }).join("");
+  const pct = Math.round((atual / (ASSIST.length - 1)) * 100);
+  $("#coach-barra").style.width = Math.max(6, pct) + "%";
+  $("#coach-txt").textContent = `Agora: ${ASSIST[atual][0]}.`;
+}
+$("#abrir-assistente").addEventListener("click", () => { $("#gaveta").hidden = false; montarAssist(); });
+$("#fechar-gaveta").addEventListener("click", () => { $("#gaveta").hidden = true; tirarRealce(); });
+$("#lista-assist").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-mostra]");
+  if (!b) return;
+  const a = ASSIST[Number(b.dataset.mostra)];
+  irParaAba(a[2]);
+  if (a[3]) irPassoNovo(a[3]);
+  setTimeout(() => realce($(a[4]) || $("#aba-" + a[2])), 350);
+});
+let realcado = null, holo = null;
+function posHolo() {
+  if (!realcado || !holo) return;
+  const r = realcado.getBoundingClientRect();
+  Object.assign(holo.style, { left: (r.left - 6) + "px", top: (r.top - 6) + "px", width: (r.width + 12) + "px", height: (r.height + 12) + "px" });
+}
+function realce(el) {
+  tirarRealce();
+  if (!el) return;
+  realcado = el;
+  holo = document.createElement("div");
+  holo.className = "holofote";
+  document.body.appendChild(holo);
+  el.scrollIntoView({ block: "center", behavior: "smooth" });
+  posHolo();
+  setTimeout(posHolo, 450);
+}
+function tirarRealce() { if (holo) holo.remove(); holo = null; realcado = null; }
+window.addEventListener("scroll", posHolo, { passive: true });
+window.addEventListener("resize", posHolo);
+document.addEventListener("mousedown", (e) => {
+  if (realcado && !e.target.closest(".gaveta") && !realcado.contains(e.target)) tirarRealce();
+});
+document.addEventListener("aba", () => { tirarRealce(); if (!$("#gaveta").hidden) montarAssist(); else setTimeout(montarAssist, 50); });
+
+const TUT = [
+  ["🎮", "Bem-vindo ao Clutch Studio", "Você grava jogando. O app acha os melhores lances, corta em pé (9:16), põe legenda e música, e deixa tudo pronto para postar."],
+  ["🧭", "Novo vídeo, em 6 passos", "Vídeo → Trechos → Cortes → Legenda → Música → Publicação. Pode parar no meio: vira rascunho e continua depois, no Início."],
+  ["✅", "Você decide o que vai ao ar", "Em Revisar: A aprova, R rejeita, E ajusta, as setas ← → passam. Só sai o que você aprovou."],
+  ["🧠", "Ele aprende com você", "Cada decisão vira dica em Meu canal → \"Aprendido com você\". Nada muda sozinho: você confere e aplica."],
+  ["✨", "Travou? Chame o Assistente", "O botão \"Me guia\" mostra o próximo passo e ilumina onde clicar. Este tutorial fica sempre no botão Tutorial."],
+];
+let tutI = 0;
+function tut() {
+  const t = TUT[tutI];
+  $("#tut-etq").textContent = `${tutI + 1} de ${TUT.length}`;
+  $("#tut-icone").textContent = t[0];
+  $("#tut-t").textContent = t[1];
+  $("#tut-p").textContent = t[2];
+  $("#tut-b").innerHTML = TUT.map((_, i) => `<i class="${i === tutI ? "on" : ""}"></i>`).join("");
+  $("#tut-prox").textContent = tutI === TUT.length - 1 ? "Começar" : "Próximo";
+}
+function abrirTutorial() { tutI = 0; tut(); $("#tutorial").hidden = false; $("#tut-prox").focus(); }
+function fecharTut() { $("#tutorial").hidden = true; localStorage.setItem("clutch.tutorialVisto", "1"); }
+$("#abrir-tutorial").addEventListener("click", abrirTutorial);
+$("#tut-prox").addEventListener("click", () => { if (tutI < TUT.length - 1) { tutI++; tut(); } else fecharTut(); });
+$("#tut-pular").addEventListener("click", fecharTut);
+$("#tutorial").addEventListener("click", (e) => { if (e.target.id === "tutorial") fecharTut(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { if (!$("#tutorial").hidden) fecharTut(); $("#gaveta").hidden = true; tirarRealce(); }
+  if (!$("#tutorial").hidden && e.key === "ArrowRight") $("#tut-prox").click();
+});
+// primeira vez que abre um canal: mostra o tutorial sozinho
+document.addEventListener("aba", () => {
+  if (!localStorage.getItem("clutch.tutorialVisto") && !$("#tela-canal").hidden) { localStorage.setItem("clutch.tutorialVisto", "1"); setTimeout(abrirTutorial, 400); }
+});

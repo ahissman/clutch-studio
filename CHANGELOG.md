@@ -3,6 +3,12 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 🟢 Overhaul 5: Tutorial e Assistente "Me guia"
+- **Tutorial** de 5 telas (botão no pé da barra lateral). Abre sozinho na primeira vez que você entra num canal;
+  ← → e Esc funcionam.
+- **Assistente "Me guia"**: lista os 9 passos do vídeo até o Short postado, marca o que já foi feito e, em
+  **Me mostra**, leva até a tela certa e **ilumina** onde clicar (o resto escurece). A barrinha mostra o progresso.
+
 ## 🟢 Overhaul 4: legenda com prévia ao vivo, zonas seguras e inglês
 - **Passo 3 · Para qual plataforma?** YouTube Shorts (ideal 20–45 s, aceita até 3 min), TikTok (20–35 s, até 10 min),
   Instagram Reels (15–30 s; acima de 3 min não é recomendado). Com várias marcadas, sugere o tempo que serve para
