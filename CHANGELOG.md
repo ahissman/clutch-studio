@@ -3,6 +3,22 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 🟢 Overhaul 8: checagem do sistema, armazenamento e erros em linguagem simples
+
+- **Chip "sistema" no topo** (verde ✔ / amarelo ⚠ / vermelho ✖): leva a **Programa › Checagem do sistema**, que mostra
+  FFmpeg, Python do motor, yt-dlp, modelo de rosto, Whisper (se a transcrição é no PC), placa de vídeo (NVENC), as duas
+  IAs, espaço em disco e se a pasta de trabalho aceita gravação — cada item vermelho tem o conserto (Instalar
+  automaticamente, Ligar o Ollama, Abrir Transcrição e IA, Ver armazenamento). Rechecado a cada 3 minutos.
+- **Programa › Armazenamento**: espaço livre do disco, quanto a pasta de trabalho ocupa (Shorts prontos x temporários),
+  lista por execução e **Limpar temporários** (2 cliques). Só limpa execuções **concluídas**: Shorts prontos,
+  miniaturas, textos, projetos aguardando revisão e execuções que dá para continuar nunca são tocados.
+- **Erro em linguagem simples**: quando uma execução falha, o Início mostra um cartão com o que houve (vídeo privado,
+  sem internet, disco cheio, cookies, arquivo corrompido, Ollama desligado, falta de memória…) e o que fazer; o texto
+  técnico fica em "detalhe técnico". Erros inesperados das rotas também viram frase simples no aviso.
+- Novos: `studio/sistema.py`, `studio/erros.py`; rotas `/api/sistema/checar`, `/api/armazenamento`,
+  `/api/armazenamento/limpar`; `estado.erro`.
+- Ideias tiradas só da documentação pública do NeonClipping (sem código).
+
 ## 🟢 Overhaul 7: teste completo + correção da legenda invisível
 
 - Teste de ponta a ponta numa pasta isolada (vídeo de teste por hardlink): 22 candidatos, IA de visão e ranking,

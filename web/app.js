@@ -825,6 +825,7 @@ $("#btn-revisar").addEventListener("click", () => abrirCandidatos(retomavel && r
 
 function aplicarExecucao(exec) {
   execAtual = exec;
+  renderErroSimples(exec);
   renderFluxo(exec);
   renderResumo(exec);
   renderLog(exec);
@@ -1620,6 +1621,154 @@ function renderDeps() {
   });
 }
 
+/* ═══════════════ Overhaul 8: checagem do sistema · armazenamento · erro simples ═══════════════ */
+let sistemaAtual = null;
+
+function formataBytes(b) {
+  b = Number(b) || 0;
+  if (b >= 1e9) return (b / 1e9).toFixed(1).replace(".", ",") + " GB";
+  if (b >= 1e6) return Math.round(b / 1e6) + " MB";
+  return Math.round(b / 1e3) + " KB";
+}
+
+function renderErroSimples(exec) {
+  const card = $("#erro-simples");
+  if (!card) return;
+  const e = exec && exec.status === "erro" ? exec.erro : null;
+  card.hidden = !e;
+  if (!e) return;
+  $("#erro-simples-titulo").textContent = "⚠ " + e.titulo;
+  $("#erro-simples-fazer").textContent = e.fazer;
+  $("#erro-simples-tecnico").textContent = e.tecnico || "";
+}
+
+async function carregarSistema() {
+  const r = await getJson("/api/sistema/checar").catch(() => null);
+  if (!r) return;
+  sistemaAtual = r;
+  renderSistema();
+}
+
+function renderSistema() {
+  const r = sistemaAtual;
+  if (!r) return;
+  const chip = $("#sistema-chip");
+  const { erro, aviso } = r.resumo || {};
+  chip.className = "chip sistema-chip " + (erro ? "erro" : aviso ? "warn" : "ok");
+  chip.textContent = erro ? `✖ sistema: ${erro} problema${erro > 1 ? "s" : ""}`
+                   : aviso ? `⚠ sistema: ${aviso} aviso${aviso > 1 ? "s" : ""}` : "✔ sistema ok";
+  const ul = $("#sistema-lista");
+  ul.innerHTML = "";
+  (r.itens || []).forEach((i) => {
+    const li = document.createElement("li");
+    li.className = "sistema-item " + i.estado;
+    const icone = i.estado === "ok" ? "✔" : i.estado === "aviso" ? "⚠" : "✖";
+    let conserto = "";
+    if (i.conserto && i.conserto.acao)
+      conserto = `<button type="button" class="mini" data-consertar="${escapa(i.conserto.acao)}">${escapa(i.conserto.rotulo)}</button>`;
+    else if (i.conserto && i.conserto.texto)
+      conserto = `<span class="sistema-fazer">${escapa(i.conserto.texto)}</span>`;
+    li.innerHTML = `<span class="sistema-ico" aria-hidden="true">${icone}</span>
+      <span class="sistema-txt"><b>${escapa(i.nome)}</b><small>${escapa(i.detalhe)}</small></span>${conserto}`;
+    ul.appendChild(li);
+  });
+  $("#sistema-quando").textContent = "checado às " + new Date((r.em || 0) * 1000).toLocaleTimeString("pt-BR", { timeStyle: "short" });
+}
+
+async function consertar(acao, botao) {
+  if (acao === "instalar-deps") { irParaAba("inicio"); return instalarDeps(); }
+  if (acao === "armazenamento") return irParaSecao("sec-armazenamento");
+  if (acao === "ia") return irParaSecao("sec-ia", "ia.texto");
+  if (acao === "ligar-ollama") {
+    if (botao) { botao.disabled = true; botao.textContent = "ligando…"; }
+    const r = await post("/api/ia/ollama", {});
+    toast(r.ok ? "Ollama ligado ✔" : "O Ollama não respondeu — abra o app do Ollama pelo menu Iniciar.");
+    carregarIaStatus();
+    return carregarSistema();
+  }
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-consertar]");
+  if (b) { e.preventDefault(); consertar(b.dataset.consertar, b); }
+});
+$("#sistema-chip").addEventListener("click", () => { irParaSecao("sec-sistema"); carregarSistema(); });
+$("#btn-sistema-checar").addEventListener("click", async (e) => {
+  e.target.disabled = true;
+  await carregarSistema();
+  e.target.disabled = false;
+});
+
+async function carregarArmazenamento(forcar) {
+  const st = $("#armaz-status");
+  st.textContent = "medindo…";
+  const r = await getJson("/api/armazenamento" + (forcar ? "?forcar=1" : "")).catch(() => null);
+  st.textContent = "";
+  if (!r) { st.textContent = "não consegui medir a pasta"; return; }
+  const d = r.disco || {};
+  const pct = d.totalGB ? Math.round(100 * (1 - d.livreGB / d.totalGB)) : 0;
+  $("#armaz-resumo").innerHTML = `
+    <div class="armaz-disco"><div class="armaz-barra"><i style="width:${pct}%"></i></div>
+      <span>${d.livreGB != null ? `<b>${String(d.livreGB).replace(".", ",")} GB livres</b> de ${Math.round(d.totalGB)} GB no disco` : "disco não medido"}</span></div>
+    <div class="armaz-numeros">
+      <span><b>${formataBytes(r.total)}</b><small>pasta de trabalho</small></span>
+      <span><b>${formataBytes(r.prontos)}</b><small>Shorts prontos</small></span>
+      <span><b>${formataBytes(r.temporarios)}</b><small>temporários</small></span>
+      <span class="${r.liberavel ? "destaque" : ""}"><b>${formataBytes(r.liberavel)}</b><small>dá para liberar agora</small></span>
+    </div>`;
+  const btn = $("#btn-armaz-limpar");
+  btn.disabled = !r.liberavel;
+  btn.dataset.bytes = r.liberavel || 0;
+  btn.textContent = "🧹 Limpar temporários";
+  const presos = (r.execucoes || []).filter((x) => x.temporarios && !x.podeLimpar);
+  if (presos.length)
+    st.textContent = `${formataBytes(presos.reduce((s, x) => s + x.temporarios, 0))} ficam guardados em ` +
+      `${presos.length} execução(ões) que ainda não terminaram — veja "por execução".`;
+  const lista = $("#armaz-lista");
+  lista.innerHTML = (r.execucoes || []).map((x) => `
+    <div class="armaz-linha">
+      <span class="armaz-nome" title="${escapa(x.pasta)}">${escapa(x.titulo)}</span>
+      <span>${formataBytes(x.bytes)}</span>
+      <span class="apagado">${formataBytes(x.temporarios)} temp.</span>
+      ${x.podeLimpar ? `<button type="button" class="mini" data-limpar-pasta="${escapa(x.pasta)}">limpar</button>`
+                     : `<span class="apagado">${escapa(x.motivo || (x.temporarios ? "" : "nada a limpar"))}</span>`}
+    </div>`).join("") +
+    (r.outros || []).filter((o) => o.bytes > 1e6).map((o) => `
+    <div class="armaz-linha outro"><span class="armaz-nome">📁 ${escapa(o.pasta)}</span><span>${formataBytes(o.bytes)}</span>
+      <span class="apagado">não é tocado</span><span></span></div>`).join("");
+}
+
+async function limparTemporarios(pasta) {
+  const r = await post("/api/armazenamento/limpar", pasta ? { pasta } : {});
+  if (r.erro) return toast(r.erro);
+  toast(r.arquivos ? `Liberei ${formataBytes(r.liberadoBytes)} (${r.arquivos} arquivo(s)) — os Shorts prontos ficaram.`
+                   : "Não havia temporários para apagar.");
+  carregarArmazenamento(true);
+  carregarSistema();
+}
+$("#btn-armaz-limpar").addEventListener("click", (e) => {
+  const b = e.currentTarget;
+  if (b.dataset.confirmar !== "1") {   // 2 cliques: o primeiro só pergunta
+    b.dataset.confirmar = "1";
+    b.textContent = `Confirmar: apagar ${formataBytes(b.dataset.bytes)} de temporários?`;
+    clearTimeout(b._t);
+    b._t = setTimeout(() => { b.dataset.confirmar = ""; b.textContent = "🧹 Limpar temporários"; }, 5000);
+    return;
+  }
+  b.dataset.confirmar = "";
+  clearTimeout(b._t);
+  b.disabled = true;
+  limparTemporarios();
+});
+$("#btn-armaz-atualizar").addEventListener("click", () => carregarArmazenamento(true));
+setInterval(() => { if (!janelaInativa) carregarSistema(); }, 180000);   // disco e Ollama mudam sozinhos
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-limpar-pasta]");
+  if (b) { e.preventDefault(); b.disabled = true; limparTemporarios(b.dataset.limparPasta); }
+});
+document.addEventListener("aba", (e) => {
+  if (e.detail === "programa") { carregarSistema(); carregarArmazenamento(); }
+});
+
 /* ═══════════════════════════════ base ═════════════════════════════════════ */
 async function getJson(url) {
   const r = await fetch(url);
@@ -1687,7 +1836,7 @@ async function carregarEstado() {
 }
 
 carregarEstado()
-  .then(() => { carregarIaStatus(); carregarAtualizacoes(); carregarPerfis(); })
+  .then(() => { carregarIaStatus(); carregarAtualizacoes(); carregarPerfis(); carregarSistema(); })
   .catch((e) => toast("Não consegui falar com o app: " + e.message));
 conectarSSE();
 setInterval(async () => {  // deps, retomável, programados e lista de canais não vêm no SSE

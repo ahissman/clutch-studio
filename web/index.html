@@ -120,6 +120,7 @@
       <button type="button" id="busca-prox" title="próximo (Enter)" hidden>↓</button>
       <button type="button" id="busca-limpar" title="limpar (Esc)" hidden>✕</button>
     </div>
+    <button type="button" id="sistema-chip" class="chip sistema-chip" title="Checagem do sistema (Programa)">sistema…</button>
     <span id="status-geral" class="chip">parado</span>
     <button id="btn-revisar" class="primario" hidden>🎯 Revisar candidatos</button>
     <button id="btn-retomar" class="primario" hidden title="">▶ Continuar de onde parou</button>
@@ -141,6 +142,11 @@
       <button type="button" id="btn-atualizacao-depois" class="link">agora não</button>
     </div>
     <p id="fluxo-aviso" class="dica aviso-fluxo" hidden></p>
+    <div id="erro-simples" class="erro-simples" role="alert" hidden>
+      <strong id="erro-simples-titulo"></strong>
+      <p id="erro-simples-fazer"></p>
+      <details><summary>detalhe técnico</summary><code id="erro-simples-tecnico"></code></details>
+    </div>
 
     <div id="passos" class="painel passos">
       <div class="passos-cabecalho">
@@ -920,6 +926,29 @@
   </section>
 
   <section id="aba-programa" class="aba">
+      <div class="painel" id="sec-sistema">
+        <h3>🩺 Checagem do sistema</h3>
+        <p class="dica">O que o app precisa para cortar. Verde = pronto · amarelo = funciona, mas pode melhorar ·
+          vermelho = precisa consertar antes de cortar.</p>
+        <ul id="sistema-lista" class="sistema-lista"><li class="dica">checando…</li></ul>
+        <div class="linha-botoes"><button type="button" id="btn-sistema-checar" class="secundario">↻ Checar de novo</button>
+          <span id="sistema-quando" class="dica" style="margin:0"></span></div>
+      </div>
+
+      <div class="painel" id="sec-armazenamento">
+        <h3>💾 Armazenamento</h3>
+        <p class="dica">Quanto a pasta de trabalho ocupa. <b>Temporários</b> são o vídeo baixado, os áudios e os cortes
+          brutos — depois que a execução termina eles não fazem falta. Os <b>Shorts prontos</b>, as miniaturas e os
+          textos <b>nunca</b> são apagados aqui.</p>
+        <div id="armaz-resumo" class="armaz-resumo"></div>
+        <div class="linha-botoes">
+          <button type="button" id="btn-armaz-limpar" class="primario">🧹 Limpar temporários</button>
+          <button type="button" id="btn-armaz-atualizar" class="secundario">↻ Atualizar</button>
+          <span id="armaz-status" class="dica" style="margin:0"></span>
+        </div>
+        <details class="armaz-detalhes"><summary>ver por execução</summary><div id="armaz-lista"></div></details>
+      </div>
+
       <div class="painel" id="sec-ia">
         <h3>🧠 Transcrição e IA</h3>
         <p class="dica">Cada função escolhe onde roda: <b>no Claude</b> (pela sua assinatura do Claude — sem chave

@@ -160,6 +160,7 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
 | 8 Compilados | `studio/compilado.py` (TEMAS, ordem crescente, `_transicao`, `_sobreposicao`, `_planejar_longo`), `app.py` (`/api/compilado/*`), botão 🎞️ na aba Cortar + modal |
 | 9 Publicação | **novo** `studio/publicar_textos.py` (`<base>/<jogo>/AAAA-MM-DD_tema/`, hardlinks, IA → 3 títulos/descrição/hashtags), `pipeline._processar_corte`, `compilado.montar`, `/api/abrir-publicar`, botão 📂 postar |
 | 10 Aprender | **novo** `studio/aprendizado.py` (`historico_decisoes.json`, `sugerir`), `projeto.decidir(lote=)`/`ajustar`, `/api/aprendizado/sugestao`, botão 🧠 nas Configurações |
+| Overhaul 8 Sistema | **novo** `studio/sistema.py` (`checar`, `armazenamento`, `limpar_temporarios` — só execuções concluídas), **novo** `studio/erros.py` (`explicar`/`frase`: regex → título + o que fazer), `estado.definir_erro` + `pipeline` (except), `app.py` (`/api/sistema/checar`, `/api/armazenamento[/limpar]`, 500 → frase simples), `app.js` (`renderSistema`, `carregarArmazenamento`, `renderErroSimples`), chip `#sistema-chip` |
 | Final | `README.md`, `LEIAME-PRIMEIRO.txt`, `CLAUDE.md`, `CHANGELOG.md` |
 
 ## Ordem combinada com o usuário (2026-12-03)

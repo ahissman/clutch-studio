@@ -40,7 +40,8 @@ else:
         pass
 
 from studio import (NOME, VERSAO, aprendizado, atualizacoes, compilado, config, cortes as mod_cortes, encoder, estado, fila, ia,  # noqa: E402
-                    instalar_deps, legenda, musica, perfis, pipeline, proc, projeto, ranking, video, youtube)
+                    instalar_deps, legenda, musica, perfis, pipeline, proc, projeto, ranking, sistema, video, youtube)
+from studio import erros  # noqa: E402
 
 PASTA_WEB = os.path.join(RAIZ, "web")
 PORTA_PADRAO = 8480            # Clutch Studio (8479 = app original — nunca usar)
@@ -505,6 +506,10 @@ def _projetos_pendentes(cfg):
     return sum(1 for p in _projetos(cfg) if p.get("status") == "aguardando_aprovacao")
 
 
+def _pasta_rodando():
+    return (estado.estado.get("pasta") or "") if estado.rodando() else ""
+
+
 def _liberar_espaco(cfg, pasta_nome):
     alvo = _pasta_execucao(cfg, pasta_nome)
     if estado.rodando() and (estado.estado.get("pasta") or "").lower() == alvo.lower():
@@ -816,6 +821,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(atualizacoes.verificar(config.carregar(), forcar=forcar))
             if rota == "/api/ia/status":
                 return self._json(_ia_status(config.carregar()))
+            if rota == "/api/sistema/checar":            # Overhaul 8: checagem do sistema
+                return self._json(sistema.checar(config.carregar()))
+            if rota == "/api/armazenamento":              # Overhaul 8
+                q = urllib.parse.parse_qs(url.query)
+                return self._json(sistema.armazenamento(config.carregar(), _pasta_rodando(),
+                                                        forcar=(q.get("forcar") or [""])[0] == "1"))
             if rota == "/api/render/status":
                 return self._json(encoder.estado_ui(config.carregar()))
             if rota == "/api/aprendizado/resumo":        # Overhaul 6: "Aprendido com você" ampliado
@@ -865,7 +876,7 @@ class Handler(BaseHTTPRequestHandler):
                 pass
         except Exception as e:
             try:
-                self._json({"erro": str(e)}, 500)
+                self._json({"erro": erros.frase(e), "erroTecnico": str(e)[:400]}, 500)
             except (ConnectionAbortedError, BrokenPipeError):
                 pass
 
@@ -1132,6 +1143,9 @@ class Handler(BaseHTTPRequestHandler):
                 modo = "agora" if str(corpo.get("modo") or "") == "agora" else "fila"
                 return self._json(_publicar_corte(config.carregar(), str(corpo.get("pasta") or ""),
                                                   int(corpo.get("index") or 0), modo))
+            if rota == "/api/armazenamento/limpar":       # Overhaul 8: só temporários de execuções concluídas
+                return self._json({"ok": True, **sistema.limpar_temporarios(config.carregar(), _pasta_rodando(),
+                                                                            pasta=self._ler_corpo().get("pasta") or None)})
             if rota == "/api/execucao/liberar":
                 n = _liberar_espaco(config.carregar(), str(self._ler_corpo().get("pasta") or ""))
                 return self._json({"ok": True, "apagados": n})
@@ -1207,7 +1221,7 @@ class Handler(BaseHTTPRequestHandler):
                 pass
         except Exception as e:
             try:
-                self._json({"erro": str(e)}, 500)
+                self._json({"erro": erros.frase(e), "erroTecnico": str(e)[:400]}, 500)
             except (ConnectionAbortedError, BrokenPipeError):
                 pass
 

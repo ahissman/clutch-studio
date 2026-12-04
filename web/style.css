@@ -1066,3 +1066,42 @@ input, textarea { caret-color: var(--accent); }
 .aprendido-item .dica { margin: 0; }
 .aprendido-item .mini-btn { margin-top: 0; }
 @media (max-width: 760px) { .tipo-cards, .ref-linha { grid-template-columns: 1fr; } }
+
+/* ═══════════════ Overhaul 8: checagem do sistema · armazenamento · erro simples ═══════════════ */
+.sistema-chip { cursor: pointer; }
+.sistema-chip:hover { color: var(--text); }
+.sistema-lista { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sistema-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: var(--r-md);
+  background: var(--elev); border: 1px solid var(--border); }
+.sistema-ico { width: 22px; text-align: center; font-weight: 700; }
+.sistema-item.ok .sistema-ico { color: var(--success); }
+.sistema-item.aviso { border-color: rgba(245, 184, 61, .45); }
+.sistema-item.aviso .sistema-ico { color: var(--warn); }
+.sistema-item.erro { border-color: rgba(255, 93, 93, .55); }
+.sistema-item.erro .sistema-ico { color: var(--error); }
+.sistema-txt { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sistema-txt small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.sistema-fazer { max-width: 46%; font-size: 12px; color: var(--muted); text-align: right; }
+
+.armaz-disco { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; font-size: 13px; }
+.armaz-barra { height: 10px; border-radius: var(--r-pill); background: var(--elev); overflow: hidden; border: 1px solid var(--border); }
+.armaz-barra i { display: block; height: 100%; background: var(--accent); }
+.armaz-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 6px; }
+.armaz-numeros span { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: var(--r-md);
+  background: var(--elev); border: 1px solid var(--border); }
+.armaz-numeros b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.armaz-numeros small { color: var(--muted); font-size: 12px; }
+.armaz-numeros .destaque { border-color: rgba(200, 240, 49, .55); }
+.armaz-numeros .destaque b { color: var(--accent-light); }
+.armaz-detalhes { margin-top: 12px; font-size: 13px; }
+.armaz-detalhes summary { cursor: pointer; color: var(--muted); }
+.armaz-linha { display: grid; grid-template-columns: 1fr 80px 90px minmax(120px, auto); gap: 10px; align-items: center;
+  padding: 7px 0; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.armaz-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.erro-simples { margin: 0 0 16px; padding: 14px 18px; border-radius: var(--r-lg);
+  background: rgba(255, 93, 93, .08); border: 1px solid rgba(255, 93, 93, .55); }
+.erro-simples strong { color: var(--error); font-size: 15px; }
+.erro-simples p { margin: 6px 0 8px; }
+.erro-simples summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.erro-simples code { display: block; margin-top: 6px; font-size: 11.5px; white-space: pre-wrap; color: var(--muted); }

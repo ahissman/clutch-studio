@@ -32,9 +32,9 @@ Cortar por tempo digitado (1:35:00 / 1h35m até 1h36m),entrada,should,NeonClippi
 Bip ou silêncio em palavrão + desfocar facecam na hora,edição,should,NeonClipping,no,usar tempos de palavra do Whisper; protege monetização
 Palavras a evitar com etiqueta Conferir antes de postar,revisão,should,NeonClipping,no,lista por canal; checa título/gancho/legenda
 Nota em 4 partes (gancho engajamento valor compartilhar) + selo Pronto pra postar,revisão,should,NeonClipping,no,junta com a nota com o porquê
-Checagem do sistema no topo com botão de consertar,ux,should,NeonClipping,no,FFmpeg / NVENC / Ollama / venv / disco
-Armazenamento: espaço usado e limpar temporários,operação,should,NeonClipping,no,pasta GameClipStudio cresce rápido com vídeos de 59 min
-Erros em linguagem simples (privado / sem internet / disco cheio),ux,should,NeonClipping,no,trocar mensagem técnica por frase curta com o que fazer
+Checagem do sistema no topo com botão de consertar,ux,should,NeonClipping,yes,Overhaul 8 · FFmpeg / NVENC / Ollama / venv / disco
+Armazenamento: espaço usado e limpar temporários,operação,should,NeonClipping,yes,Overhaul 8 · pasta GameClipStudio cresce rápido com vídeos de 59 min
+Erros em linguagem simples (privado / sem internet / disco cheio),ux,should,NeonClipping,yes,Overhaul 8 · trocar mensagem técnica por frase curta com o que fazer
 Zoom de ênfase nas palavras-chave,render,could,ClipForge reelsaw,no,1.08-1.12x curto
 Exportar legenda .srt,legenda,could,NeonClipping reelsaw,no,
 Lixeira com desfazer,operação,could,reelsaw,no,

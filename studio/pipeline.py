@@ -19,7 +19,7 @@ import shutil
 
 from . import config as mod_config
 from . import cortes as mod_cortes
-from . import audio_final, encoder, estado, faixas, fila, ia, layouts, legenda, musica, proc, projeto, publicar_textos, ranking, transcricao, video, visao_momentos, youtube
+from . import audio_final, encoder, erros, estado, faixas, fila, ia, layouts, legenda, musica, proc, projeto, publicar_textos, ranking, transcricao, video, visao_momentos, youtube
 
 MOTOR = os.path.join(mod_config.RAIZ, "motor")
 ARQ_CHECKPOINT = "checkpoint.json"
@@ -1173,4 +1173,9 @@ def executar(retomar=None, canal_id=None, entrada=None):
         for c in estado.estado["cortes"]:
             if c.get("status") == "rodando":
                 estado.corte(c["index"], status="erro", detalhe=str(e)[:80])
+        simples = erros.explicar(e) or {"titulo": "Algo deu errado nesta execução",
+                                        "fazer": "Tente 'Continuar de onde parou'. Se repetir, veja o detalhe técnico no registro.",
+                                        "tecnico": str(e)[:400]}
+        estado.log(f"em palavras simples: {simples['titulo']} — {simples['fazer']}", "erro")
+        estado.definir_erro(simples)
         estado.terminar_execucao("erro")

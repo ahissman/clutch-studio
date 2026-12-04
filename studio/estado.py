@@ -41,6 +41,7 @@ def _novo_estado():
         "resumo": {},                  # canal, canalId, fase, videoId, videoTitle, publishAt…
         "cortes": [],                  # [{index, titulo, status, detalhe, final, duracao, videoId}]
         "log": [],
+        "erro": None,                  # Overhaul 8: {titulo, fazer, tecnico} quando a execução falha
     }
 
 
@@ -135,6 +136,12 @@ def iniciar_execucao():
         estado["status"] = "rodando"
         estado["inicio"] = time.strftime("%Y-%m-%d %H:%M:%S")
     cancelar_evento.clear()
+    _emitir()
+
+
+def definir_erro(info):
+    with _lock:
+        estado["erro"] = info
     _emitir()
 
 
