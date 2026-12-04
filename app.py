@@ -43,6 +43,7 @@ from studio import (NOME, VERSAO, aprendizado, atualizacoes, compilado, config, 
                     instalar_deps, legenda, musica, perfis, pipeline, proc, projeto, ranking, sistema, video, youtube)
 from studio import erros  # noqa: E402
 from studio import previa  # noqa: E402  (Etapa 7 do redesenho)
+from studio import editor  # noqa: E402  (Etapa 9 do redesenho: editor manual)
 
 PASTA_WEB = os.path.join(RAIZ, "web")
 PORTA_PADRAO = 8480            # Clutch Studio (8479 = app original — nunca usar)
@@ -915,6 +916,12 @@ class Handler(BaseHTTPRequestHandler):
             if rota == "/api/aprendizado/sugestao":      # Clutch Studio Etapa 10 (só sugere; quem salva é você)
                 cfg = config.carregar()
                 return self._json(aprendizado.sugerir(cfg, cfg["avancado"]["pastaBase"]))
+            if rota == "/api/editor/estado":             # Etapa 9: editor manual
+                q = urllib.parse.parse_qs(url.query)
+                return self._json(editor.estado(config.carregar(), (q.get("eid") or [""])[0]))
+            if rota == "/api/editor/proxy":
+                q = urllib.parse.parse_qs(url.query)
+                return self._enviar_arquivo(editor.caminho_proxy(config.carregar(), (q.get("eid") or [""])[0]))
             if rota == "/api/legenda/quadro":            # Etapa 7: foto do vídeo do usuário para a prévia
                 q = urllib.parse.parse_qs(url.query)
                 cfg = config.carregar()
@@ -1287,6 +1294,22 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(_sugestoes_canal(self._ler_corpo()))
             if rota == "/api/musica/abrir-pasta":
                 _abrir_no_sistema(musica.pasta_da_fonte(config.carregar()))
+                return self._json({"ok": True})
+            if rota == "/api/editor/abrir":
+                corpo = self._ler_corpo()
+                cfg = config.carregar()
+                if not cfg.get("_id"):
+                    return self._json({"erro": "crie um canal primeiro"}, 400)
+                eid = editor.abrir(cfg, str(corpo.get("exec") or ""), str(corpo.get("id") or ""),
+                                   str(corpo.get("arquivo") or "").strip().strip('"'))
+                return self._json({"ok": True, "eid": eid})
+            if rota == "/api/editor/salvar":
+                corpo = self._ler_corpo()
+                editor.salvar(config.carregar(), str(corpo.get("eid") or ""), corpo.get("edl") or {})
+                return self._json({"ok": True})
+            if rota == "/api/editor/exportar":
+                corpo = self._ler_corpo()
+                editor.exportar(config.carregar(), str(corpo.get("eid") or ""), corpo.get("edl") or {})
                 return self._json({"ok": True})
             if rota == "/api/abrir-pasta":
                 corpo = self._ler_corpo()

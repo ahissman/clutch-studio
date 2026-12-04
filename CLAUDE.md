@@ -46,9 +46,12 @@ studio/                 lógica (stdlib, roda no Python do app)
   perfis.py             perfis de jogo (perfis/*.json)
   ia.py                 Ollama local (gemma4:12b / qwen3-vl:8b) e Claude CLI como plano B
   config.py             padrões + validação da config do canal
+  inspiracao.py         mede vídeos de inspiração (duração, ritmo de cortes, pausas) com o ffmpeg
+  previa.py             quadro do vídeo do usuário para a prévia da legenda (celular estilo Shorts)
+  editor.py             editor manual: proxy 540p + forma de onda + EDL → render ffmpeg (pasta Editados/)
 motor/                  scripts pesados (venv-cortes): analyze_audio/video, movimento, write_layout/crop,
                         radio, batida, faixas_audio, transcribe_local, detect_face
-web/                    index.html + app.js + style.css (sem framework)
+web/                    index.html + app.js + editor.js (editor manual) + style.css (sem framework)
 docs/ARQUITETURA.md     detalhes técnicos por etapa
 CHANGELOG.md            o que mudou em cada etapa (mais novo em cima)
 ```

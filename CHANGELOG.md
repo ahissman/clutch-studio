@@ -3,6 +3,15 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Etapa 9 do redesenho — Editor manual (tipo CapCut) dentro do app (2026-12-04)
+- Novo **editor** em tela cheia (`web/editor.js` + `studio/editor.py` + rotas `/api/editor/*`). Abre por:
+  - **Revisar → ✏️ Editar no editor** (em cada momento): já vem com o trecho, 20 s de sobra antes/depois e a **legenda automática** (as palavras da transcrição);
+  - **Novo vídeo → ✋ Quem edita? → ✏️ Eu edito no editor**: o botão do fim vira "✏️ Abrir no editor" e abre o arquivo do PC inteiro.
+- Prévia rápida: o app faz um **proxy 540p** só do trecho (com barra de progresso) e a **forma de onda** do som, desenhada nos trechos da linha do tempo.
+- Ferramentas: **dividir (S)**, **apagar (Delete)**, aparar arrastando as pontas, **mudar a ordem** arrastando, **velocidade** 0,5×–2×, **enquadramento 9:16** arrastando o vídeo na prévia (por trecho ou "em todos"), **zoom de ênfase (Z)**, **volume da voz e do jogo separados** (quando o OBS grava em faixas), **surgir/sumir no preto**, **textos (T)** com cor/tamanho/tempo e arrastar na prévia, **legenda** com correção palavra por palavra, **sons de impacto/whoosh**, **música** da sua pasta, formato 9:16 recortado / 9:16 inteiro / 16:9, **desfazer/refazer** (Ctrl+Z / Ctrl+Shift+Z), **J/K/L**, ←/→ quadro a quadro. Salva sozinho.
+- **Exportar**: 1 comando ffmpeg com o vídeo original em qualidade cheia (encoder do app, NVENC → x264 se a placa falhar), sai em `<pasta de trabalho>/Editados/`. Sessões do editor ficam em `_editor/` e somem depois de 7 dias.
+- Detalhes técnicos: ffmpeg 9 usa `-/filter_complex <arquivo>`; os processos do editor usam `-nostdin` e mandam os avisos para um log (antes travavam esperando o teclado).
+
 ## Etapa 8 do redesenho — Música, Publicação e o botão Cortar (2026-12-04)
 - **Rádio do GTA** (aviso na Música e o "abaixar/silenciar a rádio" no Áudio) só aparece quando o perfil do jogo é GTA. Em outro jogo, se estava ligado, volta para "deixar como está".
 - **Tudo pronto?** virou cartões: vídeo (ou "N vídeos → compilado"), jogo, quem edita, trechos (tipo + segundos antes do pico), cortes (duração · layout · plataformas), legenda (estilo · idioma), música e publicação — cada um com "mudar". Mostra o **tempo estimado**.

@@ -684,6 +684,12 @@ function opcoesCorte() {
 }
 
 $("#btn-cortar-agora").addEventListener("click", async () => {
+  if (window.quemEditor) {                  // Etapa 9: "Eu edito no editor"
+    const arq = fonteAtual === "arquivo" ? (qtdVideos === "varios" ? multiArquivos[0] : $("#entrada-arquivo").value.trim()) : "";
+    if (!arq) return toast("Para editar à mão, escolha um arquivo do PC no passo 1 (📁 Arquivo do meu PC).");
+    if (configSuja) await salvarConfig();
+    return window.abrirEditor({ arquivo: arq });
+  }
   if (fonteAtual === "arquivo" && qtdVideos === "varios") return cortarVarios();
   const ent = entradaAtual();
   if (!ent) return toast(fonteAtual === "arquivo" ? "Escolha um arquivo de vídeo primeiro." : "Cole o link do vídeo do YouTube primeiro.");
@@ -2412,8 +2418,10 @@ function renderCandidatos() {
       ? `<button type="button" class="secundario largo" data-acao="assistir" data-id="${c.id}">▶ Assistir e decidir</button>
          <button type="button" class="secundario aprovar${st === "aprovado" ? " on" : ""}" data-acao="decidir" data-id="${c.id}" data-status="${proxAprov}">${st === "aprovado" ? "✓ aprovado" : "✓ aprovar"}</button>
          <button type="button" class="secundario rejeitar${st === "rejeitado" ? " on" : ""}" data-acao="decidir" data-id="${c.id}" data-status="${proxRej}">${st === "rejeitado" ? "✕ rejeitado" : "✕ rejeitar"}</button>
-         <button type="button" class="secundario largo" data-acao="ajustar" data-id="${c.id}">✎ Ajustar início/fim e textos</button>`
-      : `<button type="button" class="secundario largo" data-acao="historico">ver em Prontos →</button>`;
+         <button type="button" class="secundario largo" data-acao="ajustar" data-id="${c.id}">✎ Ajustar início/fim e textos</button>
+         <button type="button" class="secundario largo" data-acao="editor" data-id="${c.id}">✏️ Editar no editor</button>`
+      : `<button type="button" class="secundario largo" data-acao="historico">ver em Prontos →</button>
+         <button type="button" class="secundario largo" data-acao="editor" data-id="${c.id}">✏️ Editar no editor</button>`;
     el.innerHTML = `
       <div class="cand-thumb${c.previa ? "" : " sem-previa"}" data-acao="assistir" data-id="${c.id}" title="assistir (${c.previa ? "prévia pronta" : "gera a prévia na hora"})" tabindex="0">
         <img src="${thumb}" alt="" loading="lazy" onerror="this.remove()"><span class="vazio">🎬</span>
@@ -2446,6 +2454,7 @@ $("#cand-grade").addEventListener("click", (e) => {
   else if (b.dataset.acao === "ajustar") abrirAjuste(b.dataset.id);
   else if (b.dataset.acao === "assistir") abrirPlayer(b.dataset.id);
   else if (b.dataset.acao === "historico") irParaAba("historico");
+  else if (b.dataset.acao === "editor") window.abrirEditor({ exec: (candDados && candDados.pasta) || candPastaAtual, id: b.dataset.id });
 });
 $("#cand-grade").addEventListener("keydown", (e) => {
   const t = e.target.closest(".cand-thumb[data-acao=assistir]");
@@ -3679,7 +3688,7 @@ function renderResumoNovo() {
     : !ent ? "<i>nenhum vídeo escolhido — volte ao passo 1</i>"
     : escapa(ent.arquivo ? ent.arquivo.split(/[\\/]/).pop() : ent.url);
   const se = c.selecao || {}, lg = c.legenda || {}, mu = c.musica || {};
-  const quem = se.modo === "automatico" ? "🤖 o app faz tudo" : "👀 você revisa antes";
+  const quem = window.quemEditor ? "✏️ você no editor" : se.modo === "automatico" ? "🤖 o app faz tudo" : "👀 você revisa antes";
   const TM = { equilibrado: "equilibrado", acao: "mais ação", falas: "mais falas e reações" };
   const tm = TM[$("#tipo-momento").value] || "ajuste personalizado";
   const ctx = parseFloat(se.contextoAcao) || 2.5;
@@ -3706,7 +3715,7 @@ function renderResumoNovo() {
   const min = nVid * porVideo * 1, max = nVid * porVideo * 3;
   $("#resumo-tempo").innerHTML = `⏱️ Tempo estimado: <b>${min}–${max} min</b> depois de baixar e ouvir o vídeo (cada Short leva de 1 a 3 min).` +
     (se.modo !== "automatico" ? " O app para no meio e avisa quando os momentos estiverem prontos para você revisar." : "");
-  $("#btn-cortar-agora").textContent = multi ? `✂️ Cortar os ${multiArquivos.length || ""} vídeos`.replace("  ", " ") : "✂️ Cortar";
+  $("#btn-cortar-agora").textContent = window.quemEditor ? "✏️ Abrir no editor" : multi ? `✂️ Cortar os ${multiArquivos.length || ""} vídeos`.replace("  ", " ") : "✂️ Cortar";
   $("#btn-enfileirar").hidden = multi;
 }
 $("#novo-resumo").addEventListener("click", (e) => {
@@ -3985,7 +3994,7 @@ const GUIAS = {
     ['#aba-novo .passo-p[data-p="1"]', "1 · Qual vídeo", "Escolha o arquivo do PC (gravação do OBS) ou cole o link do YouTube.", 1],
     ["#sec-perfil-video", "Perfil de jogo", "Qual jogo é esse vídeo. O app usa as palavras e os tipos de momento desse perfil.", 1],
     ["#qtd-videos", "Um ou vários", "No “Arquivo do meu PC” dá para escolher vários vídeos: o app corta um atrás do outro, ou junta tudo num compilado / resumo longo.", 1],
-    ["#quem-edita", "Quem edita", "🤖 o app faz tudo sozinho, ou 👀 ele sugere e você aprova cada momento antes (recomendado).", 1],
+    ["#quem-edita", "Quem edita", "🤖 o app faz tudo sozinho, 👀 ele sugere e você aprova cada momento (recomendado), ou ✏️ você edita à mão no editor.", 1],
     ["#sec-inspiracao", "Vídeos de inspiração", "Cole um Short que você gosta e clique em 📏 Medir: o app mede duração, ritmo e pausas e sugere ajustes.", 1],
     ["#sec-como-edicao", "Como eu quero a edição", "Escreva do seu jeito. O botão 💡 traz ideias da internet para esse jogo.", 1],
     ["#sec-selecao", "2 · Trechos", "Diz como o app escolhe os melhores momentos. Se não souber, deixe como está.", 2],
@@ -4188,12 +4197,19 @@ function renderEdicao() {
   $("#edicao-clipes").hidden = tipo !== "clipes";
   campoF("edicao.clipes").value = "limpar";
   $("#edicao-clipes-dica").textContent = "Cada clipe vira um Short: o app tira o começo e o fim parados e coloca a legenda. Ele não procura momentos nem corta no meio.";
-  const quem = campoF("selecao.modo").value || "aprovar";
+  const quem = window.quemEditor ? "editor" : (campoF("selecao.modo").value || "aprovar");
   document.querySelectorAll("#quem-edita [data-quem]").forEach((b) => b.classList.toggle("ativo", b.dataset.quem === quem));
+  const bc = $("#btn-cortar-agora");
+  if (bc && !bc.disabled) bc.textContent = window.quemEditor ? "✏️ Abrir no editor" : (fonteAtual === "arquivo" && qtdVideos === "varios" ? bc.textContent : "✂️ Cortar");
 }
 $("#quem-edita").addEventListener("click", (e) => {
   const b = e.target.closest("[data-quem]");
   if (!b || b.disabled) return;
+  if (b.dataset.quem === "editor") {        // Etapa 9: não muda a config do canal — só este vídeo vai para o editor
+    window.quemEditor = true; renderEdicao();
+    return toast("Ao clicar em ✏️ Abrir no editor (último passo), o vídeo abre no editor. Precisa ser um arquivo do PC.");
+  }
+  window.quemEditor = false;
   campoF("selecao.modo").value = b.dataset.quem;
   renderEdicao(); marcarSujo();
 });
