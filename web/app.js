@@ -580,8 +580,10 @@ function opcoesCorte() {
 $("#btn-cortar-agora").addEventListener("click", async () => {
   const ent = entradaAtual();
   if (!ent) return toast(fonteAtual === "arquivo" ? "Escolha um arquivo de vídeo primeiro." : "Cole o link do vídeo do YouTube primeiro.");
+  if (configSuja && !(await salvarConfig())) return;
   const r = await post("/api/rodar", { ...ent, ...opcoesCorte() });
   if (r.erro) return toast(r.erro);
+  await enfileirarReferencias();
   $("#entrada-url").value = "";
   $("#entrada-arquivo").value = "";
   if (r.programado) {
@@ -599,8 +601,10 @@ $("#entrada-url").addEventListener("keydown", (e) => {
 $("#btn-enfileirar").addEventListener("click", async () => {
   const ent = entradaAtual();
   if (!ent) return toast(fonteAtual === "arquivo" ? "Escolha um arquivo de vídeo primeiro." : "Cole o link do vídeo do YouTube primeiro.");
+  if (configSuja && !(await salvarConfig())) return;
   const r = await post("/api/fila/adicionar", ent);
   if (r.erro) return toast(r.erro);
+  await enfileirarReferencias();
   $("#entrada-url").value = "";
   $("#entrada-arquivo").value = "";
   toast(`Guardado na fila (posição ${r.posicao || "?"}). Veja na Agenda.`);
@@ -880,6 +884,7 @@ function preencherConfig(cfg) {
     let v = lerCaminho(cfg, el.name);
     if (el.type === "checkbox") el.checked = !!v;
     else if (el.type === "password") { el.placeholder = v || el.placeholder; el.value = ""; }
+    else if (el.name === "edicao.referencias") el.value = JSON.stringify(Array.isArray(v) ? v : []);
     else el.value = v ?? "";
   }
   carregarMusicas().catch(() => {});   // Clutch Studio: lista de músicas segue a pasta salva
@@ -893,6 +898,7 @@ function preencherConfig(cfg) {
   renderWhisperGpu();
   renderSelJogo();   // Clutch Studio (Etapa 2)
   carregarPresetsLegenda(cfg).catch(() => {});   // Etapa 7
+  if (window.depoisDePreencher) window.depoisDePreencher();   // Overhaul 6
 }
 
 /* ───────────────── Clutch Studio Etapa 7: presets de estilo da legenda ───────── */
@@ -1109,7 +1115,7 @@ $("#sel-jogo").addEventListener("change", async (e) => {
   pjSujo = false;
   await carregarPerfilJogo(id);
   // o jogo escolhido já fica gravado no canal (sem precisar do "Salvar configurações")
-  const r = await post("/api/config", { canal: { jogo: id } });
+  const r = await post("/api/config", { canal: { jogo: id, tom: "" } });   // Overhaul 6: Tom volta ao zero
   if (r.erro) return toast(r.erro);
   configAtual.canal = Object.assign({}, configAtual.canal, { jogo: id });
   $("#pj-status").textContent = `✅ este canal agora usa o perfil "${perfilJogo ? perfilJogo.nome : id}"`;
@@ -1310,10 +1316,12 @@ window.abrirArquivo = (pasta, nome) => post("/api/abrir-arquivo", { pasta, nome 
 
 /* ═════════════════════════ navegador de arquivos ══════════════════════════ */
 let navPasta = "";
-async function abrirNavegador(pasta) {
+let navTipo = "video";
+async function abrirNavegador(pasta, tipo) {
+  if (tipo) navTipo = tipo;
   const modal = $("#modal-arquivos");
   modal.hidden = false;
-  const r = await getJson("/api/arquivos?pasta=" + encodeURIComponent(pasta || "")).catch(() => null);
+  const r = await getJson("/api/arquivos?pasta=" + encodeURIComponent(pasta || "") + "&tipo=" + navTipo).catch(() => null);
   if (!r || r.erro) { toast((r && r.erro) || "não consegui listar a pasta"); return; }
   navPasta = r.pasta;
   $("#nav-pasta").textContent = r.pasta;
@@ -1341,8 +1349,9 @@ async function abrirNavegador(pasta) {
   (r.arquivos || []).forEach((a) => {
     const el = document.createElement("div");
     el.className = "nav-item";
-    el.innerHTML = `<span class="icone">🎬</span><span class="nome">${escapa(a.nome)}</span><span class="tam">${a.tamanhoMB} MB</span>`;
+    el.innerHTML = `<span class="icone">${navTipo === "audio" ? "🎵" : "🎬"}</span><span class="nome">${escapa(a.nome)}</span><span class="tam">${a.tamanhoMB} MB</span>`;
     el.onclick = () => {
+      if (navTipo === "audio") { modal.hidden = true; importarMusica(a.caminho); return; }
       $("#entrada-arquivo").value = a.caminho;
       guardarRascunho();
       modal.hidden = true;
@@ -1351,9 +1360,10 @@ async function abrirNavegador(pasta) {
     lista.appendChild(el);
   });
   if (!(r.pastas || []).length && !(r.arquivos || []).length)
-    lista.innerHTML = `<div class="nav-vazio">Nenhum vídeo nesta pasta.</div>`;
+    lista.innerHTML = `<div class="nav-vazio">Nenhum ${navTipo === "audio" ? "arquivo de música" : "vídeo"} nesta pasta.</div>`;
 }
-$("#btn-escolher-arquivo").addEventListener("click", () => abrirNavegador(navPasta));
+let navPastaMusica = "";
+$("#btn-escolher-arquivo").addEventListener("click", () => abrirNavegador(navTipo === "video" ? navPasta : "", "video"));
 $("#modal-fechar").addEventListener("click", () => { $("#modal-arquivos").hidden = true; });
 $("#modal-arquivos").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.hidden = true; });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#modal-arquivos").hidden = true; });
@@ -3380,3 +3390,269 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("aba", () => {
   if (!localStorage.getItem("clutch.tutorialVisto") && !$("#tela-canal").hidden) { localStorage.setItem("clutch.tutorialVisto", "1"); setTimeout(abrirTutorial, 400); }
 });
+
+
+/* ═══════════════ Overhaul Etapa 6: o que o usuário pediu na prévia ═══════════════ */
+function marcarSujo() { configSuja = true; F().dispatchEvent(new Event("change")); }
+const campoF = (n) => F().elements[n];
+
+/* ── passo 1: tipo do vídeo (gravação longa × clipes já editados) ── */
+function renderEdicao() {
+  const tipo = campoF("edicao.tipo").value || "longo";
+  document.querySelectorAll("#edicao-tipo [data-tipo]").forEach((b) => b.classList.toggle("ativo", b.dataset.tipo === tipo));
+  $("#edicao-clipes").hidden = tipo !== "clipes";
+  const comp = campoF("edicao.clipes").value === "compilado";
+  $("#edicao-abrir-compilado").hidden = !comp;
+  $("#edicao-clipes-dica").textContent = comp
+    ? "Escolha os clipes no compilado: dá para juntar vários vídeos, por tema ou Top N."
+    : "Cada clipe vira um Short: o app tira o começo e o fim parados e coloca a legenda. Ele não procura momentos nem corta no meio.";
+}
+$("#edicao-tipo").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tipo]");
+  if (!b) return;
+  campoF("edicao.tipo").value = b.dataset.tipo;
+  renderEdicao(); marcarSujo();
+});
+campoF("edicao.clipes").addEventListener("change", renderEdicao);
+$("#edicao-abrir-compilado").addEventListener("click", () => $("#btn-compilado-cortar").click());
+
+/* ── passo 1: vídeos de referência ── */
+function lerRefs() { try { return JSON.parse(campoF("edicao.referencias").value || "[]") || []; } catch (_) { return []; } }
+function gravarRefs(lista) { campoF("edicao.referencias").value = JSON.stringify(lista); marcarSujo(); }
+function renderRefs() {
+  const refs = lerRefs();
+  $("#refs-lista").innerHTML = refs.map((r, i) => `<div class="ref-linha" data-i="${i}">
+      <input type="url" class="ref-url" value="${escapa(r.url || "")}" placeholder="https://youtube.com/shorts/…">
+      <select class="ref-uso">
+        <option value="estilo"${r.uso !== "usar" ? " selected" : ""}>copiar o estilo</option>
+        <option value="usar"${r.uso === "usar" ? " selected" : ""}>baixar e usar este vídeo</option>
+      </select>
+      <button type="button" class="link perigo-link ref-tirar" title="tirar este link">✕</button>
+    </div>`).join("") || `<p class="dica" style="margin:0">Nenhum link ainda.</p>`;
+}
+$("#refs-add").addEventListener("click", () => { const l = lerRefs(); l.push({ url: "", uso: "estilo" }); gravarRefs(l); renderRefs(); });
+$("#refs-lista").addEventListener("input", (e) => {
+  const linha = e.target.closest(".ref-linha");
+  if (!linha) return;
+  e.stopPropagation();
+  const l = lerRefs(), i = Number(linha.dataset.i);
+  l[i] = { url: linha.querySelector(".ref-url").value.trim(), uso: linha.querySelector(".ref-uso").value };
+  gravarRefs(l);
+});
+$("#refs-lista").addEventListener("change", (e) => { if (e.target.classList.contains("ref-uso")) e.target.dispatchEvent(new Event("input", { bubbles: true })); });
+$("#refs-lista").addEventListener("click", (e) => {
+  const b = e.target.closest(".ref-tirar");
+  if (!b) return;
+  const l = lerRefs(); l.splice(Number(b.closest(".ref-linha").dataset.i), 1); gravarRefs(l); renderRefs();
+});
+async function enfileirarReferencias() {
+  const refs = lerRefs();
+  const usar = refs.filter((r) => r.uso === "usar" && /^https?:\/\//i.test(r.url || ""));
+  if (!usar.length) return;
+  let ok = 0;
+  for (const r of usar) {
+    const x = await post("/api/fila/adicionar", { url: r.url }).catch(() => ({ erro: "sem resposta" }));
+    if (!x.erro) ok++;
+  }
+  gravarRefs(refs.filter((r) => !usar.includes(r)));   // já estão na fila: saem da lista
+  renderRefs();
+  await salvarConfig();
+  toast(`${ok} vídeo(s) de referência foram para a fila (Agenda).`);
+}
+
+/* ── passo 1: sugestões para "como eu quero a edição" ── */
+const SUG_EDICAO = ["começar direto na ação", "cortes rápidos, sem enrolar", "manter as minhas risadas e reações",
+  "terminar no clímax", "mais engraçado do que épico", "títulos curtos e chamativos", "nada de tela de menu ou mapa"];
+$("#edicao-sug").innerHTML = SUG_EDICAO.map((t) => `<button type="button" class="chip-sug" data-t="${escapa(t)}">＋ ${escapa(t)}</button>`).join("");
+$("#edicao-sug").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-t]");
+  if (!b) return;
+  const ta = campoF("edicao.descricao");
+  if (ta.value.toLowerCase().includes(b.dataset.t.toLowerCase())) return toast("Isso já está no texto.");
+  ta.value = (ta.value.trim() ? ta.value.trim().replace(/[.,;]?$/, ", ") : "") + b.dataset.t;
+  marcarSujo();
+});
+
+/* ── passo 2: tipo de momento → pesos ── */
+const PESOS_TIPO = {
+  equilibrado: { texto: 1, audio: 1, rosto: 1, cena: 1, jogo: 1 },
+  acao: { texto: 0.6, audio: 0.8, rosto: 0.6, cena: 1.6, jogo: 1.8 },
+  falas: { texto: 1.6, audio: 1.5, rosto: 1.2, cena: 0.7, jogo: 0.6 },
+};
+function tipoMomentoAtual() {
+  for (const [k, ps] of Object.entries(PESOS_TIPO))
+    if (Object.entries(ps).every(([g, v]) => Math.abs((parseFloat(campoF("selecao.pesos." + g).value) || 0) - v) < 0.01)) return k;
+  return "";
+}
+$("#tipo-momento").addEventListener("change", (e) => {
+  const ps = PESOS_TIPO[e.target.value];
+  if (!ps) return;
+  Object.entries(ps).forEach(([g, v]) => { campoF("selecao.pesos." + g).value = v; });
+  marcarSujo();
+  $("#tipo-momento-dica").textContent = "pesos trocados ✅ (salva sozinho quando você clicar em Próximo)";
+});
+
+/* ── passo 5: música do PC ── */
+$("#btn-musica-arquivo").addEventListener("click", () => abrirNavegador(navPastaMusica, "audio"));
+async function importarMusica(caminho) {
+  navPastaMusica = caminho.replace(/[\\/][^\\/]*$/, "");
+  toast("copiando a música…");
+  const r = await post("/api/musica/importar", { caminho }).catch(() => ({ erro: "o app não respondeu" }));
+  if (r.erro) return toast(r.erro);
+  campoF("musica.escolha").value = "fixa";
+  campoF("musica.arquivo").value = r.nome;
+  musicasDados = r.lista;
+  renderMusicas();
+  marcarSujo();
+  toast(`Música “${r.nome}” pronta e escolhida para todos os Shorts.`);
+}
+
+/* ── Meu canal: Tom em chips ── */
+const TONS = ["zoeira", "reações exageradas", "épico", "engraçado", "competitivo", "relaxado", "caótico", "sarcástico", "informativo", "didático"];
+const SEP = { hashtags: /\s+/, padrao: /\s*[,;]\s*/ };
+function listaDoCampo(nome, hashtags) {
+  return String(campoF(nome).value || "").split(hashtags ? SEP.hashtags : SEP.padrao).map((x) => x.trim()).filter(Boolean);
+}
+function gravarLista(nome, lista, hashtags) { campoF(nome).value = lista.join(hashtags ? " " : ", "); marcarSujo(); }
+const temItem = (lista, x) => lista.some((y) => y.toLowerCase() === x.toLowerCase());
+function alternarItem(nome, item, hashtags) {
+  let l = listaDoCampo(nome, hashtags);
+  l = temItem(l, item) ? l.filter((y) => y.toLowerCase() !== item.toLowerCase()) : l.concat(item);
+  gravarLista(nome, l, hashtags);
+}
+function renderTom() {
+  const l = listaDoCampo("canal.tom");
+  $("#tom-chips").innerHTML = TONS.map((t) => `<button type="button" class="chip-sug${temItem(l, t) ? " on" : ""}" data-tom="${escapa(t)}">${escapa(t)}</button>`).join("")
+    + `<button type="button" class="chip-sug" data-tom-outro>✏️ outro…</button>`;
+}
+$("#tom-chips").addEventListener("click", (e) => {
+  e.preventDefault();
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.hasAttribute("data-tom-outro")) { const i = campoF("canal.tom"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); return; }
+  alternarItem("canal.tom", b.dataset.tom); renderTom();
+});
+campoF("canal.tom").addEventListener("input", renderTom);
+
+/* ── Meu canal: sugestões da internet por jogo ── */
+const SUG_CAMPOS = {
+  nicho: { campo: "canal.nicho", rotulo: "Nicho" }, publico: { campo: "canal.publico", rotulo: "Público" },
+  tom: { campo: "canal.tom", rotulo: "Tom" }, temas: { campo: "canal.temas", rotulo: "Temas recorrentes" },
+  hashtags: { campo: "canal.hashtags", rotulo: "Hashtags", hashtags: true }, palavras: { campo: "canal.palavrasOuro", rotulo: "Palavras de ouro" },
+};
+let sugCanal = {};   // {campo: [..]} do jogo atual
+let sugJogo = "";
+function nomeJogoAtual() {
+  if (typeof perfilJogo !== "undefined" && perfilJogo && perfilJogo.nome) return perfilJogo.nome;
+  const sel = $("#sel-jogo");
+  return sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.trim() : "";
+}
+function renderSugCanal() {
+  const caixa = $("#sug-campos");
+  const blocos = Object.entries(sugCanal).filter(([, l]) => l && l.length).map(([k, l]) => {
+    const d = SUG_CAMPOS[k];
+    const atual = listaDoCampo(d.campo, d.hashtags);
+    const chips = l.map((x) => `<button type="button" class="chip-sug${temItem(atual, x) ? " on" : ""}" data-sug-campo="${k}" data-sug="${escapa(x)}">${escapa(x)}</button>`).join("");
+    return `<div class="sug-bloco"><div class="sug-cab"><b>${d.rotulo}</b><span class="respiro"></span>
+      <button type="button" class="link" data-sug-todas="${k}">usar todas</button>
+      <button type="button" class="link" data-sug-tirar="${k}">retirar todas</button></div>
+      <div class="chips-sug">${chips}</div></div>`;
+  });
+  caixa.innerHTML = blocos.join("");
+}
+async function buscarSugestoes(campos, novo) {
+  const jogo = nomeJogoAtual();
+  if (!jogo) return toast("Escolha o jogo atual primeiro.");
+  $("#sug-status").textContent = `🔎 pesquisando o que funciona em Shorts de ${jogo}… (pode levar 1–3 min)`;
+  $("#sug-buscar").disabled = true;
+  const r = await post("/api/canal/sugestoes", { jogo, campos, novo: !!novo }).catch(() => ({ erro: "o app não respondeu" }));
+  $("#sug-buscar").disabled = false;
+  if (r.erro) { $("#sug-status").textContent = "⚠ " + r.erro; return; }
+  if (sugJogo !== jogo) sugCanal = {};
+  sugJogo = jogo;
+  Object.assign(sugCanal, r.sugestoes || {});
+  const n = Object.values(r.sugestoes || {}).reduce((a, l) => a + l.length, 0);
+  $("#sug-status").innerHTML = !n ? "⚠ a IA não devolveu sugestões — tente de novo"
+    : r.internet === false ? `⚠ <b>sem internet</b>: ${n} sugestões vieram só da IA, sem pesquisa — confira antes de usar`
+    : `✅ ${n} sugestões para ${escapa(jogo)}${r.cache ? " (guardadas da última busca)" : " (pesquisadas agora)"}`;
+  $("#sug-novo").hidden = !n;
+  renderSugCanal();
+}
+$("#sug-buscar").addEventListener("click", () => buscarSugestoes(Object.keys(SUG_CAMPOS), false));
+$("#sug-novo").addEventListener("click", () => buscarSugestoes(Object.keys(SUG_CAMPOS), true));
+document.querySelectorAll("[data-sugerir]").forEach((b) => b.addEventListener("click", (e) => {
+  e.preventDefault();
+  buscarSugestoes([b.dataset.sugerir], false);
+}));
+$("#sug-campos").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.sug) { const d = SUG_CAMPOS[b.dataset.sugCampo]; alternarItem(d.campo, b.dataset.sug, d.hashtags); }
+  else if (b.dataset.sugTodas || b.dataset.sugTirar) {
+    const k = b.dataset.sugTodas || b.dataset.sugTirar, d = SUG_CAMPOS[k];
+    let l = listaDoCampo(d.campo, d.hashtags);
+    if (b.dataset.sugTodas) sugCanal[k].forEach((x) => { if (!temItem(l, x)) l.push(x); });
+    else l = l.filter((y) => !temItem(sugCanal[k], y));
+    gravarLista(d.campo, l, d.hashtags);
+  }
+  renderSugCanal(); renderTom();
+});
+Object.values(SUG_CAMPOS).forEach((d) => campoF(d.campo).addEventListener("input", renderSugCanal));
+// trocou o jogo: o Tom volta ao zero e as sugestões do jogo anterior somem
+$("#sel-jogo").addEventListener("change", async () => {
+  campoF("canal.tom").value = "";
+  renderTom();
+  sugCanal = {}; sugJogo = ""; renderSugCanal();
+  $("#sug-status").textContent = "jogo trocado: o Tom voltou ao zero — busque sugestões para o novo jogo";
+  $("#sug-novo").hidden = true;
+});
+
+/* ── Aprendido com você (Início + Meu canal) ── */
+async function renderAprendido() {
+  const r = await getJson("/api/aprendizado/resumo").catch(() => null);
+  const itens = (r && r.itens) || [];
+  document.querySelectorAll("[data-aprendido]").forEach((el) => {
+    el.innerHTML = itens.length ? itens.map((it, i) => `<div class="aprendido-item">
+        <svg class="ico" aria-hidden="true"><use href="#i-${escapa(it.icone || "brain")}"/></svg>
+        <div><div>${it.texto}</div><span class="dica">${escapa(it.detalhe || "")}</span></div>
+        ${it.aplicar ? `<button type="button" class="secundario mini-btn" data-aplicar="${i}">Aplicar</button>` : ""}
+      </div>`).join("") : `<p class="dica" style="margin:0">${escapa((r && r.motivo) || "Nada aprendido ainda.")}</p>`;
+  });
+  $("#inicio-aprendido").hidden = !itens.length;
+  window._aprendidoItens = itens;
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-aplicar]");
+  if (b) {
+    const it = (window._aprendidoItens || [])[Number(b.dataset.aplicar)];
+    if (!it || !it.aplicar) return;
+    const a = it.aplicar;
+    if (a.duracao) {
+      $("#pj-dmin").value = a.duracao[0]; $("#pj-dmax").value = a.duracao[1];
+      $("#btn-pj-salvar").click();
+      toast(`Duração dos cortes deste jogo: ${a.duracao[0]}–${a.duracao[1]} s ✅`);
+    } else {
+      if (a.contextoAcao != null) campoF("selecao.contextoAcao").value = a.contextoAcao;
+      if (a.pesos) Object.entries(a.pesos).forEach(([g, v]) => { const el = campoF("selecao.pesos." + g); if (el) el.value = v; });
+      if (await salvarConfig()) toast("Aplicado e salvo ✅ (vale para os próximos vídeos)");
+    }
+    b.disabled = true; b.textContent = "✓ aplicado";
+    return;
+  }
+  const esq = e.target.closest("[data-esquecer]");
+  if (esq) {
+    if (!cliqueConfirmado(esq)) return;
+    const r = await post("/api/aprendizado/esquecer", {});
+    if (r.erro) return toast(r.erro);
+    toast("Pronto: o app esqueceu o histórico (guardei uma cópia .bak).");
+    renderAprendido();
+  }
+});
+document.addEventListener("aba", (e) => { if (e.detail === "inicio" || e.detail === "canal") renderAprendido().catch(() => {}); });
+
+/* depois que a config do canal é carregada */
+window.depoisDePreencher = function () {
+  renderEdicao(); renderRefs(); renderTom(); renderSugCanal();
+  $("#tipo-momento").value = tipoMomentoAtual();
+  renderAprendido().catch(() => {});
+};

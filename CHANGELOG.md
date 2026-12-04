@@ -3,6 +3,23 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 🟢 Overhaul 6: o seu jeito de editar (sugestões, referências, clipes, aprendizado)
+
+- **Novo vídeo › 1**: "Como é esse vídeo?" — *Gravação longa* ou *Clipes já editados* (tirar o que sobra no começo/fim
+  ou juntar num compilado). Links de referência ("copiar o estilo" vai para a IA; "baixar e usar" entra na fila) e
+  "Como eu quero a edição" com sugestões em um clique.
+- **Novo vídeo › 2**: "Que tipo de momento você quer mais" (equilibrado / ação / falas) muda os pesos; corte termina com a
+  **frase inteira** (`selecao.fraseCompleta`).
+- **Novo vídeo › 4**: tira "hã", "ahn", "hum", "éé" só da legenda (`legenda.tirarVicios`).
+- **Novo vídeo › 5**: "Usar uma música do meu PC…" copia o arquivo para a pasta de músicas e já deixa como fixa.
+- **Meu canal**: sugestões da internet por jogo (Claude + busca; sem internet avisa), por campo ou todas; usar todas /
+  retirar todas / um por um. Tom em chips (volta ao zero quando troca o jogo). **Palavras de ouro** (vão para a IA).
+- **Aprendido com você** (Início e Meu canal): duração preferida, início/fim, layout e pesos, com **Aplicar** e
+  **esquecer** (guarda .bak). Nada muda sozinho.
+- Servidor: `/api/canal/sugestoes`, `/api/aprendizado/resumo`, `/api/aprendizado/esquecer`, `/api/musica/importar`,
+  `/api/arquivos?tipo=audio`.
+- Limite honesto: o app ainda **não** corta silêncios no meio de um clipe; só tira sobras do começo/fim e os vícios da legenda.
+
 ## 🟢 Overhaul 5: Tutorial e Assistente "Me guia"
 - **Tutorial** de 5 telas (botão no pé da barra lateral). Abre sozinho na primeira vez que você entra num canal;
   ← → e Esc funcionam.

@@ -189,7 +189,7 @@ def modelo_claude(cfg):
     return m if m in MODELOS_CLAUDE else MODELO_CLAUDE_PADRAO
 
 
-def _claude_chat(cfg, sistema, usuario, json_saida=True, timeout=600, imagens_jpeg=None):
+def _claude_chat(cfg, sistema, usuario, json_saida=True, timeout=600, imagens_jpeg=None, web=False):
     """Uma pergunta ao Claude pelo `claude -p` (login da assinatura). Devolve (texto, uso).
 
     - prompt vai pelo stdin e o sistema por arquivo (sem limite de linha de comando);
@@ -222,6 +222,8 @@ def _claude_chat(cfg, sistema, usuario, json_saida=True, timeout=600, imagens_jp
             usuario = (usuario + "\n\nAbra e olhe estas imagens com a ferramenta Read, na ordem:\n"
                        + "\n".join(nomes))
             args += ["--tools", "Read", "--allowedTools", "Read", "--add-dir", pasta]
+        elif web:   # Overhaul 6: só a busca na internet (sugestões do Meu canal) — nada de arquivos nem comandos
+            args += ["--tools", "WebSearch", "--allowedTools", "WebSearch"]
         else:
             args += ["--tools", ""]
         env = dict(os.environ)
@@ -329,6 +331,20 @@ def texto(cfg, sistema, usuario, json_saida=True, timeout=600, temperatura=0.4):
     conteudo, uso = _claude_chat(cfg, sistema, usuario, json_saida, timeout)
     return conteudo, {"provedor": "nuvem", "modelo": "claude-" + modelo_claude(cfg),
                       "uso": uso, "fallback": False}
+
+
+def pesquisar(cfg, sistema, usuario, timeout=420):
+    """Overhaul 6: pergunta que precisa da internet. Usa o Claude (sua assinatura) com a ferramenta de busca;
+    sem o Claude, cai na IA de texto escolhida (sem internet — responde pelo que já sabe). Devolve (json, info)."""
+    if exe_claude():
+        try:
+            conteudo, uso = _claude_chat(cfg, sistema, usuario, True, timeout, web=True)
+            return extrair_json(conteudo), {"provedor": "nuvem", "internet": True, "uso": uso}
+        except ErroApi as e:
+            estado.log(f"busca na internet pelo Claude falhou ({str(e)[:120]}) — usando a IA sem internet", "aviso")
+    conteudo, info = texto(cfg, sistema, usuario, json_saida=True, timeout=timeout)
+    info["internet"] = False
+    return extrair_json(conteudo), info
 
 
 def visao(cfg, sistema, usuario, imagens_jpeg, json_saida=True, timeout=600, detalhe="low"):

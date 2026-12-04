@@ -178,6 +178,10 @@
       <button type="button" id="rascunho-descartar" class="link">descartar</button>
       <button type="button" id="rascunho-continuar" class="primario">Continuar</button>
     </div>
+    <div id="inicio-aprendido" class="painel" hidden>
+      <h3><svg class="ico" aria-hidden="true"><use href="#i-brain"/></svg> Aprendido com você <span class="sublabel">— clique em Aplicar para usar; nada muda sozinho</span></h3>
+      <div class="aprendido-lista" data-aprendido></div>
+    </div>
     <div id="aguardando-banner" class="banner contagem" hidden>
       <span class="pulso"></span>
       <div class="banner-textos">
@@ -338,6 +342,33 @@
         <button type="button" id="btn-escolher-arquivo" class="secundario">📁 Escolher arquivo…</button>
       </div>
     </div>
+    <div class="painel" id="sec-edicao">
+      <h3>🎬 Como é esse vídeo? <span class="sublabel">— e como você quer a edição</span></h3>
+      <input type="hidden" name="edicao.tipo">
+      <div class="tipo-cards" id="edicao-tipo">
+        <button type="button" data-tipo="longo"><b>🎙️ Gravação longa</b><span>live, gameplay inteira, podcast — o app procura os melhores momentos</span></button>
+        <button type="button" data-tipo="clipes"><b>✂️ Clipes já editados</b><span>vídeos curtos que você já cortou — o app só limpa ou junta</span></button>
+      </div>
+      <div id="edicao-clipes" hidden>
+        <label>O que fazer com os clipes
+          <select name="edicao.clipes">
+            <option value="limpar">tirar o que sobra (começo e fim parados) e colocar legenda</option>
+            <option value="compilado">juntar vários num compilado</option>
+          </select>
+        </label>
+        <p class="dica" id="edicao-clipes-dica"></p>
+        <button type="button" id="edicao-abrir-compilado" class="secundario" hidden>🎞️ Montar o compilado agora</button>
+      </div>
+      <h4 class="sub-h">🔗 Vídeos de referência <span class="sublabel">(opcional — cole links de Shorts que você gosta)</span></h4>
+      <input type="hidden" name="edicao.referencias">
+      <div id="refs-lista" class="refs-lista"></div>
+      <button type="button" id="refs-add" class="link">＋ adicionar link</button>
+      <p class="dica">“Copiar o estilo”: a IA lê o link como exemplo do que você gosta. “Baixar e usar”: o vídeo entra na fila e também vira cortes.</p>
+      <label>✍️ Como eu quero a edição <span class="sublabel">(a IA lê isso ao escolher os trechos e escrever os títulos)</span>
+        <textarea name="edicao.descricao" rows="3" placeholder="ex.: começar direto na ação, cortes rápidos, manter as minhas risadas, terminar no clímax"></textarea>
+      </label>
+      <div class="chips-sug" id="edicao-sug"></div>
+    </div>
 
     </div>
     <div class="passo-p" data-p="2">
@@ -353,6 +384,18 @@
           <label>Candidatos por hora de vídeo <span class="sublabel">(15–30)</span>
             <input name="selecao.candidatosPorHora" type="number" min="5" max="60">
           </label>
+        </div>
+        <div class="grade">
+          <label>Que tipo de momento você quer mais
+            <select id="tipo-momento">
+              <option value="">— do jeito que está (pesos atuais) —</option>
+              <option value="equilibrado">⚖️ equilibrado: ação e falas</option>
+              <option value="acao">💥 mais ação: explosões, perseguições, tiros</option>
+              <option value="falas">😂 mais falas e reações: risadas, zoeira, conversa</option>
+            </select>
+            <span class="sublabel" id="tipo-momento-dica">muda os pesos de Meu canal → Aprendido com você</span>
+          </label>
+          <label class="linha-check" style="align-self:end"><input type="checkbox" name="selecao.fraseCompleta"> 💬 Terminar o corte com a frase inteira <span class="sublabel">(não corta você no meio da fala)</span></label>
         </div>
         <p class="aviso-mudou">⏱️ A <b>duração dos cortes</b> agora fica no perfil de cada jogo:
           <b>Perfil do canal → 🎮 Jogo atual</b> (com atalhos para TikTok, Reels e Shorts).
@@ -515,6 +558,7 @@
           </label>
           <p class="dica" style="margin-top:22px">A tradução é feita pela IA de texto do canal (Programa → Transcrição e IA). Se ela falhar, a legenda sai no original.</p>
         </div>
+        <label class="linha-check" data-cond="legenda"><input type="checkbox" name="legenda.tirarVicios"> 🧹 Tirar “hã”, “ahn”, “hum”, “éé” da legenda <span class="sublabel">(só do texto; o áudio fica igual)</span></label>
         <div class="linha-botoes" data-cond="legenda">
           <button type="button" id="btn-legenda-salvar-preset" class="secundario">⭐ Salvar este estilo como preset</button>
           <span class="dica" id="legenda-preset-dica"></span>
@@ -575,6 +619,10 @@
               <button type="button" id="btn-musica-baixar" class="secundario">⬇️ Baixar só o áudio</button>
             </div>
             <p class="dica">O áudio vai para a pasta de músicas do app e entra na lista abaixo. Limite: vídeos de até 15 min.</p>
+          </div>
+          <div class="linha-botoes">
+            <button type="button" id="btn-musica-arquivo" class="secundario">🎵 Usar uma música do meu PC…</button>
+            <span class="dica">copia o arquivo para a pasta de músicas e deixa ele como a música de todos os Shorts</span>
           </div>
           <input type="hidden" name="musica.arquivo">
           <div class="musica-cabecalho">
@@ -793,14 +841,17 @@
         <div class="grade">
           <label>Nicho
             <input name="canal.nicho" placeholder="gameplay de GTA 6">
+            <button type="button" class="mini-sug" data-sugerir="nicho">✨ sugerir</button>
           </label>
           <label>Público
             <input name="canal.publico" placeholder="jovens que curtem jogos">
+            <button type="button" class="mini-sug" data-sugerir="publico">✨ sugerir</button>
           </label>
         </div>
         <div class="grade">
-          <label>Tom
+          <label>Tom <span class="sublabel">(clique para ligar/desligar; volta ao zero quando troca o jogo)</span>
             <input name="canal.tom" placeholder="zoeira, reações exageradas">
+            <span class="chips-sug" id="tom-chips"></span>
           </label>
           <label>Linguagem
             <input name="canal.linguagem" placeholder="gírias de gamer, informal">
@@ -809,10 +860,25 @@
         <div class="grade">
           <label>Temas recorrentes
             <input name="canal.temas" placeholder="perseguições, fails, bugs, clutches">
+            <button type="button" class="mini-sug" data-sugerir="temas">✨ sugerir</button>
           </label>
           <label>Hashtags das descrições
             <input name="canal.hashtags" placeholder="#shorts #gta6 #gameplay">
+            <button type="button" class="mini-sug" data-sugerir="hashtags">✨ sugerir</button>
           </label>
+        </div>
+        <label>⭐ Palavras de ouro <span class="sublabel">(termos que o público procura — a IA usa nos títulos e descrições)</span>
+          <input name="canal.palavrasOuro" placeholder="ex.: gta 6, perseguição, polícia, bug, wasted">
+          <button type="button" class="mini-sug" data-sugerir="palavras">✨ sugerir</button>
+        </label>
+        <div class="sug-caixa" id="sug-canal">
+          <div class="linha-botoes">
+            <button type="button" id="sug-buscar" class="secundario">🔎 Buscar sugestões da internet para este jogo</button>
+            <button type="button" id="sug-novo" class="link" hidden>buscar de novo</button>
+            <span id="sug-status" class="dica" style="margin:0"></span>
+          </div>
+          <p class="dica" style="margin:6px 0 0">São só <b>sugestões</b>: nada entra no seu canal até você clicar num item (ou em “usar todas”) e salvar.</p>
+          <div id="sug-campos"></div>
         </div>
         <div class="grade">
           <label>Acompanhar o canal automaticamente <span class="sublabel">(opcional — ID do canal, UC…)</span>
@@ -833,6 +899,10 @@
 
       <div class="painel" id="sec-aprendido">
         <h3>🧠 Aprendido com você <span class="sublabel">— vem do que você aprova (A), rejeita (R) e ajusta (E); nada muda sozinho</span></h3>
+        <div class="aprendido-lista" data-aprendido></div>
+        <div class="linha-botoes" style="margin-bottom:10px">
+          <button type="button" class="link perigo-link" data-esquecer>esquecer o que aprendeu</button>
+        </div>
         <p class="dica" style="margin:0 0 12px">Peso de cada sinal na nota do trecho (0 = ignora · 1 = normal · 2 = dobro).</p>
         <div class="grade grade-4">
           <label>Peso: texto, gancho e palavras-gatilho <input name="selecao.pesos.texto" type="number" min="0" max="2" step="0.1"></label>

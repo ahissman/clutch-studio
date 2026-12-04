@@ -108,6 +108,25 @@ def baixar_link(cfg, link):
             "tamanhoMB": round(os.path.getsize(caminho) / 1048576, 1)}
 
 
+EXT_AUDIO = (".mp3", ".m4a", ".wav", ".ogg", ".opus", ".flac", ".aac")
+
+
+def importar_arquivo(cfg, caminho):
+    """Overhaul 6: copia UMA música do PC para a pasta de músicas em uso (o original fica onde está)."""
+    import shutil
+    origem = str(caminho or "").strip().strip("\"'")
+    if not origem or not os.path.isfile(origem):
+        raise RuntimeError("arquivo não encontrado: " + (origem or "(vazio)"))
+    if os.path.splitext(origem)[1].lower() not in EXT_AUDIO:
+        raise RuntimeError("formato de música não aceito (use mp3, m4a, wav, ogg, opus, flac ou aac)")
+    destino_pasta = pasta_da_fonte(cfg)
+    os.makedirs(destino_pasta, exist_ok=True)
+    destino = os.path.join(destino_pasta, os.path.basename(origem))
+    if os.path.abspath(destino) != os.path.abspath(origem):
+        shutil.copyfile(origem, destino)
+    return os.path.basename(destino)
+
+
 def escolher(cfg, semente=None):
     """A música que vai para um Short (Parte 2): a fixa escolhida ou uma aleatória da pasta. None = nenhuma."""
     m = (cfg or {}).get("musica") or {}

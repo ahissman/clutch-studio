@@ -119,3 +119,62 @@ def sugerir(cfg, base):
                               "atual": atual[g], "sugerido": novo, "explicacao": txt})
     res["ok"] = True
     return res
+
+
+LAYOUT_ROTULO = {"foco": "foco no rosto", "duplo": "2 pessoas", "centro": "gameplay com zoom", "dividido": "gameplay dividida",
+                 "inteiro": "gameplay inteira", "jogo": "gameplay + webcam", "react": "react", "tela": "tela + apresentador"}
+
+
+def resumo(cfg, base):
+    """Overhaul Etapa 6 — "Aprendido com você" ampliado: duração preferida, início/fim, layout, pesos.
+    Cada item tem `aplicar` (o que muda se você clicar) — nada é aplicado sozinho."""
+    eventos = ler(base)["eventos"]
+    sug = sugerir(cfg, base)
+    itens = []
+    ultima = {}
+    for e in eventos:
+        if e.get("acao") in ("aprovado", "rejeitado") and not e.get("lote"):
+            ultima[(e.get("projeto"), e.get("id"))] = e
+    durs = sorted(float(e.get("duracao") or 0) for e in ultima.values() if e["acao"] == "aprovado" and e.get("duracao"))
+    if len(durs) >= 5:
+        q = lambda p: durs[min(len(durs) - 1, int(round(p * (len(durs) - 1))))]
+        dmin, dmax = int(round(q(0.25))), int(round(q(0.75)))
+        if dmax - dmin < 6:
+            dmin, dmax = max(5, dmin - 3), dmax + 3
+        itens.append({"icone": "brain", "texto": f"Prefere cortes de <b>{dmin} a {dmax} s</b>", "detalhe": f"em {len(durs)} aprovados",
+                      "aplicar": {"duracao": [dmin, dmax]}})
+    aj = [e for e in eventos if e.get("acao") == "ajuste"]
+    if len(aj) >= 3:
+        di = sum(float(e.get("inicioDelta") or 0) for e in aj) / len(aj)
+        df = sum(float(e.get("fimDelta") or 0) for e in aj) / len(aj)
+        if abs(di) >= 0.5:
+            itens.append({"icone": "cut", "texto": f"Começa o corte <b>{abs(di):.1f} s {'mais tarde' if di > 0 else 'mais cedo'}</b> que o app",
+                          "detalhe": f"em {len(aj)} ajustes" + (" · menos contexto antes do pico" if di > 0 else " · mais contexto antes do pico"),
+                          "aplicar": {"contextoAcao": round(max(1.0, min(5.0, float((cfg.get('selecao') or {}).get('contextoAcao') or 2.5) - di)), 1)}})
+        if abs(df) >= 0.5:
+            itens.append({"icone": "cut", "texto": f"{'Estica' if df > 0 else 'Encurta'} o fim em <b>{abs(df):.1f} s</b>",
+                          "detalhe": f"em {len(aj)} ajustes", "aplicar": None})
+    lays = [e.get("layout") for e in eventos if e.get("acao") == "layout" and e.get("layout")]
+    if len(lays) >= 3:
+        top = max(set(lays), key=lays.count)
+        if lays.count(top) / len(lays) >= 0.5:
+            itens.append({"icone": "film", "texto": f"Escolhe o layout <b>{LAYOUT_ROTULO.get(top, top)}</b>",
+                          "detalhe": f"{lays.count(top)} de {len(lays)} vezes que trocou", "aplicar": None})
+    if sug.get("ok"):
+        mud = [g for g in sug["grupos"] if g["sugerido"] != g["atual"]]
+        if mud:
+            g = max(mud, key=lambda x: abs(x["sugerido"] - x["atual"]))
+            itens.append({"icone": "eye", "texto": f"Aprova mais com <b>{g['rotulo']}</b>" if g["sugerido"] > g["atual"]
+                          else f"<b>{g['rotulo']}</b> pesa menos para você",
+                          "detalhe": f"peso {g['atual']:.1f} → {g['sugerido']:.1f} sugerido", "aplicar": {"pesos": sug["sugerido"]}})
+    return {"itens": itens, "aprovados": sug["aprovados"], "rejeitados": sug["rejeitados"], "ajustes": sug["ajustes"],
+            "motivo": "" if itens else "Ainda é pouco: aprove (A), rejeite (R) e ajuste (E) alguns cortes que o app começa a aprender o seu gosto."}
+
+
+def esquecer(base):
+    """Apaga o histórico de decisões (guarda uma cópia .bak)."""
+    import shutil
+    c = _caminho(base)
+    if os.path.exists(c):
+        shutil.copyfile(c, c + ".bak")
+        os.remove(c)

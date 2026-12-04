@@ -1038,3 +1038,31 @@ input, textarea { caret-color: var(--accent); }
 .bolinhas { display: flex; gap: 6px; margin-right: auto; }
 .bolinhas i { width: 8px; height: 8px; border-radius: 50%; background: var(--border); transition: all .2s; }
 .bolinhas i.on { background: var(--accent); width: 20px; border-radius: 9px; }
+
+/* ═══════════ Overhaul Etapa 6: tipo de vídeo, referências, sugestões, aprendido ═══════════ */
+.tipo-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.tipo-cards button { text-align: left; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-lg);
+  background: var(--bg); color: var(--text); box-shadow: none; }
+.tipo-cards button b { display: block; font-size: 14px; margin-bottom: 3px; }
+.tipo-cards button span { color: var(--muted); font-size: 12.5px; font-weight: 400; }
+.tipo-cards button.ativo { border-color: var(--accent); background: rgba(200, 240, 49, .08); }
+.sub-h { margin: 16px 0 8px; font-size: 14px; }
+.refs-lista { display: grid; gap: 8px; margin-bottom: 6px; }
+.ref-linha { display: grid; grid-template-columns: minmax(0, 1fr) 210px auto; gap: 8px; align-items: center; }
+.chips-sug { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip-sug { padding: 4px 11px; font-size: 12.5px; font-weight: 500; border-radius: var(--r-pill); border: 1px solid var(--border);
+  background: var(--bg); color: var(--muted); box-shadow: none; }
+.chip-sug:hover { color: var(--text); border-color: #3a414b; }
+.chip-sug.on { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.mini-sug { margin-top: 6px; padding: 3px 10px; font-size: 12px; font-weight: 500; border-radius: var(--r-pill);
+  background: transparent; border: 1px dashed var(--border); color: var(--accent); box-shadow: none; justify-self: start; width: max-content; }
+.sug-caixa { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--elev); }
+.sug-bloco { margin-top: 12px; }
+.sug-cab { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.aprendido-lista { display: grid; gap: 8px; margin-bottom: 10px; }
+.aprendido-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg); }
+.aprendido-item .ico { color: var(--accent); width: 20px; height: 20px; }
+.aprendido-item .dica { margin: 0; }
+.aprendido-item .mini-btn { margin-top: 0; }
+@media (max-width: 760px) { .tipo-cards, .ref-linha { grid-template-columns: 1fr; } }

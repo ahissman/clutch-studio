@@ -89,6 +89,7 @@ EMOJIS_EXTRA = [
     (r"^(insano|absurdo|surreal|incr[ií]vel)$", "🤯"), (r"^(top|perfeito|lindo)$", "✨"), (r"^(raiva|odeio)$", "😡"),
     (r"^(olha|olhe|v[eê])$", "👀"), (r"^(acabou|fim|morreu)$", "☠️"), (r"^(rápido|rapido|voa|voando)$", "⚡"),
 ]
+VICIOS = re.compile(r"^(h+[ãa]+h*|[ãa]+h+n*|ahn+|hu*m+|hmm+|é{2,}|e{2,}h*|eh+|uh+m*|ãã+|aham)$")
 EMOJI_TIPO = {"engracado": "😂", "fail": "💀", "bug": "🤖", "acao": "💥", "clutch": "🔥", "susto": "😱"}
 FONTE_EMOJI = "Segoe UI Emoji"
 
@@ -224,6 +225,8 @@ def montar_ass(cfg, words, largura=1080, altura=1920, topo=None, traducao=None):
     sombra = int(round(max(0, min(12, int(est.get("sombra") or 0))) * esc))
     prefixo = "{" + pos_xy + ("\\blur4" if est.get("brilho") else "") + "}" if (pos_xy or est.get("brilho")) else ""
     n = est["palavrasPorVez"]
+    if lg.get("tirarVicios", True):           # Overhaul 6: "hã", "ahn", "hum", "éé"… não viram legenda
+        words = [w for w in words if not VICIOS.match(re.sub(r"[^\wáéíóúâêôãõç]", "", str(w.get("word") or "").lower()))]
 
     def txt(w):
         t = _limpo(w.get("word"))

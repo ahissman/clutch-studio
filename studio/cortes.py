@@ -69,6 +69,18 @@ def montar_prompt(cfg, qtd):
     perfil = perfis.carregar(c.get("jogo"))
     p = p.replace("__JOGO__", str(perfil.get("nome") or "não informado"))
     p = p.replace("__GATILHOS__", ", ".join((perfil.get("gatilhos") or [])[:25]) or "—")
+    # Overhaul 6: palavras que valem ouro, como o usuário quer a edição e os vídeos de referência
+    extra = []
+    if str(c.get("palavrasOuro") or "").strip():
+        extra.append("Palavras que valem ouro neste jogo (use nos títulos/descrições quando couber): " + str(c["palavrasOuro"]).strip())
+    ed = cfg.get("edicao") or {}
+    if str(ed.get("descricao") or "").strip():
+        extra.append("Como o dono do canal quer a edição (siga isso ao escolher e ao escrever): " + str(ed["descricao"]).strip())
+    refs = [r["url"] for r in ed.get("referencias") or [] if r.get("uso") == "estilo" and r.get("url")]
+    if refs:
+        extra.append("Vídeos de referência de estilo (o dono quer algo parecido): " + " · ".join(refs[:5]))
+    if extra:
+        p += "\n\nPREFERÊNCIAS DO CANAL:\n- " + "\n- ".join(extra)
     return p.replace("__QTD__", str(qtd))
 
 

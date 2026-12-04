@@ -45,6 +45,14 @@ PADRAO = {
         "tipoVideoCanal": "qualquer", # qualquer | curto | medio | longo — só com channelId
         "formato": "9:16",            # 9:16 | 1:1 | 4:5 | 16:9 — formato padrão dos cortes (fase E)
         "jogo": "generico",           # Clutch Studio (Etapa 2): id do perfil em perfis/<id>.json
+        "palavrasOuro": "",           # Overhaul 6: palavras que valem ouro nos títulos/descrições do jogo
+    },
+    # Overhaul 6: como é o vídeo e como você quer a edição (passo 1 do Novo vídeo)
+    "edicao": {
+        "tipo": "longo",              # longo = gravação longa (o app acha os momentos) | clipes = já editados
+        "clipes": "limpar",           # com clipes: limpar (padrão) | compilado (tira sobras do começo/fim e "hã")
+        "referencias": [],            # [{"url": "...", "uso": "estilo" | "usar"}]
+        "descricao": "",              # "como eu quero a edição" (vai para a IA)
     },
     "cortes": {
         "modo": "fixo",               # fixo = porVideo por vídeo | auto = por10min × blocos (máx. 40)
@@ -76,6 +84,7 @@ PADRAO = {
         "maiusculas": False,
         "corDestaque": "",            # "" = sem destaque | "#FFE600" = palavra falada em amarelo
         "emojis": False,
+        "tirarVicios": True,          # Overhaul 6: tira "hã", "ahn", "hum" da legenda
         "meusPresets": {},
     },
     # Etapa 7: texto do gancho no topo da tela nos primeiros segundos (IA escreve; dá para editar no Ajustar)
@@ -96,6 +105,7 @@ PADRAO = {
         "contextoAcao": 2.5,          # segundos de contexto antes do pico (2–3 s)        # Clutch Studio 3d: a IA de visão olha os quadros e diz o tipo do momento
         "pesoIa": 0.5,                # score = pesoIa × IA + (1 − pesoIa) × local
         "pesos": {"texto": 1.0, "audio": 1.0, "rosto": 0.7, "cena": 0.4, "jogo": 1.0},   # jogo = impactos/som do jogo (Etapa 3)
+        "fraseCompleta": True,        # Overhaul 6: o corte termina na frase inteira
         "layoutAuto": True,           # fase E: usar o layout sugerido pela análise da cena (False = sempre foco)
     },
     "audio": {
@@ -554,6 +564,21 @@ def atualizar(parcial, canal_id=None):
         av = novo["avancado"]
         av["verificarAtualizacoes"] = bool(av.get("verificarAtualizacoes", True))
         se["layoutAuto"] = bool(se.get("layoutAuto", True))
+        se["fraseCompleta"] = bool(se.get("fraseCompleta", True))
+        lg["tirarVicios"] = bool(lg.get("tirarVicios", True))
+        ed = novo.setdefault("edicao", {})
+        ed["tipo"] = ed.get("tipo") if ed.get("tipo") in ("longo", "clipes") else "longo"
+        ed["clipes"] = ed.get("clipes") if ed.get("clipes") in ("compilado", "limpar") else "limpar"
+        refs = ed.get("referencias")
+        if isinstance(refs, str):
+            try:
+                refs = json.loads(refs or "[]")
+            except ValueError:
+                refs = []
+        ed["referencias"] = [{"url": str(r.get("url") or "").strip()[:400], "uso": r.get("uso") if r.get("uso") in ("estilo", "usar") else "estilo"}
+                             for r in (refs if isinstance(refs, list) else []) if isinstance(r, dict) and str(r.get("url") or "").strip()][:8]
+        ed["descricao"] = str(ed.get("descricao") or "")[:2000]
+        novo["canal"]["palavrasOuro"] = str(novo["canal"].get("palavrasOuro") or "")[:600]
         c2 = novo["canal"]
         c2["formato"] = c2.get("formato") if c2.get("formato") in ("9:16", "1:1", "4:5", "16:9") else "9:16"
         from . import perfis   # Clutch Studio (Etapa 2): jogo inexistente volta para o genérico

@@ -593,10 +593,11 @@ def _atalhos_arquivos():
     return saida
 
 
-def _listar_arquivos(pasta):
+def _listar_arquivos(pasta, tipo="video"):
+    exts = musica.EXT_AUDIO if tipo == "audio" else EXT_VIDEO
     pasta = str(pasta or "").strip().strip('"')
     if not pasta:
-        pasta = os.path.join(os.path.expanduser("~"), "Videos")
+        pasta = os.path.join(os.path.expanduser("~"), "Music" if tipo == "audio" else "Videos")
         if not os.path.isdir(pasta):
             pasta = os.path.expanduser("~")
     pasta = os.path.abspath(pasta)
@@ -611,7 +612,7 @@ def _listar_arquivos(pasta):
             try:
                 if os.path.isdir(cam):
                     pastas.append({"nome": nome, "caminho": cam})
-                elif nome.lower().endswith(EXT_VIDEO):
+                elif nome.lower().endswith(exts):
                     arquivos.append({"nome": nome, "caminho": cam, "tamanhoMB": round(os.path.getsize(cam) / 1e6)})
             except OSError:
                 continue
@@ -622,6 +623,64 @@ def _listar_arquivos(pasta):
         pai = None
     return {"pasta": pasta, "pai": pai, "atalhos": _atalhos_arquivos(), "pastas": pastas[:400], "arquivos": arquivos[:400]}
 
+
+
+# ─────────── Overhaul 6: sugestões do Meu canal (nicho, tom, hashtags, palavras de ouro) para um jogo ───────────
+CAMPOS_SUGESTAO = {"nicho": "nichos/ângulos de canal (frases curtas)", "publico": "públicos (quem assiste)",
+                   "tom": "tons de voz (1–3 palavras cada)", "temas": "temas recorrentes de cortes que funcionam",
+                   "hashtags": "hashtags (com #, sem espaço, misture grandes e de nicho)",
+                   "palavras": "palavras que valem ouro em títulos e buscas (termos que o público procura)"}
+
+
+def _sugestoes_canal(corpo):
+    """Pesquisa na internet (Claude + busca) o que funciona em Shorts do jogo. Só SUGERE: nada é gravado aqui.
+    Guarda um cache por jogo em <pastaBase>/_sugestoes/ (buscar de novo = novo=true)."""
+    cfg = config.carregar()
+    jogo = str(corpo.get("jogo") or "").strip()[:80]
+    if not jogo:
+        raise RuntimeError("escreva o nome do jogo primeiro")
+    campos = [c for c in (corpo.get("campos") or list(CAMPOS_SUGESTAO)) if c in CAMPOS_SUGESTAO]
+    pasta = os.path.join(cfg["avancado"]["pastaBase"], "_sugestoes")
+    arq = os.path.join(pasta, re.sub(r"[^\w-]+", "_", jogo.lower())[:60] + ".json")
+    cache = {}
+    try:
+        with open(arq, encoding="utf-8") as f:
+            cache = json.load(f)
+    except (OSError, ValueError):
+        pass
+    if not corpo.get("novo") and all(cache.get(c) for c in campos):
+        return {"ok": True, "jogo": jogo, "sugestoes": {c: cache[c] for c in campos},
+                "internet": cache.get("_internet"), "cache": True}
+    sistema = ("Você é um estrategista de canais de cortes de gameplay (YouTube Shorts, TikTok e Reels) no Brasil. "
+               "Pesquise na internet o que está funcionando AGORA em vídeos curtos do jogo pedido (títulos, hashtags, "
+               "termos buscados, estilos de canais que crescem) e devolva SUGESTÕES curtas em português do Brasil. "
+               "Responda só com JSON.")
+    pedidos = "\n".join(f'- "{c}": lista de 6 a 10 {CAMPOS_SUGESTAO[c]}' for c in campos)
+    usuario = (f"Jogo: {jogo}\nIdioma do canal: {cfg['canal'].get('idioma') or 'pt'}\n\n"
+               f"Devolva um objeto JSON com:\n{pedidos}")
+    resp, info = ia.pesquisar(cfg, sistema, usuario)
+    sug = {}
+    for c in campos:
+        v = (resp or {}).get(c) or []
+        if isinstance(v, str):
+            v = re.split(r"[,\n]+", v)
+        lista = []
+        for x in v:
+            x = str(x).strip().strip("-•").strip()
+            if c == "hashtags" and x and not x.startswith("#"):
+                x = "#" + x.replace(" ", "")
+            if x and x not in lista:
+                lista.append(x[:80])
+        sug[c] = lista[:12]
+    cache.update(sug)
+    cache["_internet"] = bool(info.get("internet"))
+    try:
+        os.makedirs(pasta, exist_ok=True)
+        with open(arq, "w", encoding="utf-8") as f:
+            json.dump(cache, f, ensure_ascii=False, indent=1)
+    except OSError:
+        pass
+    return {"ok": True, "jogo": jogo, "sugestoes": sug, "internet": bool(info.get("internet")), "cache": False}
 
 class Servidor(ThreadingHTTPServer):
     # No Windows, SO_REUSEADDR permite DUAS instâncias na MESMA porta (tráfego
@@ -745,7 +804,7 @@ class Handler(BaseHTTPRequestHandler):
                 })
             if rota == "/api/arquivos":
                 q = urllib.parse.parse_qs(url.query)
-                return self._json(_listar_arquivos((q.get("pasta") or [""])[0]))
+                return self._json(_listar_arquivos((q.get("pasta") or [""])[0], (q.get("tipo") or ["video"])[0]))
             if rota == "/api/execucao/meta":
                 q = urllib.parse.parse_qs(url.query)
                 pasta_nome = (q.get("pasta") or [""])[0]
@@ -759,6 +818,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(_ia_status(config.carregar()))
             if rota == "/api/render/status":
                 return self._json(encoder.estado_ui(config.carregar()))
+            if rota == "/api/aprendizado/resumo":        # Overhaul 6: "Aprendido com você" ampliado
+                cfg = config.carregar()
+                return self._json(aprendizado.resumo(cfg, cfg["avancado"]["pastaBase"]))
             if rota == "/api/aprendizado/sugestao":      # Clutch Studio Etapa 10 (só sugere; quem salva é você)
                 cfg = config.carregar()
                 return self._json(aprendizado.sugerir(cfg, cfg["avancado"]["pastaBase"]))
@@ -1088,6 +1150,16 @@ class Handler(BaseHTTPRequestHandler):
                 cfg = config.carregar()
                 item = musica.baixar_link(cfg, self._ler_corpo().get("link"))
                 return self._json({"ok": True, "musica": item, "lista": musica.listar(cfg)})
+            if rota == "/api/musica/importar":           # Overhaul 6: uma música do PC
+                cfg = config.carregar()
+                nome = musica.importar_arquivo(cfg, self._ler_corpo().get("caminho"))
+                return self._json({"ok": True, "nome": nome, "lista": musica.listar(cfg)})
+            if rota == "/api/aprendizado/esquecer":      # Overhaul 6
+                cfg = config.carregar()
+                aprendizado.esquecer(cfg["avancado"]["pastaBase"])
+                return self._json({"ok": True})
+            if rota == "/api/canal/sugestoes":           # Overhaul 6: sugestões da internet para o jogo
+                return self._json(_sugestoes_canal(self._ler_corpo()))
             if rota == "/api/musica/abrir-pasta":
                 _abrir_no_sistema(musica.pasta_da_fonte(config.carregar()))
                 return self._json({"ok": True})

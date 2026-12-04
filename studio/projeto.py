@@ -428,6 +428,66 @@ def focar_na_acao(ini, fim, acao, frases, palavras, sv, globais, dmin, dur_total
         "motivo": "✂️ focado na ação: cortei " + " e ".join(cortes)}
 
 
+def terminar_frase(ini, fim, frases, dmin, dmax, dur_total):
+    """Overhaul Etapa 6: o corte nunca termina no meio de uma frase. Se o fim cai dentro de uma frase, estica até
+    o fim dela (+0,3 s de respiro) quando cabe em dmax+3 s; senão recua para o fim da frase anterior (se o corte
+    continuar com pelo menos dmin). Também não começa no meio de uma frase (volta até 1,5 s). Devolve (ini, fim, mudou)."""
+    novo_ini, novo_fim = ini, fim
+    f0 = next((f for f in frases if f["start"] < ini - 0.1 < f["end"]), None)
+    if f0 and ini - f0["start"] <= 1.5:
+        novo_ini = max(0.0, f0["start"] - 0.1)
+    f = next((f for f in frases if f["start"] < fim - 0.15 and f["end"] > fim + 0.15), None)
+    if f:
+        if f["end"] - novo_ini <= dmax + 3.0:
+            novo_fim = min(float(dur_total or f["end"] + 0.3), f["end"] + 0.3)
+        else:
+            antes = [x for x in frases if x["end"] <= f["start"] + 0.05 and x["end"] - novo_ini >= dmin]
+            if antes:
+                novo_fim = antes[-1]["end"] + 0.3
+    mudou = abs(novo_ini - ini) > 0.05 or abs(novo_fim - fim) > 0.05
+    return round(novo_ini, 2), round(novo_fim, 2), mudou
+
+
+def gerar_clipe(cfg, trans, sa, sv, duracao_total):
+    """Overhaul Etapa 6 — modo "clipes já editados · tirar o que sobra": o vídeo inteiro vira UM candidato,
+    sem a parte morta do começo e do fim (antes da 1ª fala/ação e depois da última, com 0,4 s de respiro)."""
+    frases = frases_de(trans) if trans else []
+    palavras = palavras_de(trans) if trans else []
+    dur = float(duracao_total or (frases[-1]["end"] if frases else 0) or 0)
+    acao = curva_acao(sa, sv, dur) if dur else []
+    marcos = [f["start"] for f in frases] + [k * ACAO_HOP for k, v in enumerate(acao) if v >= PICO_ACAO]
+    fins = [f["end"] for f in frases] + [k * ACAO_HOP + ACAO_HOP for k, v in enumerate(acao) if v >= PICO_ACAO]
+    ini = max(0.0, min(marcos) - 0.4) if marcos else 0.0
+    fim = min(dur, max(fins) + 0.4) if fins else dur
+    if fim - ini < 3.0:
+        ini, fim = 0.0, dur
+    cortado = round(ini + (dur - fim), 1)
+    texto = " ".join(f["texto"] for f in frases)
+    primeira = frases[0]["texto"] if frases else ""
+    globais = _globais(sa, sv, cfg)
+    bruto = sinais_brutos(ini, fim, frases, palavras, sa, sv, globais, dur) if frases else {}
+    c = {"start": round(ini, 2), "end": round(fim, 2), "_bruto": bruto, "sinais": {}}
+    _normalizar([c])
+    c["scoreLocal"], c["motivos"] = pontuar(c, (cfg.get("selecao") or {}).get("pesos") or {})
+    motivo = f"✂️ clipe editado: tirei {cortado:.1f} s de sobra no começo/fim" if cortado >= 0.3 else "clipe editado (já estava limpo)"
+    return {
+        "versao": VERSAO_CANDIDATOS, "geradoEm": dt.datetime.now().isoformat(timespec="seconds"),
+        "alvo": 1, "janela": {"min": 3, "max": 180}, "pesos": (cfg.get("selecao") or {}).get("pesos") or {},
+        "duracao": dur, "temAudio": bool(sa), "temVideo": bool(sv), "ranqueado": False, "promptVersao": None,
+        "frases": [[round(f["start"], 2), round(f["end"], 2)] for f in frases], "modo": "clipe",
+        "candidatos": [{
+            "id": "c01", "start": c["start"], "end": c["end"], "startOriginal": c["start"], "endOriginal": c["end"],
+            "texto": texto[:1200], "origem": "clipe", "foco": {"antes": [0.0, round(dur, 2)], "pico": c["start"], "motivo": motivo},
+            "scoreLocal": c["scoreLocal"], "scoreIa": None, "score": c["scoreLocal"], "sinais": c["sinais"],
+            "motivos": [motivo] + list(c["motivos"] or []), "motivoIa": "",
+            "title": primeira[:60].strip(), "hook": primeira[:120].strip(), "description": "",
+            "status": "sugerido", "index": None, "ajustado": False, "decididoEm": None,
+            "serie": _serie_energia(sa, c["start"], c["end"]), "serieJogo": _serie_energia(sa, c["start"], c["end"], chave="jogo"),
+            "marcas": _marcas(sa, sv, c["start"], c["end"]), **_campos_layout(sv, c["start"], c["end"]),
+        }],
+    }
+
+
 def janelas_de_acao(acao, frases, dmin, dmax, dur_total, contexto=CONTEXTO_PADRAO):
     """Etapa 4: picos de ação viram janelas MESMO SEM FALA: começa `contexto` s antes do pico e vai enquanto
     a ação continua (mín. dmin, máx. dmax), terminando a frase se alguém estiver falando."""
@@ -466,6 +526,9 @@ def _sobreposicao(a, b):
 def gerar(cfg, trans, sa, sv, duracao_total):
     """Candidatos pontuados, sem sobreposição (> 40 %), distribuídos pelo vídeo."""
     sel = cfg.get("selecao") or {}
+    ed = cfg.get("edicao") or {}
+    if ed.get("tipo") == "clipes" and ed.get("clipes") == "limpar":     # Overhaul 6: clipe já editado
+        return gerar_clipe(cfg, trans, sa, sv, duracao_total)
     # Clutch Studio: a duração vem do PERFIL DO JOGO (Configurações → Perfil do canal → Jogo atual);
     # os campos antigos selecao.duracaoMin/Max (45–75 s, de podcast) não são mais usados
     dmin, dmax = perfis.duracao_do_canal(cfg)
@@ -493,6 +556,12 @@ def gerar(cfg, trans, sa, sv, duracao_total):
     for ini0, fim0, origem in intervalos:
         ini, fim, foco = (focar_na_acao(ini0, fim0, acao, frases, palavras, sv, globais, dmin, dur_total, contexto)
                           if focar else (ini0, fim0, None))
+        if sel.get("fraseCompleta", True):        # Overhaul 6: termina (e começa) na frase inteira
+            ini, fim, mudou = terminar_frase(ini, fim, frases, dmin, dmax, dur_total)
+            if mudou:
+                foco = dict(foco or {"antes": [round(ini0, 2), round(fim0, 2)], "pico": round(ini, 2)})
+                foco["motivo"] = ((foco.get("motivo") or "").rstrip(".") + (" · " if foco.get("motivo") else "")
+                                  + "💬 termina com a frase completa")
         chave = (round(ini, 1), round(fim, 1))
         if chave in vistos:
             continue
@@ -779,6 +848,7 @@ def ajustar(pasta, vid, cid, start=None, end=None, title=None, hook=None, descri
             # câmera ajustada à mão = este corte é "gameplay + webcam"
             if c["camManual"] and layout in (None, "auto"):
                 c["layout"] = "jogo"
+        layout_antes = c.get("layout")
         if layout is not None:
             c["layout"] = layout if layout in layouts.LAYOUTS else "auto"
         if formato is not None:
@@ -790,6 +860,9 @@ def ajustar(pasta, vid, cid, start=None, end=None, title=None, hook=None, descri
             c["textoTopo"] = str(texto_topo).strip()[:60]
             c["topoManual"] = True
         salvar(pasta, vid, dados)
+    if layout not in (None, "auto") and layout != layout_antes:   # Overhaul 6: layout que você escolhe
+        from . import aprendizado
+        aprendizado.registrar(pasta, c, "layout", extra={"layout": layout})
     if trecho_antes:                               # Etapa 10: o que você costuma mudar no início/fim
         from . import aprendizado
         aprendizado.registrar(pasta, c, "ajuste", extra={
