@@ -759,8 +759,11 @@ function shortCard(c, pastaNome, idx, compacto) {
       ${c.semMusica ? `<button class="secundario" onclick="abrirArquivo('${p}', '${escapa(c.semMusica)}')" title="versão TikTok/Reels, sem música">📱 sem música</button>` : ""}
       ${c.youtubeTxt ? `<button class="secundario" onclick="abrirArquivo('${p}', '${escapa(c.youtubeTxt)}')" title="título, descrição, hashtags e dicas do YouTube">📝 youtube.txt</button>` : ""}
       ${c.publicar ? `<button class="secundario" onclick="abrirPublicar('${p}', ${c.index})" title="vídeos + 3 títulos + descrição + hashtags do YouTube, TikTok e Instagram${c.titulos ? ": " + escapa(c.titulos.join(" | ")) : ""}">📂 postar</button>` : ""}
+      ${c.final ? `<button class="secundario" onclick="extraCorte(this,'${p}',${c.index},'srt')" title="arquivo de legenda separado (o YouTube aceita)">💬 .srt</button>
+                   <button class="secundario" onclick="extraCorte(this,'${p}',${c.index},'gif')" title="3 s do momento mais forte, para Discord/X">🎞️ GIF</button>
+                   <button class="secundario" onclick="extraCorte(this,'${p}',${c.index},'edicao')" title="pasta com jogo, facecam, voz e som do jogo em faixas separadas + timeline.xml">✂️ Premiere/DaVinci</button>` : ""}
       ${pub}
-      <button class="secundario perigo-suave" onclick="excluirCorte(this, '${p}', ${c.index})">🗑</button>
+      <button class="secundario perigo-suave" onclick="excluirCorte(this, '${p}', ${c.index})" title="vai para a lixeira (dá para desfazer)">🗑</button>
     </div>`;
   }
   card.innerHTML = `
@@ -1558,6 +1561,15 @@ async function carregarHistorico() {
   });
 }
 
+window.extraCorte = async (botao, pasta, index, tipo) => {
+  const antes = botao.textContent;
+  botao.disabled = true; botao.textContent = "⏳ gerando…";
+  const r = await post("/api/extras", { pasta, index, tipo });
+  botao.disabled = false; botao.textContent = antes;
+  if (r.erro) return toast(r.erro);
+  toast(tipo === "edicao" ? `Pasta de edição pronta (${(r.arquivos || []).join(", ")}) — importe o timeline.xml${r.aviso ? ". " + r.aviso : ""}`
+    : `${r.nome} pronto ✅ (abri para você)`);
+};
 window.excluirExecucao = async (botao, pasta) => {
   if (!cliqueConfirmado(botao)) return;
   const r = await post("/api/execucao/excluir", { pasta });

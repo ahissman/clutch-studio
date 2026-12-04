@@ -1220,6 +1220,26 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"erro": "este Short ainda não tem a pasta organizada"})
                 _abrir_no_sistema(alvo)
                 return self._json({"ok": True})
+            if rota == "/api/extras":                   # Prontos: .srt, GIF de reação, pacote Premiere/DaVinci
+                corpo = self._ler_corpo()
+                cfg = config.carregar()
+                alvo = _pasta_execucao(cfg, str(corpo.get("pasta") or ""))
+                cp = pipeline._ler_cp(alvo)
+                idx = int(corpo.get("index") or 0)
+                tipo = str(corpo.get("tipo") or "")
+                from studio import extras
+                if tipo == "srt":
+                    nome = extras.srt(cfg, alvo, cp, idx)
+                elif tipo == "gif":
+                    nome = extras.gif(cfg, alvo, cp, idx)
+                elif tipo == "edicao":
+                    r = extras.pacote_edicao(cfg, alvo, cp, idx)
+                    _abrir_no_sistema(r["pasta"])
+                    return self._json({"ok": True, **r})
+                else:
+                    raise RuntimeError("extra desconhecido")
+                _abrir_no_sistema(os.path.join(alvo, nome))
+                return self._json({"ok": True, "nome": nome})
             if rota == "/api/abrir-arquivo":
                 corpo = self._ler_corpo()
                 nome = str(corpo.get("nome") or "")
