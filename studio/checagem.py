@@ -61,10 +61,17 @@ def conferir(cfg, c, evitar=None):
         onde = [nome for nome, txt in campos if txt and _acha(str(txt).lower(), termo)]
         if onde:
             avisos.append(f"“{termo}” em: {', '.join(onde)}")
+    extras = censura.extras_de(cfg)
+
+    def palavroes(txt):
+        return sorted({censura.mascarar(p, extras) for p in str(txt or "").split() if censura.eh_palavrao(p, extras)})
+    # título/gancho/descrição/topo vão escritos no post: o bip não limpa esses textos
+    for nome, txt in campos[:4]:
+        achados = palavroes(txt)
+        if achados:
+            avisos.append(f"palavrão {'na' if nome == 'descrição' else 'no'} {nome} ({', '.join(achados[:3])})")
     if not censura.opcoes(cfg)["bip"]:
-        extras = censura.extras_de(cfg)
-        ditos = sorted({censura.mascarar(p, extras) for p in str(c.get("texto") or "").split()
-                        if censura.eh_palavrao(p, extras)})
+        ditos = palavroes(c.get("texto"))
         if ditos:
             avisos.append("palavrão na fala e o bip está desligado (" + ", ".join(ditos[:3]) + ")")
     return avisos[:6]
