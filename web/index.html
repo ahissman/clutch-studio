@@ -270,6 +270,17 @@
         <button type="button" id="btn-cand-renderizar" class="primario">🎬 Renderizar aprovados</button>
         <span id="cand-render-dica" class="dica"></span>
       </div>
+      <div class="lt-caixa">
+        <div class="lt-cabeca"><b>🕒 Linha do tempo do vídeo</b>
+          <span class="dica">arraste na barra para marcar um trecho seu · clique num bloco para assistir o candidato</span></div>
+        <div id="lt-barra" class="lt-barra" aria-label="linha do tempo do vídeo"><div id="lt-sel" class="lt-sel" hidden></div></div>
+        <div class="lt-regua" id="lt-regua"></div>
+        <div class="linha-botoes">
+          <input id="lt-texto" placeholder="ou digite o trecho: 1:35:00 até 1:36:00  ·  1h35m até 1h36m" style="flex:1;min-width:240px">
+          <button type="button" id="btn-lt-criar" class="secundario">➕ Criar este corte</button>
+          <span id="lt-dica" class="dica"></span>
+        </div>
+      </div>
       <div id="cand-grade" class="cand-grade"></div>
     </div>
   </section>

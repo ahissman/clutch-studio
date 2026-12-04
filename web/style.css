@@ -1125,3 +1125,21 @@ input, textarea { caret-color: var(--accent); }
   background: rgba(16, 185, 129, .92); color: #fff; font-size: 11.5px; font-weight: 700; pointer-events: none; }
 .cand-conferir { font-size: 11.5px; line-height: 1.35; color: #fbbf24; background: rgba(245, 158, 11, .1);
   border: 1px solid rgba(245, 158, 11, .35); border-radius: 8px; padding: 4px 8px; }
+
+/* linha do tempo do vídeo (Revisar) */
+.lt-caixa { margin: 10px 0 14px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; display: grid; gap: 6px; }
+.lt-cabeca { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.lt-barra { position: relative; height: 34px; border-radius: 8px; background: rgba(255, 255, 255, .05);
+  cursor: crosshair; touch-action: none; user-select: none; overflow: hidden; }
+.lt-bloco { position: absolute; top: 5px; bottom: 5px; min-width: 3px; padding: 0; border: 0; border-radius: 3px;
+  background: rgba(148, 163, 184, .55); cursor: pointer; }
+.lt-bloco:hover, .lt-bloco:focus-visible { outline: 2px solid var(--accent-light); outline-offset: 1px; }
+.lt-bloco.aprovado, .lt-bloco.renderizando { background: var(--success); }
+.lt-bloco.pronto { background: #3b82f6; }
+.lt-bloco.rejeitado { background: rgba(239, 68, 68, .45); }
+.lt-bloco.manual { box-shadow: inset 0 0 0 2px var(--accent-light); }
+.lt-sel { position: absolute; top: 0; bottom: 0; background: rgba(200, 240, 49, .22); border: 1px solid var(--accent-light);
+  border-radius: 4px; pointer-events: none; }
+.lt-regua { position: relative; height: 14px; font-size: 10.5px; color: var(--muted); }
+.lt-regua span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.lt-regua span:first-child { transform: none; }

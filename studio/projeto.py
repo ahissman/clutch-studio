@@ -785,6 +785,105 @@ def definir_layout_todos(pasta, vid, layout=None, formato=None, caixa=None, usar
         return n
 
 
+def _repontuar(c, dados, ini, fim, trans, sa, sv, cfg):
+    """Sinais, nota local, sparkline e layout de um trecho [ini, fim] (normalizado contra os outros candidatos)."""
+    frases = frases_de(trans)
+    dentro = [f for f in frases if f["end"] > ini and f["start"] < fim]
+    pal = palavras_de(trans)
+    bruto = sinais_brutos(ini, fim, dentro or frases[:1], pal, sa, sv, _globais(sa, sv, cfg), dados.get("duracao"))
+    c["texto"] = " ".join(f["texto"] for f in dentro)[:1200]
+    c["_bruto"] = bruto
+    c.setdefault("sinais", {})
+    # normaliza contra os demais (mantém os percentis deles)
+    for nome in RELATIVOS:
+        if nome in bruto:
+            outros = [x["_bruto"][nome] for x in dados["candidatos"] if x.get("_bruto") and nome in x["_bruto"]]
+            outros = outros or [bruto[nome]]
+            s = sorted(outros)
+            c["sinais"][nome] = round(_bisect_left(s, bruto[nome]) / max(1, len(s) - 1), 3) if len(s) > 1 else 0.5
+    for nome in ("pausas", "gancho", "completude", "posicao", "semParada"):
+        if nome in bruto:
+            c["sinais"][nome] = round(max(0.0, min(1.0, float(bruto[nome]))), 3)
+    c["scoreLocal"], c["motivos"] = pontuar(c, (cfg or {}).get("selecao", {}).get("pesos") or {})
+    c["scoreIa"] = None
+    c["scoreVisao"] = None   # 3d: o tipo do momento fica; a nota da visão era do trecho antigo
+    c["score"] = c["scoreLocal"]
+    c["serie"] = _serie_energia(sa, ini, fim)
+    c["serieJogo"] = _serie_energia(sa, ini, fim, chave="jogo")
+    c["marcas"] = _marcas(sa, sv, ini, fim)
+    c.update({k: v for k, v in _campos_layout(sv, ini, fim).items() if k not in ("layout", "formato")})
+
+
+# ------------------------------------------------------------------ corte por tempo digitado / linha do tempo
+def _segundos(txt):
+    """'1:35:00' | '95:00' | '1h35m' | '1h35m20s' | '35m' | '90s' | '5700' → segundos (ou None)."""
+    t = str(txt or "").strip().lower().replace(",", ".").replace(" ", "")
+    if not t:
+        return None
+    if ":" in t:
+        partes = t.split(":")
+        try:
+            v = [float(p or 0) for p in partes]
+        except ValueError:
+            return None
+        if len(v) > 3:
+            return None
+        seg = 0.0
+        for p in v:
+            seg = seg * 60 + p
+        return seg
+    import re as _re
+    m = _re.fullmatch(r"(?:(\d+(?:\.\d+)?)h)?(?:(\d+(?:\.\d+)?)m(?:in)?)?(?:(\d+(?:\.\d+)?)s?)?", t)
+    if not m or not any(m.groups()):
+        return None
+    h, mi, s = (float(x or 0) for x in m.groups())
+    return h * 3600 + mi * 60 + s
+
+
+def ler_trecho(texto, fim_txt=None):
+    """'1h35m até 1h36m' (ou dois campos) → (ini, fim) em segundos. Erro em português simples."""
+    import re as _re
+    if fim_txt is None:
+        pedacos = _re.split(r"\s*(?:até|ate|a|to|-|–|—)\s*", str(texto or "").strip(), maxsplit=1)
+        if len(pedacos) != 2:
+            raise RuntimeError("escreva o começo e o fim, por exemplo: 1:35:00 até 1:36:00 (ou 1h35m até 1h36m)")
+        texto, fim_txt = pedacos
+    ini, fim = _segundos(texto), _segundos(fim_txt)
+    if ini is None or fim is None:
+        raise RuntimeError("não entendi o tempo — use 1:35:00, 95:00, 1h35m ou 90s")
+    return ini, fim
+
+
+def adicionar_manual(pasta, vid, ini, fim, trans, sa, sv, cfg):
+    """Corte escolhido por você (tempo digitado ou arrastado na linha do tempo): entra já APROVADO."""
+    with _lock:
+        dados = carregar(pasta, vid)
+        if not dados:
+            raise RuntimeError("esta execução ainda não tem candidatos")
+        total = float(dados.get("duracao") or 0)
+        ini, fim = max(0.0, float(ini)), float(fim)
+        if total:
+            fim = min(fim, total)
+        if fim - ini < 5 or fim - ini > 180:
+            raise RuntimeError(f"o corte precisa ter entre 5 s e 180 s (ficou com {max(0, int(fim - ini))} s)")
+        n = 1 + max([int(c["id"][1:]) for c in dados["candidatos"] if str(c.get("id", "")).startswith("m")
+                     and c["id"][1:].isdigit()] or [0])
+        c = {"id": f"m{n:02d}", "start": round(ini, 2), "end": round(fim, 2),
+             "startOriginal": round(ini, 2), "endOriginal": round(fim, 2), "origem": "manual", "foco": None,
+             "texto": "", "sinais": {}, "motivos": [], "motivoIa": "✋ escolhido por você",
+             "title": "", "hook": "", "description": "", "status": "aprovado", "index": None, "ajustado": True,
+             "decididoEm": dt.datetime.now().isoformat(timespec="seconds"), "layout": "auto", "formato": None}
+        if trans is not None:
+            _repontuar(c, dados, ini, fim, trans, sa, sv, cfg)
+        else:
+            c.update({"score": 50, "scoreLocal": 50, "scoreIa": None, **_campos_layout(sv, ini, fim)})
+        primeira = (c.get("texto") or "").split(".")[0].strip()
+        c["title"], c["hook"] = primeira[:60], primeira[:120]
+        dados["candidatos"].append(c)
+        salvar(pasta, vid, dados)
+    return c
+
+
 def ajustar(pasta, vid, cid, start=None, end=None, title=None, hook=None, description=None,
             trans=None, sa=None, sv=None, cfg=None, layout=None, formato=None,
             caixa=None, usar_caixa=False, cam=None, usar_cam=False, texto_topo=None):
@@ -811,30 +910,7 @@ def ajustar(pasta, vid, cid, start=None, end=None, title=None, hook=None, descri
             trecho_antes = (float(c["start"]), float(c["end"]))
             c["start"], c["end"], c["ajustado"] = round(ini, 2), round(fim, 2), True
             if trans is not None:
-                frases = frases_de(trans)
-                dentro = [f for f in frases if f["end"] > ini and f["start"] < fim]
-                pal = palavras_de(trans)
-                bruto = sinais_brutos(ini, fim, dentro or frases[:1], pal, sa, sv, _globais(sa, sv, cfg), dados.get("duracao"))
-                c["texto"] = " ".join(f["texto"] for f in dentro)[:1200]
-                c["_bruto"] = bruto
-                # normaliza contra os demais (mantém os percentis deles)
-                for nome in RELATIVOS:
-                    if nome in bruto:
-                        outros = [x["_bruto"][nome] for x in dados["candidatos"] if x.get("_bruto") and nome in x["_bruto"]]
-                        outros = outros or [bruto[nome]]
-                        s = sorted(outros)
-                        c["sinais"][nome] = round(_bisect_left(s, bruto[nome]) / max(1, len(s) - 1), 3) if len(s) > 1 else 0.5
-                for nome in ("pausas", "gancho", "completude", "posicao", "semParada"):
-                    if nome in bruto:
-                        c["sinais"][nome] = round(max(0.0, min(1.0, float(bruto[nome]))), 3)
-                c["scoreLocal"], c["motivos"] = pontuar(c, (cfg or {}).get("selecao", {}).get("pesos") or {})
-                c["scoreIa"] = None
-                c["scoreVisao"] = None   # 3d: o tipo do momento fica; a nota da visão era do trecho antigo
-                c["score"] = c["scoreLocal"]
-                c["serie"] = _serie_energia(sa, ini, fim)
-                c["serieJogo"] = _serie_energia(sa, ini, fim, chave="jogo")
-                c["marcas"] = _marcas(sa, sv, ini, fim)
-                c.update({k: v for k, v in _campos_layout(sv, ini, fim).items() if k not in ("layout", "formato")})
+                _repontuar(c, dados, ini, fim, trans, sa, sv, cfg)
         if usar_caixa:
             c["caixaConteudo"] = _validar_caixa(caixa)
             # marcar a janela já significa "este corte é react" (a menos que o

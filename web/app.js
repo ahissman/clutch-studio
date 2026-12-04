@@ -1914,7 +1914,85 @@ async function carregarProjeto(pasta) {
   const pubAtual = r.publicacao || ((configAtual.publicacao || {}).modo) || "nenhuma";
   pub.innerHTML = ["nenhuma", "agora", "fila"].map((m) => `<option value="${m}"${m === pubAtual ? " selected" : ""}>${escapa(PUB_ROTULO[m])}</option>`).join("");
   renderCandidatos();
+  renderLinhaTempo();
 }
+
+/* ─────────────── linha do tempo: candidatos em blocos + arrastar para criar um corte seu ─────────────── */
+function tempoTxt(seg) {
+  seg = Math.max(0, Math.round(Number(seg) || 0));
+  const h = Math.floor(seg / 3600), m = Math.floor((seg % 3600) / 60), s = seg % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+}
+function ltDuracao() {
+  const cs = (candDados && candDados.candidatos) || [];
+  return Number((candDados && candDados.duracao) || 0) || Math.max(60, ...cs.map((c) => c.end || 0));
+}
+function renderLinhaTempo() {
+  const barra = $("#lt-barra");
+  if (!barra || !candDados) return;
+  const dur = ltDuracao();
+  barra.querySelectorAll(".lt-bloco").forEach((b) => b.remove());
+  (candDados.candidatos || []).forEach((c) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "lt-bloco " + (c.status || "sugerido") + (c.origem === "manual" ? " manual" : "");
+    b.style.left = (100 * c.start / dur) + "%";
+    b.style.width = Math.max(0.4, 100 * (c.end - c.start) / dur) + "%";
+    b.dataset.id = c.id;
+    b.title = `${c.id} · ${tempoTxt(c.start)}–${tempoTxt(c.end)} · nota ${c.score}${c.origem === "manual" ? " · escolhido por você" : ""}\n${c.title || ""}`;
+    barra.appendChild(b);
+  });
+  const marcas = [];
+  const passo = dur > 3 * 3600 ? 1800 : dur > 3600 ? 600 : dur > 900 ? 300 : 60;
+  for (let t = 0; t <= dur; t += passo) marcas.push(`<span style="left:${100 * t / dur}%">${tempoTxt(t)}</span>`);
+  $("#lt-regua").innerHTML = marcas.join("");
+}
+(() => {
+  const barra = $("#lt-barra");
+  if (!barra) return;
+  let ini = null;
+  const tempoDe = (e) => {
+    const r = barra.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * ltDuracao();
+  };
+  const mostrar = (a, b) => {
+    const dur = ltDuracao(), sel = $("#lt-sel");
+    sel.hidden = false;
+    sel.style.left = (100 * Math.min(a, b) / dur) + "%";
+    sel.style.width = (100 * Math.abs(b - a) / dur) + "%";
+    const d = Math.abs(b - a);
+    $("#lt-dica").textContent = `${Math.round(d)} s` + (d < 5 ? " — curto demais (mínimo 5 s)" : d > 180 ? " — longo demais (máximo 180 s)" : "");
+  };
+  barra.addEventListener("pointerdown", (e) => {
+    const bloco = e.target.closest(".lt-bloco");
+    if (bloco) { abrirPlayer(bloco.dataset.id); return; }
+    ini = tempoDe(e);
+    barra.setPointerCapture(e.pointerId);
+    mostrar(ini, ini);
+  });
+  barra.addEventListener("pointermove", (e) => { if (ini != null) mostrar(ini, tempoDe(e)); });
+  barra.addEventListener("pointerup", (e) => {
+    if (ini == null) return;
+    let a = ini, b = tempoDe(e);
+    ini = null;
+    if (Math.abs(b - a) < 1) {             // só um clique: marca 30 s a partir dali
+      b = Math.min(ltDuracao(), a + 30);
+      mostrar(a, b);
+    }
+    $("#lt-texto").value = `${tempoTxt(Math.min(a, b))} até ${tempoTxt(Math.max(a, b))}`;
+  });
+  $("#btn-lt-criar").addEventListener("click", async () => {
+    const texto = $("#lt-texto").value.trim();
+    if (!texto) return toast("Arraste na linha do tempo ou digite o trecho (ex.: 1:35:00 até 1:36:00).");
+    const r = await post("/api/projeto/novo-corte", { pasta: candPastaAtual, texto });
+    if (r.erro) return toast(r.erro);
+    const c = r.candidato;
+    toast(`Corte ${c.id} criado (${tempoTxt(c.start)}–${tempoTxt(c.end)}) e já aprovado ✓`);
+    $("#lt-texto").value = ""; $("#lt-sel").hidden = true; $("#lt-dica").textContent = "";
+    await carregarProjeto(candPastaAtual);
+  });
+  $("#lt-texto").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#btn-lt-criar").click(); } });
+})();
 
 function scoreClasse(s) { return s >= 75 ? "alto" : s >= 50 ? "medio" : ""; }
 

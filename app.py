@@ -469,6 +469,24 @@ def _projeto_ajustar(cfg, pasta_nome, corpo):
     return {k: v for k, v in c.items() if not k.startswith("_")}
 
 
+def _projeto_novo_corte(cfg, pasta_nome, corpo):
+    """Corte escolhido por você: {texto: '1h35m até 1h36m'} ou {inicio, fim} (segundos ou '1:35:00')."""
+    alvo, cp, vid, dados = _projeto(cfg, pasta_nome)
+    if corpo.get("texto"):
+        ini, fim = projeto.ler_trecho(corpo.get("texto"))
+    else:
+        ini, fim = projeto.ler_trecho(str(corpo.get("inicio") or ""), str(corpo.get("fim") or ""))
+    trans = None
+    try:
+        with open(os.path.join(alvo, f"transcricao_{vid}.json"), encoding="utf-8") as f:
+            trans = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        pass
+    sa, sv = pipeline._sinais(alvo, vid)
+    c = projeto.adicionar_manual(alvo, vid, ini, fim, trans, sa, sv, cfg)
+    return {k: v for k, v in c.items() if not k.startswith("_")}
+
+
 def _projeto_limpar(cfg, pasta_nome=None, concluidos=False):
     """Tira projetos da aba Candidatos: apaga candidatos/ranking/prévias/miniaturas/layouts.
     Os Shorts renderizados, o checkpoint, o histórico e a fila NÃO são tocados."""
@@ -1051,6 +1069,10 @@ class Handler(BaseHTTPRequestHandler):
                     raise RuntimeError("candidato não encontrado")
                 d = pipeline.movimento_previa(config.carregar(), alvo, vid, c)
                 return self._json({"ok": True, "hop": d.get("hop"), "cx": d.get("cx"), "cy": d.get("cy")})
+            if rota == "/api/projeto/novo-corte":       # corte por tempo digitado ou arrastado na linha do tempo
+                corpo = self._ler_corpo()
+                return self._json({"ok": True, "candidato": _projeto_novo_corte(config.carregar(),
+                                                                                str(corpo.get("pasta") or ""), corpo)})
             if rota == "/api/projeto/layout-todos":
                 corpo = self._ler_corpo()
                 alvo, cp, vid, dados = _projeto(config.carregar(), str(corpo.get("pasta") or ""))
