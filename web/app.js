@@ -1935,6 +1935,23 @@ function sparkline(c) {
   return `<svg class="sparkline" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${dica}"><title>${dica}</title>${cortes}${barras}${linhaJogo}${ponto(m.impacto, "impacto", 3)}${ponto(m.grito, "grito", 8)}${ponto(m.riso, "riso", 8)}</svg>`;
 }
 
+// nota em 4 partes (gancho, engajamento, valor, compartilhar) — barrinhas de 0 a 100
+const NOTA4_ROTULO = { gancho: "gancho", engajamento: "engajamento", valor: "valor", compartilhar: "compartilhar" };
+const NOTA4_DICA = {
+  gancho: "os primeiros 3 s prendem? (frase forte, ação ou grito logo no começo)",
+  engajamento: "energia da voz, gritos, risadas e jogo agitado durante o corte",
+  valor: "a história entrega algo? (palavras do jogo, impacto, trecho completo, nota da IA)",
+  compartilhar: "dá vontade de mandar para alguém? (risada, grito, explosão, tipo engraçado/fail/bug)",
+};
+function nota4Html(c) {
+  const n = c.nota4 || {};
+  const linhas = Object.keys(NOTA4_ROTULO).filter((k) => n[k] != null).map((k) =>
+    `<div class="n4" title="${escapa(NOTA4_DICA[k])}"><span>${NOTA4_ROTULO[k]}</span><i><b class="${scoreClasse(n[k])}" style="width:${n[k]}%"></b></i><em>${n[k]}</em></div>`).join("");
+  if (!linhas) return "";
+  const falta = c.selo && !c.selo.pronto && c.selo.falta && c.selo.falta.length ? `<div class="n4-falta">para o selo: ${escapa(c.selo.falta.join(" · "))}</div>` : "";
+  return `<div class="nota4">${linhas}${falta}</div>`;
+}
+
 function renderCandidatos() {
   const grade = $("#cand-grade");
   grade.innerHTML = "";
@@ -1974,6 +1991,7 @@ function renderCandidatos() {
         <img src="${thumb}" alt="" loading="lazy" onerror="this.remove()"><span class="vazio">🎬</span>
         <span class="play"><span>▶</span></span>
         <span class="score ${scoreClasse(c.score)}">${c.score}</span>
+        ${c.selo && c.selo.pronto ? `<span class="selo-pronto" title="nota boa, nenhuma parte fraca, nada para conferir e até 60 s">✅ Pronto pra postar</span>` : ""}
         ${c.tipo ? `<span class="tipo-momento" title="${escapa(c.motivoVisao || "")}">${TIPO_EMOJI[c.tipo] || "🎮"} ${escapa(c.tipoRotulo || c.tipo)}</span>` : ""}
         ${estadoTxt ? `<span class="estado-cand">${estadoTxt}</span>` : ""}
         <span class="faixa">${formataDuracao(c.start)}–${formataDuracao(c.end)} · ${Math.round(c.end - c.start)}s</span>
@@ -1985,6 +2003,8 @@ function renderCandidatos() {
         ${c.foco && c.foco.motivo ? `<div class="cand-porque foco" title="antes: ${formataDuracao(c.foco.antes[0])}–${formataDuracao(c.foco.antes[1])}">${escapa(c.foco.motivo)}</div>` : ""}
         ${c.origem === "acao" ? `<div class="cand-porque foco">🎯 pico de ação (achado sem precisar de fala)</div>` : ""}
         ${sparkline(c)}
+        ${nota4Html(c)}
+        ${(c.conferir || []).length ? `<div class="cand-conferir" title="${escapa(c.conferir.join("\n"))}">⚠️ Conferir antes de postar: ${escapa(c.conferir.join(" · "))}</div>` : ""}
         <div class="cand-motivos">${motivos}${c.scoreIa != null ? `<span class="badge tag">IA ${c.scoreIa}</span>` : ""}${c.scoreVisao != null ? `<span class="badge tag" title="nota da visão ${c.notaVisao}/10 × peso do tipo ${c.pesoTipo}">👁️ visão ${c.scoreVisao}</span>` : ""}<span class="badge">local ${c.scoreLocal}</span></div>
         <div class="cand-acoes">${acoes}</div>
       </div>`;
@@ -2168,7 +2188,9 @@ function renderPlayer() {
     (c.scoreIa != null ? ` · IA ${c.scoreIa} / local ${c.scoreLocal}` : ` · local ${c.scoreLocal}`) +
     ({ aprovado: " · ✓ aprovado", rejeitado: " · ✕ rejeitado", renderizando: " · 🎞️ renderizando", pronto: " · ✅ pronto" }[st] || "");
   $("#player-motivos").innerHTML = (c.motivos || []).map((m) => `<span class="badge">${escapa(m)}</span>`).join("");
-  $("#player-porque").textContent = [c.motivoIa || c.hook, c.foco && c.foco.motivo].filter(Boolean).join(" · ");   // Overhaul 6
+  $("#player-porque").textContent = [c.motivoIa || c.hook, c.foco && c.foco.motivo,
+    c.selo && c.selo.pronto ? "✅ Pronto pra postar" : "",
+    (c.conferir || []).length ? "⚠️ Conferir: " + c.conferir.join(" · ") : ""].filter(Boolean).join(" · ");   // Overhaul 6
   const podeDecidir = !["renderizando", "pronto"].includes(st);
   $("#player-aprovar").disabled = !podeDecidir;
   $("#player-rejeitar").disabled = !podeDecidir;

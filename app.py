@@ -364,6 +364,8 @@ def _projeto_ui(cfg, pasta_nome):
         nome = f"previa_cand_{c['id']}.mp4"
         atual = bruto.get("_previa") == pipeline.marca_previa(c)
         c["previa"] = nome if (atual and os.path.exists(os.path.join(alvo, nome))) else None
+    from studio import checagem             # nota em 4 partes + "Conferir antes de postar" + selo
+    checagem.anotar(cfg, ui["candidatos"])
     ui["pasta"] = os.path.basename(alvo)
     ui["videoId"] = vid
     ui["videoTitle"] = cp.get("videoTitle")

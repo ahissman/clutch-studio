@@ -1111,3 +1111,17 @@ input, textarea { caret-color: var(--accent); }
   -webkit-text-stroke: .6px #000; paint-order: stroke fill; text-shadow: 1px 1px 0 rgba(0,0,0,.5); pointer-events: none; }
 .leg-marca-logo { display: inline-grid; place-items: center; aspect-ratio: 2 / 1; min-width: 34px; border-radius: 4px;
   background: rgba(255,255,255,.85); color: #111; -webkit-text-stroke: 0; font-size: 8px; }
+
+/* nota em 4 partes + selo "Pronto pra postar" + "Conferir antes de postar" */
+.nota4 { display: grid; gap: 3px; margin: 2px 0; }
+.nota4 .n4 { display: grid; grid-template-columns: 84px 1fr 26px; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+.nota4 .n4 i { display: block; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.nota4 .n4 b { display: block; height: 100%; background: var(--muted); border-radius: 3px; }
+.nota4 .n4 b.alto { background: var(--success); }
+.nota4 .n4 b.medio { background: var(--accent-light); }
+.nota4 .n4 em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+.nota4 .n4-falta { font-size: 10.5px; color: var(--muted); opacity: .8; }
+.cand-thumb .selo-pronto { position: absolute; z-index: 2; left: 8px; bottom: 8px; padding: 3px 9px; border-radius: 999px;
+  background: rgba(16, 185, 129, .92); color: #fff; font-size: 11.5px; font-weight: 700; pointer-events: none; }
+.cand-conferir { font-size: 11.5px; line-height: 1.35; color: #fbbf24; background: rgba(245, 158, 11, .1);
+  border: 1px solid rgba(245, 158, 11, .35); border-radius: 8px; padding: 4px 8px; }
