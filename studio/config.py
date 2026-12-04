@@ -48,6 +48,9 @@ PADRAO = {
         "palavrasOuro": "",           # Overhaul 6: palavras que valem ouro nos títulos/descrições do jogo
     },
     # Overhaul 6: como é o vídeo e como você quer a edição (passo 1 do Novo vídeo)
+    "marca": {                        # marca d'água: texto (vazio = @nome do canal) ou logo PNG
+        "ativa": False, "texto": "", "logo": "", "posicao": "te", "tamanho": 16, "opacidade": 70,
+    },
     "edicao": {
         "tipo": "longo",              # longo = gravação longa (o app acha os momentos) | clipes = já editados
         "clipes": "limpar",           # com clipes: limpar (padrão) | compilado (tira sobras do começo/fim e "hã")
@@ -484,6 +487,13 @@ def atualizar(parcial, canal_id=None):
         c["tirarSilencios"] = bool(c.get("tirarSilencios", False))
         c["zoomEnfase"] = bool(c.get("zoomEnfase", False))
         c["zoomForca"] = _int(c.get("zoomForca"), 10, 5, 15)
+        mc = novo.setdefault("marca", {})
+        mc["ativa"] = bool(mc.get("ativa", False))
+        mc["texto"] = str(mc.get("texto") or "")[:40]
+        mc["logo"] = str(mc.get("logo") or "").strip()[:400]
+        mc["posicao"] = mc.get("posicao") if mc.get("posicao") in ("te", "td", "be", "bd") else "te"
+        mc["tamanho"] = _int(mc.get("tamanho"), 16, 8, 30)
+        mc["opacidade"] = _int(mc.get("opacidade"), 70, 20, 100)
         ef = c.get("efeitos") if isinstance(c.get("efeitos"), dict) else {}
         c["efeitos"] = {k: bool(ef.get(k, False)) for k in ("barra", "loop", "sons", "flash")}
         try:

@@ -1106,3 +1106,8 @@ input, textarea { caret-color: var(--accent); }
 .erro-simples summary { cursor: pointer; color: var(--muted); font-size: 12px; }
 .erro-simples code { display: block; margin-top: 6px; font-size: 11.5px; white-space: pre-wrap; color: var(--muted); }
 .efeitos-caixa { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg); display: grid; gap: 4px; }
+
+.leg-marca { position: absolute; z-index: 3; color: #fff; font: 900 12px "Arial Black", sans-serif; white-space: nowrap;
+  -webkit-text-stroke: .6px #000; paint-order: stroke fill; text-shadow: 1px 1px 0 rgba(0,0,0,.5); pointer-events: none; }
+.leg-marca-logo { display: inline-grid; place-items: center; aspect-ratio: 2 / 1; min-width: 34px; border-radius: 4px;
+  background: rgba(255,255,255,.85); color: #111; -webkit-text-stroke: 0; font-size: 8px; }

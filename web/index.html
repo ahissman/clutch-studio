@@ -576,6 +576,30 @@
           <p class="dica" style="margin-top:22px">A tradução é feita pela IA de texto do canal (Programa → Transcrição e IA). Se ela falhar, a legenda sai no original.</p>
         </div>
         <label class="linha-check" data-cond="legenda"><input type="checkbox" name="legenda.tirarVicios"> 🧹 Tirar “hã”, “ahn”, “hum”, “éé” da legenda <span class="sublabel">(só do texto; o áudio fica igual)</span></label>
+        <div class="efeitos-caixa" id="marca-caixa">
+          <label class="linha-check"><input type="checkbox" name="marca.ativa"> <b>©️ Marca d'água</b> <span class="sublabel">— o nome do seu canal (ou logo) num canto, contra quem copia os cortes</span></label>
+          <div class="grade" data-cond="marca">
+            <label>Texto <span class="sublabel">(vazio = @nome do canal)</span>
+              <input name="marca.texto" maxlength="40" placeholder="@seucanal">
+            </label>
+            <label>Canto
+              <select name="marca.posicao">
+                <option value="te">topo · esquerda</option>
+                <option value="td">topo · direita</option>
+                <option value="be">baixo · esquerda</option>
+                <option value="bd">baixo · direita</option>
+              </select>
+            </label>
+            <label>Tamanho <input name="marca.tamanho" type="range" min="8" max="30" step="1"></label>
+            <label>Opacidade (%) <input name="marca.opacidade" type="range" min="20" max="100" step="5"></label>
+          </div>
+          <div class="linha-botoes" data-cond="marca">
+            <input name="marca.logo" placeholder="logo PNG (opcional — no lugar do texto)" readonly style="flex:1;min-width:220px">
+            <button type="button" id="btn-marca-logo" class="secundario">🖼️ Escolher logo…</button>
+            <button type="button" id="btn-marca-tirar-logo" class="link">tirar logo</button>
+          </div>
+          <p class="dica" data-cond="marca" id="marca-dica" style="margin:0"></p>
+        </div>
         <div class="linha-botoes" data-cond="legenda">
           <button type="button" id="btn-legenda-salvar-preset" class="secundario">⭐ Salvar este estilo como preset</button>
           <span class="dica" id="legenda-preset-dica"></span>
@@ -595,7 +619,7 @@
         <div class="celular" aria-label="Prévia da legenda no celular">
           <div class="tela9" id="leg-tela"><div class="leg-ui" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
             <div class="leg-ui2" aria-hidden="true"><i style="width:45%"></i><i style="width:80%"></i><i style="width:60%"></i></div>
-            <div class="leg-topo" id="leg-topo-txt">ELE NÃO ESPERAVA ISSO</div><div class="leg-cap" id="leg-cap"></div></div>
+            <div class="leg-topo" id="leg-topo-txt">ELE NÃO ESPERAVA ISSO</div><div class="leg-cap" id="leg-cap"></div><div class="leg-marca" id="leg-marca" hidden></div></div>
           <div class="seg-plat" id="leg-zonas"></div>
           <p class="leg-nota" id="leg-nota"></p>
         </div>

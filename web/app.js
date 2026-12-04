@@ -1202,6 +1202,7 @@ function atualizarCondicionais() {
     "leg-fundo": !!v("legenda.fundo"),
     silencios: !!v("cortes.tirarSilencios"),
     zoom: !!v("cortes.zoomEnfase"),
+    marca: !!v("marca.ativa"),
     "musica-pasta": v("musica.fonte") === "pasta",
     "musica-youtube": v("musica.fonte") === "youtube",
   };
@@ -1353,9 +1354,10 @@ async function abrirNavegador(pasta, tipo) {
   (r.arquivos || []).forEach((a) => {
     const el = document.createElement("div");
     el.className = "nav-item";
-    el.innerHTML = `<span class="icone">${navTipo === "audio" ? "🎵" : "🎬"}</span><span class="nome">${escapa(a.nome)}</span><span class="tam">${a.tamanhoMB} MB</span>`;
+    el.innerHTML = `<span class="icone">${{ audio: "🎵", imagem: "🖼️" }[navTipo] || "🎬"}</span><span class="nome">${escapa(a.nome)}</span><span class="tam">${a.tamanhoMB} MB</span>`;
     el.onclick = () => {
       if (navTipo === "audio") { modal.hidden = true; importarMusica(a.caminho); return; }
+      if (navTipo === "imagem") { modal.hidden = true; F().elements["marca.logo"].value = a.caminho; marcarSujo(); desenharLegenda(); toast("Logo escolhido — ele entra no lugar do texto."); return; }
       $("#entrada-arquivo").value = a.caminho;
       guardarRascunho();
       modal.hidden = true;
@@ -1364,9 +1366,11 @@ async function abrirNavegador(pasta, tipo) {
     lista.appendChild(el);
   });
   if (!(r.pastas || []).length && !(r.arquivos || []).length)
-    lista.innerHTML = `<div class="nav-vazio">Nenhum ${navTipo === "audio" ? "arquivo de música" : "vídeo"} nesta pasta.</div>`;
+    lista.innerHTML = `<div class="nav-vazio">Nenhum ${{ audio: "arquivo de música", imagem: "arquivo PNG" }[navTipo] || "vídeo"} nesta pasta.</div>`;
 }
 let navPastaMusica = "";
+$("#btn-marca-logo").addEventListener("click", () => abrirNavegador("", "imagem"));
+$("#btn-marca-tirar-logo").addEventListener("click", () => { F().elements["marca.logo"].value = ""; marcarSujo(); desenharLegenda(); });
 $("#btn-escolher-arquivo").addEventListener("click", () => abrirNavegador(navTipo === "video" ? navPasta : "", "video"));
 $("#modal-fechar").addEventListener("click", () => { $("#modal-arquivos").hidden = true; });
 $("#modal-arquivos").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.hidden = true; });
@@ -3411,6 +3415,7 @@ function desenharLegenda() {
   if (pos === "topo") cap.style.top = (z.t + 2 - aj) + "%";
   else if (pos === "centro") { cap.style.top = (50 - aj) + "%"; cap.style.transform = "translateY(-50%)"; }
   else cap.style.bottom = (z.b + 1 + aj) + "%";
+  desenharMarca(c, z, pos);
   const topoTxt = $("#leg-topo-txt");
   topoTxt.hidden = !(c.textoTopo || {}).ativo;
   topoTxt.style.color = (c.textoTopo || {}).cor || "#FFE600";
@@ -3810,3 +3815,34 @@ window.depoisDePreencher = function () {
   $("#tipo-momento").value = tipoMomentoAtual();
   renderAprendido().catch(() => {});
 };
+
+
+/* ═══════════════ Marca d'água (prévia no celular do passo 4; mesmas regras do studio/marca.py) ═══════════════ */
+function desenharMarca(c, z, posLeg) {
+  const el = $("#leg-marca");
+  if (!el) return;
+  const m = c.marca || {};
+  el.hidden = !m.ativa;
+  if (!m.ativa) return;
+  const nome = String((c.canal || {}).nome || "").replace(/\s+/g, "").toLowerCase();
+  const texto = String(m.texto || "").trim() || (nome ? "@" + nome : "@seucanal");
+  let p = ["te", "td", "be", "bd"].includes(m.posicao) ? m.posicao : "te";
+  const ladoLeg = (c.legenda || {}).ativa ? { topo: "t", baixo: "b" }[posLeg] : null;
+  const trocou = ladoLeg && p[0] === ladoLeg;
+  if (trocou) p = (p[0] === "t" ? "b" : "t") + p[1];
+  const H = $("#leg-tela").clientHeight || 533, esc = H / 1920;
+  const tam = Number(m.tamanho) || 16, op = (Number(m.opacidade) || 70) / 100;
+  Object.assign(el.style, { top: "", bottom: "", left: "", right: "", opacity: op });
+  const lado = 5.5, topo = Math.max(14, z.t + 1), baixo = Math.max(22, z.b + 1);
+  el.style[p[0] === "t" ? "top" : "bottom"] = (p[0] === "t" ? topo : baixo) + "%";
+  el.style[p[1] === "e" ? "left" : "right"] = (p[1] === "d" && p[0] === "b" ? Math.max(lado, z.r + 3) : lado) + "%";
+  if (m.logo) {
+    el.innerHTML = `<span class="leg-marca-logo" style="width:${tam * 3}px">LOGO</span>`;
+    el.style.fontSize = "10px";
+  } else {
+    el.textContent = texto;
+    el.style.fontSize = Math.max(7, tam * 2.6 * esc) + "px";
+  }
+  $("#marca-dica").textContent = (trocou ? "A marca foi para o " + (p[0] === "t" ? "topo" : "rodapé") + " porque a legenda está do outro lado escolhido. " : "")
+    + (m.logo ? "Usando o logo: " + m.logo.split(/[\\/]/).pop() : "Usando o texto: " + texto);
+}

@@ -3,6 +3,15 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## 🟢 Marca d'água
+
+- **Novo vídeo › 4 · Legenda › ©️ Marca d'água** (desligada por padrão): texto (vazio = `@nome do canal`) ou **logo PNG**
+  ("🖼️ Escolher logo…"), canto (topo/baixo × esquerda/direita), tamanho e opacidade — aparece na prévia do celular.
+- Fica fora das zonas cobertas pelo app (topo a 14 %, rodapé a 22 %, longe da coluna de botões) e, se cair do mesmo
+  lado que a legenda, **troca de lado sozinha** (a prévia avisa).
+- Texto entra no próprio .ass (sem render extra, não sofre zoom); o logo entra no mesmo render, por cima do zoom.
+- Logo adaptado de **NeonClipping** (`styling.py`, watermark, © 2026 Ajay K Meena, **AGPL-3.0**) — uso pessoal.
+
 ## 🟢 Efeitos: barra de progresso, final em loop, sons e flash
 
 - **Novo vídeo › 3 · Cortes › ✨ Efeitos** (todos desligados por padrão):

@@ -39,7 +39,7 @@ Zoom de ênfase nas palavras-chave,render,could,ClipForge reelsaw,yes,"studio/zo
 Exportar legenda .srt,legenda,could,NeonClipping reelsaw,no,
 Lixeira com desfazer,operação,could,reelsaw,no,
 Biblioteca de intro/outro/logo,render,could,reelsaw NeonClipping,no,
-Marca d'água / crédito,render,could,autoclipper NeonClipping,no,
+Marca d'água / crédito,render,could,autoclipper NeonClipping,yes,"studio/marca.py — texto no .ass (sem render extra) ou logo PNG (NeonClipping, AGPL, uso pessoal)"
 Capa (thumbnail) com título,publicação,could,NeonClipping,yes,thumb já existe; falta o título
 Atalho Ctrl+K para buscar projetos,ux,could,reelsaw,no,
 Relatar problema com diagnóstico sem segredos,ux,could,NeonClipping reelsaw,no,

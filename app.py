@@ -599,10 +599,10 @@ def _atalhos_arquivos():
 
 
 def _listar_arquivos(pasta, tipo="video"):
-    exts = musica.EXT_AUDIO if tipo == "audio" else EXT_VIDEO
+    exts = musica.EXT_AUDIO if tipo == "audio" else (".png",) if tipo == "imagem" else EXT_VIDEO
     pasta = str(pasta or "").strip().strip('"')
     if not pasta:
-        pasta = os.path.join(os.path.expanduser("~"), "Music" if tipo == "audio" else "Videos")
+        pasta = os.path.join(os.path.expanduser("~"), {"audio": "Music", "imagem": "Pictures"}.get(tipo, "Videos"))
         if not os.path.isdir(pasta):
             pasta = os.path.expanduser("~")
     pasta = os.path.abspath(pasta)

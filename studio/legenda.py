@@ -297,6 +297,10 @@ def montar_ass(cfg, words, largura=1080, altura=1920, topo=None, traducao=None):
     margem_topo = int(round(max(230 * esc, (zs["t"] + 0.01) * altura)))
     if align == 8:
         margem_topo = margem_v + int(round(tam * (2.6 + (1.0 if idioma == "ambos" and traducao else 0))))
+    from . import marca                       # marca d'água em texto (o nome do canal num canto)
+    estilo_marca, evento_marca = marca.ass(cfg, largura, altura)
+    if evento_marca:
+        eventos = eventos + [evento_marca]
     return (f"[Script Info]\nScriptType: v4.00+\nPlayResX: {int(largura)}\nPlayResY: {int(altura)}\n"
             "ScaledBorderAndShadow: yes\nWrapStyle: 0\n"
             "\n[V4+ Styles]\n"
@@ -310,6 +314,7 @@ def montar_ass(cfg, words, largura=1080, altura=1920, topo=None, traducao=None):
             f"Style: Topo,{fonte},{int(round(78 * esc))},{cor_topo},&H00FFFFFF,&H00000000,&H50000000,-1,0,0,0,"
             f"100,100,0,0,1,{int(round(8 * esc))},{int(round(3 * esc))},8,{int(round(70 * esc))},"
             f"{int(round(70 * esc))},{margem_topo},1\n"
+            + estilo_marca +
             "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
             + "\n".join(eventos) + ("\n" if eventos else ""))
 

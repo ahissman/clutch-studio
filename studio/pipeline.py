@@ -474,6 +474,10 @@ def render_vertical(cfg, pasta, vid, ini, fim, layout, formato, caixa, cam_manua
     vf = f"ass='{legenda._escapar_filtro(ass)}'" if ass else None
     if zoom:                                  # zoom de ênfase ANTES da legenda: a imagem aproxima, o texto não
         vf = zoom + ("," + vf if vf else "")
+    if cfg is not None:                       # logo da marca d'água por cima de tudo (não entra no zoom)
+        from . import marca
+        largura_f, altura_f = layouts.FORMATOS[formato]
+        vf = marca.filtro_logo(cfg, largura_f, altura_f, vf) or None
     if not (layout == "foco" and formato == "9:16"):
         # caminho novo: layout_cena.py (cena ao longo do tempo) + write_layout.py (composição)
         rotulo = layouts.ROTULOS.get(layout, layout)
@@ -600,13 +604,15 @@ def _processar_corte(cfg, pasta, cp, c, total):
     # assim ela é queimada no mesmo render do enquadramento (um render a menos, sem perda de geração)
     ass = None
     topo = (c.get("textoTopo") or "").strip() if (cfg.get("textoTopo") or {}).get("ativo", True) else ""
-    if cfg["legenda"].get("ativa", True) or topo:
+    from . import marca
+    tem_marca = bool(marca.opcoes(cfg)["ativa"] and marca.opcoes(cfg)["texto"])
+    if cfg["legenda"].get("ativa", True) or topo or tem_marca:
         ass = legenda_trecho(cfg, pasta, vid, i, ini, fim, largura, altura, rot, lambda d: estado.corte(i, detalhe=d),
                              topo=topo or None)
         st["legendado"] = True
         _salvar_cp(pasta, cp)
         if not cfg["legenda"].get("ativa", True):
-            estado.etapa("legendar", "ok", f"{rot}: legenda desligada — só o texto do topo")
+            estado.etapa("legendar", "ok", f"{rot}: legenda desligada — só o texto do topo e a marca")
     else:
         estado.etapa("legendar", "pulado", "legenda desligada")
 
