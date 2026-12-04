@@ -1714,7 +1714,9 @@ async function carregarArmazenamento(forcar) {
       <span><b>${formataBytes(r.prontos)}</b><small>Shorts prontos</small></span>
       <span><b>${formataBytes(r.temporarios)}</b><small>temporários</small></span>
       <span class="${r.liberavel ? "destaque" : ""}"><b>${formataBytes(r.liberavel)}</b><small>dá para liberar agora</small></span>
-    </div>`;
+    </div>
+    ${r.compartilhados > 1e6 ? `<p class="dica" style="margin:8px 0 0">🔗 ${formataBytes(r.compartilhados)} são o próprio vídeo
+      original ligado na pasta (hardlink, sem cópia): não ocupam espaço extra e não entram na conta.</p>` : ""}`;
   const btn = $("#btn-armaz-limpar");
   btn.disabled = !r.liberavel;
   btn.dataset.bytes = r.liberavel || 0;
@@ -1728,7 +1730,7 @@ async function carregarArmazenamento(forcar) {
     <div class="armaz-linha">
       <span class="armaz-nome" title="${escapa(x.pasta)}">${escapa(x.titulo)}</span>
       <span>${formataBytes(x.bytes)}</span>
-      <span class="apagado">${formataBytes(x.temporarios)} temp.</span>
+      <span class="apagado">${formataBytes(x.temporarios)} temp.${x.compartilhados > 1e6 ? " · 🔗 " + formataBytes(x.compartilhados) : ""}</span>
       ${x.podeLimpar ? `<button type="button" class="mini" data-limpar-pasta="${escapa(x.pasta)}">limpar</button>`
                      : `<span class="apagado">${escapa(x.motivo || (x.temporarios ? "" : "nada a limpar"))}</span>`}
     </div>`).join("") +

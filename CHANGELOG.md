@@ -15,6 +15,9 @@ Cada etapa tem um commit próprio no git. Para voltar atrás:
 - **Erro em linguagem simples**: quando uma execução falha, o Início mostra um cartão com o que houve (vídeo privado,
   sem internet, disco cheio, cookies, arquivo corrompido, Ollama desligado, falta de memória…) e o que fazer; o texto
   técnico fica em "detalhe técnico". Erros inesperados das rotas também viram frase simples no aviso.
+- **Hardlink não conta como espaço**: o vídeo do PC ligado na pasta (mesmo arquivo do original, sem cópia) aparece
+  como "🔗 compartilhado com o original" e fica fora de "temporários" e de "dá para liberar" (antes parecia 6 GB a
+  liberar quando eram 58 MB).
 - Novos: `studio/sistema.py`, `studio/erros.py`; rotas `/api/sistema/checar`, `/api/armazenamento`,
   `/api/armazenamento/limpar`; `estado.erro`.
 - Ideias tiradas só da documentação pública do NeonClipping (sem código).

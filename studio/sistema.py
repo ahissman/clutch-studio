@@ -3,7 +3,8 @@
 
 - `checar(cfg)`: lista de itens {id, nome, estado: ok|aviso|erro, detalhe, conserto}. `conserto` diz à tela
   o que oferecer: {"acao": "instalar-deps" | "ligar-ollama" | "armazenamento" | "ia", "rotulo"} ou {"texto"}.
-- `armazenamento(cfg)`: espaço do disco + quanto cada execução ocupa (Shorts prontos x temporários).
+- `armazenamento(cfg)`: espaço do disco + quanto cada execução ocupa (Shorts prontos x temporários). Um vídeo
+  ligado por hardlink ao original conta como "compartilhado" (não ocupa espaço extra nem libera ao apagar).
 - `limpar_temporarios(cfg, rodando_em)`: apaga só os temporários das execuções CONCLUÍDAS. Shorts prontos,
   miniaturas, textos, checkpoint, projetos aguardando aprovação e a execução em andamento nunca são tocados."""
 import os
@@ -135,7 +136,10 @@ def _tamanho(caminho):
                         if e.is_dir(follow_symlinks=False):
                             pilha.append(e.path)
                         elif e.is_file(follow_symlinks=False):
-                            total += e.stat(follow_symlinks=False).st_size
+                            t = e.stat(follow_symlinks=False).st_size
+                            if t > 1_000_000 and _tamanho_real(e.path)[1]:
+                                continue    # hardlink (ex.: Short ligado na pasta de postar): já contado no outro nome
+                            total += t
                     except OSError:
                         pass
         except OSError:
@@ -145,6 +149,16 @@ def _tamanho(caminho):
 
 def _eh_temporario(nome):
     return nome.startswith(pipeline.PADROES_BRUTOS) and not nome.startswith("final_short_")
+
+
+def _tamanho_real(caminho):
+    """(bytes, compartilhado): um hardlink (o vídeo do PC "ligado" na pasta, sem cópia) aponta para os mesmos dados
+    do original — apagar esse nome não libera nada. os.stat (não o DirEntry): no Windows só ele traz st_nlink."""
+    try:
+        st = os.stat(caminho)
+    except OSError:
+        return 0, False
+    return st.st_size, st.st_nlink > 1
 
 
 def _eh_pronto(nome):
@@ -181,7 +195,7 @@ def armazenamento(cfg, rodando_em=None, forcar=False):
         if not cp:
             outros.append({"pasta": nome, "bytes": _tamanho(caminho)})
             continue
-        prontos = temporarios = resto = 0
+        prontos = temporarios = compartilhados = resto = 0
         try:
             with os.scandir(caminho) as it:
                 for e in it:
@@ -195,15 +209,19 @@ def armazenamento(cfg, rodando_em=None, forcar=False):
                     if _eh_pronto(e.name):
                         prontos += t
                     elif _eh_temporario(e.name):
-                        temporarios += t
+                        t, comp = _tamanho_real(e.path)
+                        if comp:
+                            compartilhados += t      # mesmo arquivo do original: não ocupa espaço extra
+                        else:
+                            temporarios += t
                     else:
                         resto += t
         except OSError:
             pass
         pode, motivo = _pode_limpar(cp, caminho, rodando_em)
         execucoes.append({"pasta": nome, "titulo": cp.get("videoTitle") or cp.get("videoId") or nome,
-                          "prontos": prontos, "temporarios": temporarios, "outros": resto,
-                          "bytes": prontos + temporarios + resto, "podeLimpar": pode and temporarios > 0,
+                          "prontos": prontos, "temporarios": temporarios, "compartilhados": compartilhados,
+                          "outros": resto, "bytes": prontos + temporarios + resto, "podeLimpar": pode and temporarios > 0,
                           "motivo": motivo})
     soma = lambda lista, k: sum(x.get(k, 0) for x in lista)
     saida = {
@@ -213,6 +231,7 @@ def armazenamento(cfg, rodando_em=None, forcar=False):
         "total": soma(execucoes, "bytes") + soma(outros, "bytes"),
         "prontos": soma(execucoes, "prontos"),
         "temporarios": soma(execucoes, "temporarios"),
+        "compartilhados": soma(execucoes, "compartilhados"),
         "liberavel": sum(x["temporarios"] for x in execucoes if x["podeLimpar"]),
         "execucoes": sorted(execucoes, key=lambda x: -x["bytes"]),
         "outros": sorted(outros, key=lambda x: -x["bytes"]),
@@ -241,7 +260,10 @@ def limpar_temporarios(cfg, rodando_em=None, pasta=None):
             continue
         antes = 0
         try:
-            antes = sum(os.path.getsize(os.path.join(caminho, n)) for n in os.listdir(caminho) if _eh_temporario(n))
+            for n in os.listdir(caminho):
+                if _eh_temporario(n):
+                    t, comp = _tamanho_real(os.path.join(caminho, n))
+                    antes += 0 if comp else t
         except OSError:
             pass
         n = pipeline._limpar_brutos(caminho, cp)
