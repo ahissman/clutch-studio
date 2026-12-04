@@ -27,6 +27,14 @@ Compilados por tema,compilado,should,NeonClipping (timeline),yes,Etapa 8
 Modo só clipes já editados (compilado ou tirar sobras),entrada,should,NeonClipping timeline studio,no,pedido do usuário
 Perfil do canal separado,ux,should,reelsaw project defaults,no,área Meu canal
 Rascunhos (salvar e voltar depois),ux,should,reelsaw,no,Novo vídeo guarda o que foi escolhido
+Pasta vigiada: gravação nova vira cortes sozinha,entrada,should,NeonClipping,no,ligar na pasta de gravações do OBS; roda pela fila
+Cortar por tempo digitado (1:35:00 / 1h35m até 1h36m),entrada,should,NeonClipping,no,o tempo vira o corte exato; com palavras vira só dica
+Bip ou silêncio em palavrão + desfocar facecam na hora,edição,should,NeonClipping,no,usar tempos de palavra do Whisper; protege monetização
+Palavras a evitar com etiqueta Conferir antes de postar,revisão,should,NeonClipping,no,lista por canal; checa título/gancho/legenda
+Nota em 4 partes (gancho engajamento valor compartilhar) + selo Pronto pra postar,revisão,should,NeonClipping,no,junta com a nota com o porquê
+Checagem do sistema no topo com botão de consertar,ux,should,NeonClipping,no,FFmpeg / NVENC / Ollama / venv / disco
+Armazenamento: espaço usado e limpar temporários,operação,should,NeonClipping,no,pasta GameClipStudio cresce rápido com vídeos de 59 min
+Erros em linguagem simples (privado / sem internet / disco cheio),ux,should,NeonClipping,no,trocar mensagem técnica por frase curta com o que fazer
 Zoom de ênfase nas palavras-chave,render,could,ClipForge reelsaw,no,1.08-1.12x curto
 Exportar legenda .srt,legenda,could,NeonClipping reelsaw,no,
 Lixeira com desfazer,operação,could,reelsaw,no,
@@ -36,6 +44,10 @@ Capa (thumbnail) com título,publicação,could,NeonClipping,yes,thumb já exist
 Atalho Ctrl+K para buscar projetos,ux,could,reelsaw,no,
 Relatar problema com diagnóstico sem segredos,ux,could,NeonClipping reelsaw,no,
 Avisar modelo de IA que vai sair do ar,ia,could,reelsaw,no,mostrar o modelo atual (Sonnet) é suficiente
+Efeitos: barra de progresso + final em loop + sons de impacto/whoosh/flash,render,could,NeonClipping,no,opcionais por corte
+Molduras (post do X / caixa TikTok / Breaking news / cartão arredondado),render,could,NeonClipping,no,visual próprio desenhado do zero
+Exportar para Premiere/DaVinci com jogo e facecam em faixas separadas,publicação,could,NeonClipping,no,XML + SRT; só para edição manual
+GIF de reação a partir do corte,publicação,could,NeonClipping,no,para Discord/X
 Contas usuários cobrança,hospedagem,skip,reelsaw,skip,app pessoal e local
 Webhooks MCP CLI de operador,automação,skip,reelsaw,skip,não precisa para uso pessoal
 Clipagem ao vivo por pico do chat,ao vivo,skip,NeonClipping,skip,outro produto
