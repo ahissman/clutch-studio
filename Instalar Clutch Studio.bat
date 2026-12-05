@@ -25,7 +25,7 @@ if errorlevel 1 (
 
 rem ---------------- 1/5: atalho na area de trabalho (essencial primeiro) ----------------
 echo [1/5] Criando o atalho na area de trabalho...
-powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\Clutch Studio.lnk'); $s.TargetPath='%~dp0Clutch Studio.bat'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%SystemRoot%\System32\imageres.dll,187'; $s.Save()" >nul 2>nul
+powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\Clutch Studio.lnk'); $s.TargetPath='%~dp0Clutch Studio.bat'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%~dp0web\icones\clutch.ico,0'; $s.Save()" >nul 2>nul
 if errorlevel 1 (
   set "AVISOS=1"
   echo [AVISO] Nao consegui criar o atalho - abra pelo arquivo "Clutch Studio.bat".

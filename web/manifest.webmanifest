@@ -1,0 +1,14 @@
+{
+  "name": "Clutch Studio",
+  "short_name": "Clutch",
+  "description": "Cortes de games para Shorts, TikTok e Reels",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0E1104",
+  "theme_color": "#C8F031",
+  "icons": [
+    {"src": "/static/icones/clutch-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/static/icones/clutch-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}

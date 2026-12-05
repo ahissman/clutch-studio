@@ -3,6 +3,12 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Etapa 0a — Ícone do Clutch + atalho que dá para fixar na barra de tarefas (2026-12-05)
+- Novo `studio/icone.py`: desenha o logo (o mesmo do favicon) com Python puro e grava `web/icones/clutch.ico` (16–256 px) + PNGs 32/192/512.
+- Atalho **Clutch Studio** na Área de trabalho e no Menu Iniciar agora aponta direto para o `pythonw.exe` + `app.py` (o Windows não deixa fixar `.bat`) e usa o logo. O app troca o atalho antigo sozinho no primeiro boot (marca `.atalho_v1`) e há o botão **📌 fixar na barra de tarefas** no rodapé da tela inicial (rota `POST /api/atalho`).
+- A janela mostra o logo (favicon PNG + `manifest.webmanifest`) e, ao abrir uma janela nova do app, as antigas se fecham sozinhas (uma janela só).
+- O instalador cria o atalho já com o ícone novo.
+
 ## Etapa 9 do redesenho — Editor manual (tipo CapCut) dentro do app (2026-12-04)
 - Novo **editor** em tela cheia (`web/editor.js` + `studio/editor.py` + rotas `/api/editor/*`). Abre por:
   - **Revisar → ✏️ Editar no editor** (em cada momento): já vem com o trecho, 20 s de sobra antes/depois e a **legenda automática** (as palavras da transcrição);

@@ -67,7 +67,7 @@ function desativarJanela() {
 }
 
 /* ═══════════════════ toast + confirmação de 2 cliques ═════════════════════ */
-function toast(msg) {
+function toast(msg, ms) {
   let t = $("#toast");
   if (!t) {
     t = document.createElement("div");
@@ -77,7 +77,7 @@ function toast(msg) {
   t.textContent = msg;
   t.classList.add("visivel");
   clearTimeout(t._timer);
-  t._timer = setTimeout(() => t.classList.remove("visivel"), 4500);
+  t._timer = setTimeout(() => t.classList.remove("visivel"), ms || 4500);
 }
 
 function desarmarConfirmacao(botao) {
@@ -1549,6 +1549,20 @@ $("#btn-sair").addEventListener("click", async (e) => {
   await post("/api/sair", {}).catch(() => {});
   document.body.innerHTML = "<div style='display:grid;place-items:center;height:100vh;color:#8494a7'>App encerrado. Pode fechar esta janela.</div>";
 });
+
+$("#btn-fixar").addEventListener("click", async () => {
+  const r = await post("/api/atalho", {}).catch(() => ({ erro: "o app não respondeu" }));
+  if (r.erro) return toast(r.erro);
+  toast("📌 Atalho com o logo criado na Área de trabalho e no Menu Iniciar. Para fixar: clique com o botão direito no atalho \"Clutch Studio\" → Mostrar mais opções → Fixar na barra de tarefas.", 12000);
+});
+
+/* Uma janela só: quando uma janela nova do app abre (ex.: clicou no ícone fixado),
+   as antigas desta mesma porta se fecham sozinhas. */
+try {
+  const canalJanela = new BroadcastChannel("clutch-janela");
+  canalJanela.onmessage = (e) => { if (e.data === "nova-janela") window.close(); };
+  canalJanela.postMessage("nova-janela");
+} catch (_) { /* navegador sem BroadcastChannel: segue normal */ }
 
 window.abrirPasta = (pasta) => post("/api/abrir-pasta", { pasta });
 window.abrirArquivo = (pasta, nome) => post("/api/abrir-arquivo", { pasta, nome }).then((r) => { if (r.erro) toast(r.erro); });

@@ -9,3 +9,4 @@ app.log
 __pycache__/
 *.pyc
 dist/
+.atalho_v1

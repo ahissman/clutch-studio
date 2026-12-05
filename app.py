@@ -44,6 +44,9 @@ from studio import (NOME, VERSAO, aprendizado, atualizacoes, compilado, config, 
 from studio import erros  # noqa: E402
 from studio import previa  # noqa: E402  (Etapa 7 do redesenho)
 from studio import editor  # noqa: E402  (Etapa 9 do redesenho: editor manual)
+from studio import icone  # noqa: E402  (ícone + atalho fixável na barra de tarefas)
+mimetypes.add_type("application/manifest+json", ".webmanifest")
+mimetypes.add_type("image/x-icon", ".ico")
 
 PASTA_WEB = os.path.join(RAIZ, "web")
 PORTA_PADRAO = 8480            # Clutch Studio (8479 = app original — nunca usar)
@@ -823,6 +826,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._arquivo_estatico("index.html")
             if rota.startswith("/static/"):
                 return self._arquivo_estatico(rota[len("/static/"):])
+            if rota == "/favicon.ico":
+                icone.caminho_ico()
+                return self._arquivo_estatico("icones/clutch.ico")
+            if rota == "/manifest.webmanifest":
+                return self._arquivo_estatico("manifest.webmanifest")
 
             if rota == "/api/estado":
                 cfg = config.carregar()
@@ -1366,6 +1374,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"erro": "arquivo não encontrado"}, 404)
                 _abrir_no_sistema(alvo)
                 return self._json({"ok": True})
+            if rota == "/api/atalho":
+                try:
+                    return self._json({"ok": True, "atalhos": icone.criar_atalhos()})
+                except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+                    return self._json({"erro": f"não consegui criar o atalho: {e}"}, 500)
             if rota == "/api/sair":
                 self._json({"ok": True})
                 threading.Thread(target=lambda: (time.sleep(0.3), os._exit(0)), daemon=True).start()
@@ -1528,6 +1541,8 @@ def main():
         sys.exit(f"nenhuma porta livre entre {PORTA_PADRAO}-{PORTA_PADRAO + 9}")
     porta_ativa[0] = porta
     proc.garantir_path()
+    if "--no-browser" not in sys.argv:   # app de teste (--no-browser) não mexe nos atalhos do usuário
+        threading.Thread(target=icone.atualizar_atalhos_uma_vez, daemon=True).start()
     _carregar_programados()
     try:
         _cfg0 = config.carregar()
