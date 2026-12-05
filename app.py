@@ -934,6 +934,17 @@ class Handler(BaseHTTPRequestHandler):
             if rota == "/api/editor/proxy":
                 q = urllib.parse.parse_qs(url.query)
                 return self._enviar_arquivo(editor.caminho_proxy(config.carregar(), (q.get("eid") or [""])[0]))
+            if rota == "/api/editor/previa-transicao":     # vídeo curto feito pelo POST de mesmo nome
+                q = urllib.parse.parse_qs(url.query)
+                eid = re.sub(r"[^\w-]", "", (q.get("eid") or [""])[0])
+                k = int(re.sub(r"\D", "", (q.get("k") or ["0"])[0]) or 0)
+                return self._enviar_arquivo(os.path.join(editor._pasta(config.carregar(), eid), f"previa_trans_{k}.mp4"))
+            if rota == "/api/editor/demo-transicao":
+                q = urllib.parse.parse_qs(url.query)
+                try:
+                    return self._enviar_arquivo(editor.demo_transicao(config.carregar(), (q.get("tipo") or [""])[0]))
+                except RuntimeError as e:
+                    return self._json({"erro": str(e)}, 400)
             if rota == "/api/legenda/quadro":            # Etapa 7: foto do vídeo do usuário para a prévia
                 q = urllib.parse.parse_qs(url.query)
                 cfg = config.carregar()
@@ -1327,6 +1338,24 @@ class Handler(BaseHTTPRequestHandler):
                 eid = editor.abrir(cfg, str(corpo.get("exec") or ""), str(corpo.get("id") or ""),
                                    str(corpo.get("arquivo") or "").strip().strip('"'))
                 return self._json({"ok": True, "eid": eid})
+            if rota == "/api/editor/transcrever":
+                editor.transcrever(config.carregar(), str(self._ler_corpo().get("eid") or ""))
+                return self._json({"ok": True})
+            if rota == "/api/editor/silencios":
+                corpo = self._ler_corpo()
+                try:
+                    return self._json({"ok": True, "silencios": editor.silencios(
+                        config.carregar(), str(corpo.get("eid") or ""), float(corpo.get("minimo") or 0.6),
+                        float(corpo.get("limiar") or -35))})
+                except (RuntimeError, ValueError) as e:
+                    return self._json({"erro": str(e)}, 400)
+            if rota == "/api/editor/previa-transicao":
+                corpo = self._ler_corpo()
+                try:
+                    editor.previa_transicao(config.carregar(), str(corpo.get("eid") or ""), corpo.get("edl") or {}, corpo.get("k") or 0)
+                except (RuntimeError, ValueError) as e:
+                    return self._json({"erro": str(e)}, 400)
+                return self._json({"ok": True})
             if rota == "/api/editor/salvar":
                 corpo = self._ler_corpo()
                 editor.salvar(config.carregar(), str(corpo.get("eid") or ""), corpo.get("edl") or {})

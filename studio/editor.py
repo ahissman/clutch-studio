@@ -24,12 +24,11 @@ import threading
 import time
 import uuid
 
-from . import efeitos, encoder, faixas, legenda, musica, proc
+from . import animacao, cor, efeitos, encoder, faixas, legenda, musica, proc
 
 MARGEM = 20.0            # s de sobra antes/depois do corte no proxy (para poder esticar o trecho)
 PROXY_ALTURA = 540
 FONTE_TEXTO = "C:/Windows/Fonts/ariblk.ttf"
-VELOCIDADES = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
 _sessoes = {}            # eid -> estado vivo (progresso do proxy/exportação)
 _trava = threading.Lock()
 
@@ -130,7 +129,8 @@ def abrir(cfg, pasta_exec="", cand_id="", arquivo=""):
     eid = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:5]
     pasta = _pasta(cfg, eid)
     fmt = (cfg.get("canal") or {}).get("formato") or "9:16"
-    sessao.update(eid=eid, nome=nome, fonte=fonte, offset=p_ini, fimProxy=p_fim, largura=w, altura=h, fps=fps)
+    sessao.update(eid=eid, nome=nome, fonte=fonte, offset=p_ini, fimProxy=p_fim, largura=w, altura=h, fps=fps,
+                  durTotal=dur_total)
     edl = {"formato": "16:9" if fmt == "16:9" else "9:16",
            "clipes": [{"ini": round(ini, 2), "fim": round(fim, 2), "vel": 1.0, "cx": 0.5, "volVoz": 100, "volJogo": 100,
                        "fadeIn": False, "fadeOut": False, "zooms": []}],
@@ -228,6 +228,8 @@ def estado(cfg, eid):
     if vivo.get("proxy") == "pronto":
         out["onda"] = _ler(os.path.join(pasta, "onda.json"), {"porSegundo": 20, "picos": []})
     out["musicas"] = [m["nome"] for m in musica.listar(cfg)["musicas"]]
+    out["transicoes"] = [{"id": k, "nome": v[0]} for k, v in animacao.TRANSICOES.items()]
+    out["looks"] = [{"id": i, "nome": n} for i, n, _ in cor.LOOKS]
     return out
 
 
@@ -253,17 +255,28 @@ def _num(v, padrao, a, b):
 def _validar(edl):
     edl = edl if isinstance(edl, dict) else {}
     clipes = []
-    for c in (edl.get("clipes") or [])[:80]:
+    for c in (edl.get("clipes") or [])[:120]:
         ini, fim = _num(c.get("ini"), 0, 0, 1e7), _num(c.get("fim"), 0, 0, 1e7)
-        if fim - ini < 0.2:
+        if fim - ini < 0.05:
             continue
-        vel = _num(c.get("vel"), 1, 0.5, 2)
-        clipes.append({"ini": ini, "fim": fim, "vel": min(VELOCIDADES, key=lambda x: abs(x - vel)),
+        cor_c = c.get("cor") if isinstance(c.get("cor"), dict) else {}
+        tr = c.get("trans") if isinstance(c.get("trans"), dict) else {}
+        anim = c.get("anim") if isinstance(c.get("anim"), dict) else {}
+        kz = sorted(({"t": _num(k.get("t"), 0, 0, 1e5), "v": _num(k.get("v"), 1, 1, 3),
+                      "interp": k.get("interp") if k.get("interp") in animacao.INTERP else "linear"}
+                     for k in (anim.get("zoom") or [])[:40] if isinstance(k, dict)), key=lambda k: k["t"])
+        clipes.append({"ini": ini, "fim": fim, "vel": round(_num(c.get("vel"), 1, 0.25, 4), 3),
                        "cx": _num(c.get("cx"), 0.5, 0, 1), "volVoz": _num(c.get("volVoz"), 100, 0, 200),
                        "volJogo": _num(c.get("volJogo"), 100, 0, 200), "fadeIn": bool(c.get("fadeIn")),
                        "fadeOut": bool(c.get("fadeOut")),
                        "zooms": [{"t": _num(z.get("t"), 0, 0, 1e5), "d": _num(z.get("d"), .5, .2, 3), "f": _num(z.get("f"), .12, .03, .4)}
-                                 for z in (c.get("zooms") or [])[:20] if isinstance(z, dict)]})
+                                 for z in (c.get("zooms") or [])[:20] if isinstance(z, dict)],
+                       "anim": {"zoom": kz},
+                       "cor": {"look": cor_c.get("look") if cor_c.get("look") in cor.NUM_LOOK else "",
+                               "forca": _num(cor_c.get("forca"), 100, 0, 100), "contraste": _num(cor_c.get("contraste"), 0, -100, 100),
+                               "sat": _num(cor_c.get("sat"), 100, 0, 200), "vib": _num(cor_c.get("vib"), 0, -100, 100)},
+                       "trans": {"tipo": tr.get("tipo") if tr.get("tipo") in animacao.TRANSICOES else "",
+                                 "d": _num(tr.get("d"), 0.5, 0.2, 1.5)}})
     textos = [{"t0": _num(t.get("t0"), 0, 0, 1e5), "t1": _num(t.get("t1"), 2, 0, 1e5), "texto": str(t.get("texto") or "")[:120],
                "y": _num(t.get("y"), .2, .02, .95), "tam": _num(t.get("tam"), 80, 30, 200), "cor": str(t.get("cor") or "#FFFFFF")[:7]}
               for t in (edl.get("textos") or [])[:30] if isinstance(t, dict) and str(t.get("texto") or "").strip()]
@@ -272,14 +285,22 @@ def _validar(edl):
     lg = edl.get("legenda") or {}
     mu = edl.get("musica") or {}
     return {"formato": edl.get("formato") if edl.get("formato") in ("9:16", "inteiro", "16:9") else "9:16",
-            "clipes": clipes, "textos": textos, "sfx": sfx,
+            "clipes": clipes, "textos": textos, "sfx": sfx, "vinheta": _num(edl.get("vinheta"), 0, 0, 100),
             "legenda": {"ativa": bool(lg.get("ativa")),
                         "palavras": {str(k): str(v)[:40] for k, v in (lg.get("palavras") or {}).items()}},
             "musica": {"nome": os.path.basename(str(mu.get("nome") or "")), "vol": _num(mu.get("vol"), 25, 0, 100)}}
 
 
 def _atempo(v):
-    return "atempo=1.0" if v == 1 else f"atempo={v}"
+    """atempo aceita 0,5–100 por filtro: abaixo de 0,5 encadeia (0,25 = 0,5 × 0,5)."""
+    if abs(v - 1) < 1e-6:
+        return "atempo=1.0"
+    partes = []
+    while v < 0.5:
+        partes.append("atempo=0.5")
+        v /= 0.5
+    partes.append(f"atempo={v:.4f}")
+    return ",".join(partes)
 
 
 def _cor_ff(hexa):
@@ -287,33 +308,73 @@ def _cor_ff(hexa):
     return "0x" + (h if re.fullmatch(r"[0-9a-fA-F]{6}", h) else "FFFFFF")
 
 
+def _dur(c):
+    return (c["fim"] - c["ini"]) / c["vel"]
+
+
 def _palavras_remapeadas(sessao, edl):
-    """Tempos das palavras no vídeo FINAL (depois de cortar, reordenar e mudar a velocidade)."""
+    """Tempos das palavras no vídeo FINAL — mesma regra do FilmCraft (sequence_words, web/edicao.js):
+    a palavra fica no trecho que contém o MEIO dela; começo/fim cortados ao trecho; a velocidade escala."""
     edits = (edl.get("legenda") or {}).get("palavras") or {}
     out, pos = [], 0.0
     for c in edl["clipes"]:
         for i, w in enumerate(sessao.get("palavras") or []):
-            if c["ini"] <= w["start"] < c["fim"]:
-                txt = edits.get(str(i), w["word"]).strip()
-                if not txt:
-                    continue      # palavra apagada na tela
-                out.append({"word": txt, "start": round(pos + (w["start"] - c["ini"]) / c["vel"], 3),
-                            "end": round(pos + (min(w["end"], c["fim"]) - c["ini"]) / c["vel"], 3)})
-        pos += (c["fim"] - c["ini"]) / c["vel"]
+            ws, we = float(w["start"]), max(float(w["end"]), float(w["start"]))
+            meio = ws + (we - ws) / 2
+            if not (c["ini"] <= meio < c["fim"]):
+                continue
+            txt = edits.get(str(i), w["word"]).strip()
+            if not txt:
+                continue      # palavra apagada na tela
+            out.append({"word": txt, "start": round(pos + (max(ws, c["ini"]) - c["ini"]) / c["vel"], 3),
+                        "end": round(pos + (min(we, c["fim"]) - c["ini"]) / c["vel"], 3)})
+        pos += _dur(c)
+    out.sort(key=lambda w: w["start"])
     return out
 
 
-def _montar(cfg, sessao, edl, pasta, saida, va):
+def _bordas_transicao(edl, lim_ini, lim_fim):
+    """Metade da transição em cada corte (no tempo do vídeo final). A transição fica CENTRADA no corte e usa
+    um pedacinho de vídeo de antes/depois (como no FilmCraft), então nada muda de lugar na linha do tempo."""
+    cs, meias = edl["clipes"], []
+    for k in range(len(cs) - 1):
+        a, b = cs[k], cs[k + 1]
+        tr = a.get("trans") or {}
+        if not tr.get("tipo"):
+            meias.append(0.0)
+            continue
+        h = min(tr["d"] / 2, (lim_fim - a["fim"]) / a["vel"], (b["ini"] - lim_ini) / b["vel"],
+                _dur(a) / 2 - 0.05, _dur(b) / 2 - 0.05)
+        meias.append(round(h, 3) if h >= 0.05 else 0.0)
+    return meias
+
+
+def _montar(cfg, sessao, edl, pasta, saida, va, gpu=False):
     W, H = (1920, 1080) if edl["formato"] == "16:9" else (1080, 1920)
     sw, sh = sessao["largura"], sessao["altura"]
     f = sessao.get("faixas") or {}
     separado = f.get("modo") == "separado" and f.get("voz") and f.get("jogo")
+    fps = min(60, round(sessao.get("fps") or 30))
+    lim_fim = sessao.get("durTotal") or proc.duracao_midia(sessao["fonte"]) or sessao.get("fimProxy") or 1e9
+    meias = _bordas_transicao(edl, 0.0, lim_fim)
     args = ["ffmpeg", "-hide_banner", "-y", "-v", "error"]
-    filtros, vlabels, alabels = [], [], []
-    for i, c in enumerate(edl["clipes"]):
-        args += ["-ss", f"{c['ini']:.3f}", "-t", f"{c['fim'] - c['ini']:.3f}", "-i", sessao["fonte"]]
-        dur_out = (c["fim"] - c["ini"]) / c["vel"]
-        v = f"[{i}:v:0]setpts=(PTS-STARTPTS)/{c['vel']},fps={min(60, round(sessao.get('fps') or 30))}"
+    filtros = []
+    cs = edl["clipes"]
+    pos_out = 0.0
+    starts = []
+    for i, c in enumerate(cs):
+        pre = meias[i - 1] if i > 0 else 0.0
+        pos = meias[i] if i < len(cs) - 1 else 0.0
+        starts.append(pos_out)
+        dur_out = _dur(c)
+        pos_out += dur_out
+        s_ini = c["ini"] - pre * c["vel"]
+        s_len = (c["fim"] - c["ini"]) + (pre + pos) * c["vel"]
+        if gpu:
+            args += ["-hwaccel", "cuda"]      # decodifica na placa (NVDEC); os filtros recebem o quadro pronto
+        args += ["-ss", f"{s_ini:.3f}", "-t", f"{s_len:.3f}", "-i", sessao["fonte"]]
+        T = f"(t-{pre:.3f})"                   # tempo do trecho (0 = onde ele começa no vídeo final)
+        v = f"[{i}:v:0]setpts=(PTS-STARTPTS)/{c['vel']},fps={fps}"
         if edl["formato"] == "9:16":
             cw = int(sh * 9 / 16) // 2 * 2
             x = int(max(0, min(sw - cw, c["cx"] * sw - cw / 2)))
@@ -323,16 +384,22 @@ def _montar(cfg, sessao, edl, pasta, saida, va):
                   f"eq=brightness=-0.12[f{i}c];[f{i}b]scale={W}:-2[f{i}d];[f{i}c][f{i}d]overlay=0:(H-h)/2")
         else:
             v += f",scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2"
+        if not cor.neutro(c.get("cor")):       # filtro de cor do FilmCraft como tabela 3D
+            v += f",lut3d=file='{legenda._escapar_filtro(cor.arquivo_cube(c['cor'], os.path.join(pasta, 'cor')))}'"
+        zexpr = []
         if c["zooms"]:
-            z = "+".join(f"{zz['f']}*between(t,{zz['t']:.3f},{zz['t'] + zz['d']:.3f})" for zz in c["zooms"])
-            v += f",scale=w='trunc({W}*(1+{z})/2)*2':h='trunc({H}*(1+{z})/2)*2':eval=frame,crop={W}:{H}"
+            zexpr.append("(1+" + "+".join(f"{zz['f']}*between({T},{zz['t']:.3f},{zz['t'] + zz['d']:.3f})" for zz in c["zooms"]) + ")")
+        if (c.get("anim") or {}).get("zoom"):
+            zexpr.append("(" + animacao.expr_ffmpeg(c["anim"]["zoom"], T) + ")")
+        if zexpr:
+            z = "*".join(zexpr)
+            v += f",scale=w='trunc({W}*max(1,{z})/2)*2':h='trunc({H}*max(1,{z})/2)*2':eval=frame,crop={W}:{H}"
         if c["fadeIn"]:
-            v += ",fade=t=in:st=0:d=0.3"
+            v += f",fade=t=in:st={pre:.3f}:d=0.3"
         if c["fadeOut"]:
-            v += f",fade=t=out:st={max(0, dur_out - 0.3):.3f}:d=0.3"
+            v += f",fade=t=out:st={max(0, pre + dur_out - 0.3):.3f}:d=0.3"
         v += ",setsar=1,format=yuv420p"
         filtros.append(v + f"[v{i}]")
-        vlabels.append(f"[v{i}]")
         tempo = _atempo(c["vel"])
         if separado:
             vz, jg = int(f["voz"]) - 1, int(f["jogo"]) - 1
@@ -342,15 +409,35 @@ def _montar(cfg, sessao, edl, pasta, saida, va):
             a = f"[{i}:a:0]volume={c['volVoz'] / 100:.2f},{tempo}"
         a += ",aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo"
         if c["fadeIn"]:
-            a += ",afade=t=in:st=0:d=0.3"
+            a += f",afade=t=in:st={pre:.3f}:d=0.3"
         if c["fadeOut"]:
-            a += f",afade=t=out:st={max(0, dur_out - 0.3):.3f}:d=0.3"
+            a += f",afade=t=out:st={max(0, pre + dur_out - 0.3):.3f}:d=0.3"
         filtros.append(a + f",asetpts=PTS-STARTPTS[a{i}]")
-        alabels.append(f"[a{i}]")
-    n = len(edl["clipes"])
-    filtros.append("".join(x for par in zip(vlabels, alabels) for x in par) + f"concat=n={n}:v=1:a=1[vc][ac]")
-    total = sum((c["fim"] - c["ini"]) / c["vel"] for c in edl["clipes"])
-    vatual = "[vc]"
+    n = len(cs)
+    # junta os trechos: corte seco = concat; com transição = xfade (vídeo) + acrossfade (som, potência constante)
+    cv, ca = "[v0]", "[a0]"
+    for i in range(1, n):
+        h = meias[i - 1]
+        if h > 0:
+            rgb, xf = animacao.filtro_xfade(cs[i - 1]["trans"]["tipo"], 2 * h, starts[i] - h)
+            if rgb:
+                filtros.append(f"{cv}format=gbrp[xa{i}];[v{i}]format=gbrp[xb{i}];[xa{i}][xb{i}]{xf},format=yuv420p[xv{i}]")
+            else:
+                filtros.append(f"{cv}[v{i}]{xf}[xv{i}]")
+            filtros.append(f"{ca}[a{i}]acrossfade=d={2 * h:.3f}:c1=qsin:c2=qsin[xa_{i}]")
+            cv, ca = f"[xv{i}]", f"[xa_{i}]"
+        else:
+            filtros.append(f"{cv}{ca}[v{i}][a{i}]concat=n=2:v=1:a=1[xv{i}][xa_{i}]")
+            cv, ca = f"[xv{i}]", f"[xa_{i}]"
+    total = sum(_dur(c) for c in cs)
+    vatual, entradas = cv, n
+    # vinheta do FilmCraft (máscara multiplicada) — no vídeo todo
+    if edl.get("vinheta", 0) > 0:
+        mask = cor.mascara_vinheta(edl["vinheta"], W, H, os.path.join(pasta, "cor"))
+        args += ["-loop", "1", "-framerate", str(fps), "-i", mask]
+        filtros.append(f"{vatual}format=gbrp[vg0];[{entradas}:v]format=gbrp,scale={W}:{H}[vgm];"
+                       f"[vg0][vgm]blend=all_mode=multiply:shortest=1,format=yuv420p[vgn]")
+        vatual, entradas = "[vgn]", entradas + 1
     # legenda (karaokê do app, com os tempos remapeados)
     if (edl.get("legenda") or {}).get("ativa") and sessao.get("palavras"):
         words = _palavras_remapeadas(sessao, edl)
@@ -373,7 +460,7 @@ def _montar(cfg, sessao, edl, pasta, saida, va):
                        f":enable='between(t,{t['t0']:.3f},{t['t1']:.3f})'[vt{k}]")
         vatual = f"[vt{k}]"
     # sons + música
-    amix = ["[ac]"]
+    amix = [ca]
     for filtro, rot in efeitos.sons([(x["tipo"], x["t"]) for x in edl["sfx"]], prefixo="sx"):
         filtros.append(filtro)
         amix.append(rot)
@@ -383,20 +470,150 @@ def _montar(cfg, sessao, edl, pasta, saida, va):
             cam = musica.caminho_seguro(cfg, mu["nome"])
             if os.path.isfile(cam):
                 args += ["-stream_loop", "-1", "-i", cam]
-                filtros.append(f"[{n}:a:0]atrim=0:{total:.3f},volume={mu['vol'] / 100:.2f},aresample=48000,"
+                filtros.append(f"[{entradas}:a:0]atrim=0:{total:.3f},volume={mu['vol'] / 100:.2f},aresample=48000,"
                                f"aformat=sample_fmts=fltp:channel_layouts=stereo,afade=t=out:st={max(0, total - 1.5):.3f}:d=1.5[mus]")
                 amix.append("[mus]")
+                entradas += 1
         except RuntimeError:
             pass
     if len(amix) > 1:
         filtros.append("".join(amix) + f"amix=inputs={len(amix)}:normalize=0:duration=first,alimiter=limit=0.95[af]")
     else:
-        filtros.append("[ac]alimiter=limit=0.95[af]")
+        filtros.append(f"{ca}alimiter=limit=0.95[af]")
     with open(os.path.join(pasta, "filtro.txt"), "w", encoding="utf-8") as ff:
         ff.write(";\n".join(filtros))
     return args + ["-/filter_complex", os.path.join(pasta, "filtro.txt"), "-map", vatual, "-map", "[af]",
                    *va, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
                    "-t", f"{total:.3f}", saida], total
+
+
+# ───────────────────────────── fala, pausas e prévias ─────────────────────────────
+def _mapa_voz(sessao):
+    """Faixa de áudio a ouvir para fala/pausas: a da VOZ quando o OBS gravou separado; senão a 1ª."""
+    f = sessao.get("faixas") or {}
+    if f.get("modo") == "separado" and f.get("voz"):
+        return ["-map", f"0:a:{int(f['voz']) - 1}"]
+    return ["-map", "0:a:0?"]
+
+
+def transcrever(cfg, eid):
+    """Whisper LOCAL (faster-whisper no venv, na placa de vídeo quando dá) palavra a palavra só do pedaço
+    aberto no editor. É a única parte que usa IA — sem ela não dá para saber o que foi falado."""
+    pasta = _pasta(cfg, eid)
+    s = _ler(os.path.join(pasta, "sessao.json"))
+    if not s:
+        raise RuntimeError("essa edição não existe mais")
+    with _trava:
+        viva = _sessoes.setdefault(eid, {"proxy": "pronto", "progresso": 100})
+        if (viva.get("fala") or {}).get("estado") == "fazendo":
+            return
+        viva["fala"] = {"estado": "fazendo", "fase": "separando o áudio…"}
+    threading.Thread(target=_transcrever, args=(cfg, eid, pasta, s), daemon=True).start()
+
+
+def _transcrever(cfg, eid, pasta, s):
+    from . import transcricao
+    try:
+        wav = os.path.join(pasta, "clip_audio_ed_0.wav")
+        dur = max(0.1, s["fimProxy"] - s["offset"])
+        r = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-y", "-ss", f"{s['offset']:.3f}",
+                            "-t", f"{dur:.3f}", "-i", s["fonte"], *_mapa_voz(s), "-vn", "-ar", "16000", "-ac", "1", wav],
+                           stdin=subprocess.DEVNULL, capture_output=True, timeout=1800, creationflags=proc.FLAGS_SEM_JANELA)
+        if r.returncode != 0 or not os.path.isfile(wav):
+            raise RuntimeError("não consegui separar o áudio: " + r.stderr.decode("utf-8", "replace")[-200:])
+        _sessoes[eid]["fala"]["fase"] = "ouvindo a fala (Whisper no seu PC)…"
+        py = transcricao._python_local(cfg)
+        idioma = str((cfg.get("canal") or {}).get("idioma") or "pt")
+        rr = subprocess.run([py, os.path.join(config_raiz(), "motor", "transcribe_local.py"), "clipe", "ed", "0", idioma],
+                            env=transcricao._env_local(cfg, pasta), stdin=subprocess.DEVNULL, capture_output=True,
+                            timeout=6 * 3600, creationflags=proc.FLAGS_SEM_JANELA)
+        dados = _ler(os.path.join(pasta, "words_ed_0.json"), {}) or {}
+        ws = dados.get("words") or []
+        if rr.returncode != 0 and not ws:
+            raise RuntimeError("o Whisper falhou: " + rr.stderr.decode("utf-8", "replace").strip()[-240:])
+        s["palavras"] = [{"word": str(w.get("word") or "").strip(), "start": round(float(w["start"]) + s["offset"], 3),
+                          "end": round(float(w["end"]) + s["offset"], 3)} for w in ws if "start" in w and str(w.get("word") or "").strip()]
+        _gravar(os.path.join(pasta, "sessao.json"), s)
+        with _trava:
+            _sessoes[eid]["fala"] = {"estado": "pronto", "palavras": len(s["palavras"])}
+    except Exception as e:  # noqa: BLE001 — o erro aparece na tela do editor
+        with _trava:
+            _sessoes[eid]["fala"] = {"estado": "erro", "erro": str(e)[:300]}
+
+
+def config_raiz():
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def silencios(cfg, eid, minimo=0.6, limiar_db=-35):
+    """Silêncios do vídeo original (segundos do original) pela faixa de VOZ — sem IA: só o volume do som
+    (filtro silencedetect do ffmpeg). O editor aplica a mesma regra do FilmCraft (find_pauses)."""
+    s = _ler(os.path.join(_pasta(cfg, eid), "sessao.json"))
+    if not s:
+        raise RuntimeError("essa edição não existe mais")
+    dur = max(0.1, s["fimProxy"] - s["offset"])
+    r = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-ss", f"{s['offset']:.3f}", "-t", f"{dur:.3f}", "-i", s["fonte"],
+                        *_mapa_voz(s), "-vn", "-af", f"silencedetect=n={float(limiar_db):.0f}dB:d={max(0.2, float(minimo)):.2f}",
+                        "-f", "null", "-"], stdin=subprocess.DEVNULL, capture_output=True, timeout=1800,
+                       creationflags=proc.FLAGS_SEM_JANELA)
+    txt = r.stderr.decode("utf-8", "replace")
+    out, ini = [], None
+    for m in re.finditer(r"silence_(start|end): (-?[\d.]+)", txt):
+        t = float(m.group(2)) + s["offset"]
+        if m.group(1) == "start":
+            ini = max(s["offset"], t)
+        elif ini is not None:
+            out.append({"ini": round(ini, 3), "fim": round(t, 3)})
+            ini = None
+    if ini is not None:
+        out.append({"ini": round(ini, 3), "fim": round(s["fimProxy"], 3)})
+    return out
+
+
+def previa_transicao(cfg, eid, edl, k):
+    """2 segundos em volta do corte k, de verdade (mesmo código da exportação), em 540p, para ver a transição."""
+    pasta = _pasta(cfg, eid)
+    s = _ler(os.path.join(pasta, "sessao.json"))
+    if not s:
+        raise RuntimeError("essa edição não existe mais")
+    edl = _validar(edl)
+    cs = edl["clipes"]
+    k = int(k)
+    if not (0 <= k < len(cs) - 1):
+        raise RuntimeError("escolha um corte entre dois trechos")
+    a, b = dict(cs[k]), dict(cs[k + 1])
+    a["ini"] = max(a["ini"], a["fim"] - 1.2 * a["vel"])
+    b["fim"] = min(b["fim"], b["ini"] + 1.2 * b["vel"])
+    mini = dict(edl, clipes=[a, b], textos=[], sfx=[], legenda={"ativa": False, "palavras": {}}, musica={"nome": "", "vol": 0})
+    saida = os.path.join(pasta, f"previa_trans_{k}.mp4")
+    args, total = _montar(cfg, s, mini, pasta, saida, ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "30"])
+    r = subprocess.run(args[:1] + ["-nostdin"] + args[1:], stdin=subprocess.DEVNULL, capture_output=True, timeout=300,
+                       creationflags=proc.FLAGS_SEM_JANELA)
+    if r.returncode != 0 or not os.path.isfile(saida):
+        raise RuntimeError("não consegui fazer a prévia: " + r.stderr.decode("utf-8", "replace")[-240:])
+    return saida
+
+
+def demo_transicao(cfg, tipo):
+    """Mini vídeo (2 s, 180×320) mostrando a transição entre duas cenas de teste — para a miniatura animada."""
+    if tipo not in animacao.TRANSICOES:
+        raise RuntimeError("transição desconhecida")
+    pasta = os.path.join(cfg["avancado"]["pastaBase"], "_editor", "_demos")
+    os.makedirs(pasta, exist_ok=True)
+    saida = os.path.join(pasta, f"trans_{tipo}_v1.mp4")
+    if os.path.isfile(saida):
+        return saida
+    _, xf = animacao.filtro_xfade(tipo, 0.8, 0.6)
+    fc = ("[0:v]format=gbrp[a];[1:v]format=gbrp[b];[a][b]" + xf + ",format=yuv420p[v]")
+    r = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-y",
+                        "-f", "lavfi", "-i", "testsrc2=s=180x320:r=30:d=2,hue=h=60",
+                        "-f", "lavfi", "-i", "smptebars=s=180x320:r=30:d=2",
+                        "-filter_complex", fc, "-map", "[v]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
+                        "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-t", "2", saida],
+                       stdin=subprocess.DEVNULL, capture_output=True, timeout=120, creationflags=proc.FLAGS_SEM_JANELA)
+    if r.returncode != 0 or not os.path.isfile(saida):
+        raise RuntimeError("não consegui fazer a demonstração: " + r.stderr.decode("utf-8", "replace")[-200:])
+    return saida
 
 
 def exportar(cfg, eid, edl):
@@ -424,8 +641,8 @@ def _exportar(cfg, eid, sessao, edl):
     saida = os.path.join(destino_dir, f"{time.strftime('%Y-%m-%d_%H%M')} {nome}.mp4")
     log = os.path.join(pasta, "exportar.log")
     try:
-        def rodar(va):
-            args, total = _montar(cfg, sessao, edl, pasta, saida, va)
+        def rodar(va, gpu=False):
+            args, total = _montar(cfg, sessao, edl, pasta, saida, va, gpu)
             with open(log, "a", encoding="utf-8") as fl:
                 fl.write("\n" + " ".join(args) + "\n")
             err = _rodar_com_progresso(args[:5] + ["-progress", "pipe:1", "-nostats"] + args[5:], log, total,
@@ -434,12 +651,17 @@ def _exportar(cfg, eid, sessao, edl):
                 raise RuntimeError((err or "o ffmpeg não gerou o arquivo").strip()[-300:])
         va = encoder.args_video(cfg)
         try:
-            rodar(va)
+            rodar(va, gpu=encoder.usa_nvenc(va))     # placa NVIDIA: decodifica (NVDEC) e codifica (NVENC) na GPU
         except RuntimeError as e:
-            if not (encoder.usa_nvenc(va) and re.search(r"nvenc|cuda|nvcuda|no capable devices", str(e), re.I)):
+            if not (encoder.usa_nvenc(va) and re.search(r"nvenc|cuda|nvcuda|nvdec|cuvid|no capable devices|hwaccel", str(e), re.I)):
                 raise
-            encoder.marcar_nvenc_ruim("editor")
-            rodar(list(encoder.X264_RAPIDO))
+            try:
+                rodar(va, gpu=False)                  # tenta só sem a decodificação na placa
+            except RuntimeError as e2:
+                if not re.search(r"nvenc|cuda|nvcuda|no capable devices", str(e2), re.I):
+                    raise
+                encoder.marcar_nvenc_ruim("editor")
+                rodar(list(encoder.X264_RAPIDO), gpu=False)
         with _trava:
             _sessoes[eid]["exportar"] = {"estado": "pronto", "saida": saida, "nome": os.path.basename(saida)}
     except Exception as e:
