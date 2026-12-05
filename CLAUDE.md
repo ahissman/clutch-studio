@@ -44,14 +44,19 @@ studio/                 lógica (stdlib, roda no Python do app)
   publicar_textos.py    pasta <base>/<jogo>/AAAA-MM-DD_tema/ + 3 títulos/descrição/hashtags por plataforma
   aprendizado.py        historico_decisoes.json + sugestão de pesos
   perfis.py             perfis de jogo (perfis/*.json)
-  ia.py                 Ollama local (gemma4:12b / qwen3-vl:8b) e Claude CLI como plano B
+  ia.py                 Ollama local (gemma4:12b / qwen3-vl:8b) e Claude CLI como plano B · ia.permitida = chave 🤖 Usar IA
   config.py             padrões + validação da config do canal
-  inspiracao.py         mede vídeos de inspiração (duração, ritmo de cortes, pausas) com o ffmpeg
+  inspiracao.py         "assiste" vídeos de inspiração em 2º plano (ritmo, pausas, fala 3 min, cenas, visão opcional)
   previa.py             quadro do vídeo do usuário para a prévia da legenda (celular estilo Shorts)
-  editor.py             editor manual: proxy 540p + forma de onda + EDL → render ffmpeg (pasta Editados/)
+  editor.py             editor manual: proxy 540p + forma de onda + EDL → render ffmpeg (pasta Editados/), fala/pausas
+  cor.py                filtros de cor + vinheta (FilmCraft effects.rs) → tabela .cube (lut3d)
+  animacao.py           pontos de animação (keyframes) + transições (FilmCraft) → expressões/xfade do ffmpeg
+  baixar.py             baixar link para o editor (yt-dlp, até 1080p, pedaço, cancelar)
+  icone.py              logo .ico em Python puro + atalhos fixáveis na barra de tarefas
 motor/                  scripts pesados (venv-cortes): analyze_audio/video, movimento, write_layout/crop,
                         radio, batida, faixas_audio, transcribe_local, detect_face
-web/                    index.html + app.js + editor.js (editor manual) + style.css (sem framework)
+web/                    index.html + app.js + editor.js (editor manual) + edicao.js (núcleo do editor, FilmCraft)
+                        + style.css (sem framework) · testes: node web/testes/edicao.test.js
 docs/ARQUITETURA.md     detalhes técnicos por etapa
 CHANGELOG.md            o que mudou em cada etapa (mais novo em cima)
 ```

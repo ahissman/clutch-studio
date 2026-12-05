@@ -3,6 +3,28 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Etapa G — O app "assiste" os vídeos de inspiração sozinho (2026-12-05)
+- Colou o link em **✨ Vídeos de inspiração** → em 1 s o app começa a **assistir em segundo plano** ("👀 assistindo… baixando / medindo / ouvindo…"). Não precisa mais clicar em Medir; o botão virou **👀 Assistir de novo**.
+- `studio/inspiracao.py`: além de duração, ritmo e pausas, agora mede **o gancho** (1º corte e 1ª fala), **a fala** (palavras/min e a 1ª frase — Whisper **no PC**, só nos 3 primeiros minutos), tira **8 fotos das cenas** numa grade (fica guardada, o vídeo não) e, **só se a 🤖 IA estiver ligada e o Ollama aberto**, a IA de visão diz se tem legenda, texto no topo, zoom, emojis, câmera.
+- Cena: o ffmpeg decodifica na **placa de vídeo** (NVDEC) e cai para o processador se não der. Se um **corte estiver rodando, ele espera** — o corte tem prioridade na placa.
+- Cache por link (`_inspiracao/<id>.json`, versão 2): o mesmo vídeo não é assistido duas vezes. Rotas `POST /api/inspiracao/assistir`, `GET /api/inspiracao/estado`, `GET /api/inspiracao/cenas`.
+- **Só sugere**: novas sugestões (começar direto na ação, ligar legenda, ligar texto no topo, pedir zoom) — nada muda sem clicar em **Aplicar**.
+
+## Etapa F — Chave 🤖 Usar IA (2026-12-05)
+- A chave do passo Trechos virou **🤖 Usar IA**. Desligada, o app **inteiro** roda sem IA: o ranking fica só com os sinais medidos no PC, os títulos saem de **modelos prontos por tipo de momento** (bug, fail, clutch, engraçado… + o nome do jogo), a legenda em inglês é pulada e a "IA olha a tela" fica desligada junto. O Whisper (fala → legenda, no PC) continua.
+- Um lugar só decide: `ia.permitida(cfg)`; `ia.texto/visao/pesquisar` recusam quando está desligada (nenhum caminho escapa pelo Claude).
+
+## Etapas U + A–E — Editor fácil com as ferramentas do FilmCraft (2026-12-05)
+- **Código copiado/adaptado do FilmCraft** (https://github.com/storytold/filmcraft — © 2026 ArtCraft Team and the FilmCraft contributors, **MIT OR Apache-2.0**; aviso no topo de cada arquivo):
+  - `web/edicao.js` ← `crates/edit/src/transcript.rs` (palavras na sequência, busca, parágrafos, pausas, vícios de fala, apagar intervalos), `crates/edit/src/lib.rs` (aparar com ripple, rolar, trocar o pedaço/slip, deslizar/slide, esticar/rate stretch, dividir), `crates/project/src/keyframe.rs` (pontos de animação com curva bezier);
+  - `studio/cor.py` ← `crates/render/src/effects.rs` (os 8 looks, contraste, saturação/vibração, vinheta) — vira tabela 3D `.cube` aplicada pelo ffmpeg (`lut3d`);
+  - `studio/animacao.py` ← `keyframe.rs` (mesma conta em Python, vira expressão do ffmpeg) + `transitions/legacy.rs` e `lights.rs` (dissolver, preto, branco, flash, empurrar, deslizar, cortina, zoom → `xfade`);
+  - `web/testes/edicao.test.js` + `interview.transcript.json` ← testes do FilmCraft (rodar: `node web/testes/edicao.test.js`).
+- **Editor para leigo** (referências: CapCut, Clipchamp, Descript): modo **Simples/Avançado**; **guia de 3 passos** (Corte → Legenda/texto → Exporte, com "Pular"); **🪄 Receitas** (Short de jogada, Tirar as pausas, Cara de cinema, Cortes suaves); barra que **muda com o que está escolhido**; palavras simples ("apagar e juntar", "trocar o pedaço", "entrar/sair suave", "filtro", "animação"); dicas no primeiro uso; **↶ Desfazer** sempre à vista; salva sozinho; não deixa apagar tudo nem exportar vazio; **🧲 ímã**.
+- **💬 Fala**: transcrever com o Whisper no PC; **editar pelo texto** (selecionar palavras → apagar do vídeo), procurar palavra, corrigir a legenda com duplo clique; **🤫 Tirar pausas** pelo volume da faixa da VOZ (sem IA); **🗣️ Tirar "éé", "né", "tipo assim"** ("é" sozinho fica: é verbo).
+- **🎨 Filtros** com miniatura do SEU vídeo e prévia na **placa de vídeo** (WebGL com a mesma conta da exportação) + vinheta. **✨ Transições** com prévia animada ao passar o mouse e "▶ ver de verdade" (2 s feitos pelo mesmo código da exportação). **👊 Animação**: zoom suave (entra rápido, segura, volta) e zoom lento; no Avançado, os pontos com o jeito de mudar (reto, suave, suave na chegada/saída, pular).
+- Exportação: decodifica na placa (NVDEC, `-hwaccel cuda`) e grava com NVENC; se falhar, tenta sem e depois x264.
+
 ## Etapa 0b — Baixar o link sozinho quando você escolhe "✏️ Eu edito" (2026-12-05)
 - Novo `studio/baixar.py` + rotas `POST /api/baixar/iniciar`, `GET /api/baixar/estado`, `POST /api/baixar/cancelar`.
 - Com um **link** (YouTube, Twitch, Kick… o que o yt-dlp aceitar) e "Eu edito no editor", o botão **✏️ Abrir no editor** abre a janela **⬇️ Baixar para editar**: vídeo inteiro ou **só um pedaço** (de mm:ss até mm:ss), barra com %, MB e tempo que falta, **Cancelar** (apaga os pedaços `.part`). Terminou → o editor abre sozinho.

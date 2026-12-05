@@ -939,6 +939,20 @@ class Handler(BaseHTTPRequestHandler):
                 eid = re.sub(r"[^\w-]", "", (q.get("eid") or [""])[0])
                 k = int(re.sub(r"\D", "", (q.get("k") or ["0"])[0]) or 0)
                 return self._enviar_arquivo(os.path.join(editor._pasta(config.carregar(), eid), f"previa_trans_{k}.mp4"))
+            if rota == "/api/inspiracao/estado":         # Etapa G
+                from studio import inspiracao
+                q = urllib.parse.parse_qs(url.query)
+                try:
+                    return self._json(inspiracao.estado_assistir(config.carregar(), (q.get("url") or [""])[0]))
+                except RuntimeError as e:
+                    return self._json({"erro": str(e)}, 400)
+            if rota == "/api/inspiracao/cenas":          # Etapa G: grade com as cenas do vídeo de inspiração
+                from studio import inspiracao
+                q = urllib.parse.parse_qs(url.query)
+                try:
+                    return self._enviar_arquivo(inspiracao.caminho_grade(config.carregar(), (q.get("nome") or [""])[0]))
+                except RuntimeError as e:
+                    return self._json({"erro": str(e)}, 400)
             if rota == "/api/editor/demo-transicao":
                 q = urllib.parse.parse_qs(url.query)
                 try:
@@ -1311,6 +1325,10 @@ class Handler(BaseHTTPRequestHandler):
                 from studio import inspiracao
                 corpo = self._ler_corpo()
                 return self._json({"ok": True, **inspiracao.analisar(config.carregar(), corpo.get("url"), bool(corpo.get("novo")))})
+            if rota == "/api/inspiracao/assistir":       # Etapa G: "assiste" sozinho em segundo plano (cache por link)
+                from studio import inspiracao
+                corpo = self._ler_corpo()
+                return self._json({"ok": True, **inspiracao.assistir(config.carregar(), corpo.get("url"), bool(corpo.get("novo")))})
             if rota == "/api/edicao/ideias":             # Etapa 5: ideias da internet para "como eu quero a edição"
                 return self._json(_ideias_edicao(self._ler_corpo()))
             if rota == "/api/canal/sugestoes":           # Overhaul 6: sugestões da internet para o jogo

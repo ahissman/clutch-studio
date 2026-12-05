@@ -4070,7 +4070,7 @@ const GUIAS = {
     ["#sec-perfil-video", "Perfil de jogo", "Qual jogo é esse vídeo. O app usa as palavras e os tipos de momento desse perfil.", 1],
     ["#qtd-videos", "Um ou vários", "No “Arquivo do meu PC” dá para escolher vários vídeos: o app corta um atrás do outro, ou junta tudo num compilado / resumo longo.", 1],
     ["#quem-edita", "Quem edita", "🤖 o app faz tudo sozinho, 👀 ele sugere e você aprova cada momento (recomendado), ou ✏️ você edita à mão no editor.", 1],
-    ["#sec-inspiracao", "Vídeos de inspiração", "Cole um Short que você gosta e clique em 📏 Medir: o app mede duração, ritmo e pausas e sugere ajustes.", 1],
+    ["#sec-inspiracao", "Vídeos de inspiração", "Cole um Short que você gosta: o app assiste sozinho (duração, ritmo, pausas, fala, cenas) e sugere ajustes.", 1],
     ["#sec-como-edicao", "Como eu quero a edição", "Escreva do seu jeito. O botão 💡 traz ideias da internet para esse jogo.", 1],
     ["#sec-selecao", "2 · Trechos", "Diz como o app escolhe os melhores momentos. Se não souber, deixe como está.", 2],
     ["#contexto-cards", "Antes do momento forte", "Quanto o corte mostra antes do pico: direto na ação, equilibrado ou com contexto.", 2],
@@ -4299,16 +4299,23 @@ $("#edicao-tipo").addEventListener("click", (e) => {
 /* ── passo 1: vídeos de referência ── */
 function lerRefs() { try { return JSON.parse(campoF("edicao.referencias").value || "[]") || []; } catch (_) { return []; } }
 function gravarRefs(lista) { campoF("edicao.referencias").value = JSON.stringify(lista); marcarSujo(); }
-const refMedindo = {};     // índice → true enquanto mede
+const refAssistindo = {};  // link → fase enquanto o app "assiste" (Etapa G: sozinho, em segundo plano)
+const refTimers = {};
+const linkValido = (u) => /^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(u || "");
 function htmlMedido(r, i) {
-  if (refMedindo[i]) return `<div class="ref-medido carregando">⏳ baixando e medindo o vídeo… (leva uns 20–60 s)</div>`;
+  if (refAssistindo[r.url]) return `<div class="ref-medido carregando">👀 <b>assistindo…</b> ${escapa(refAssistindo[r.url])}
+    <small>(sozinho, em segundo plano — pode continuar mexendo)</small></div>`;
   if (r.erroMedir) return `<div class="ref-medido erro">⚠ ${escapa(r.erroMedir)}</div>`;
   if (!r.medido) return "";
   const sug = (r.sugestoes || []).map((x, j) => `<div class="ref-sug">
       <span><b>${escapa(x.rotulo)}</b> <small>— ${escapa(x.explica || "")}</small></span>
       ${x.aplicar ? `<button type="button" class="mini-sug" data-aplicar-ref="${i}:${j}">${x.aplicado ? "✓ aplicado" : "Aplicar"}</button>` : ""}
     </div>`).join("");
-  return `<div class="ref-medido">📏 <b>Medido:</b> ${escapa(r.medido)}${r.titulo ? ` <small>(“${escapa(r.titulo)}”)</small>` : ""}${sug ? `<div class="ref-sugs">${sug}</div>` : ""}</div>`;
+  return `<div class="ref-medido">👀 <b>O app assistiu:</b> ${escapa(r.medido)}${r.titulo ? ` <small>(“${escapa(r.titulo)}”)</small>` : ""}
+    ${r.primeiraFrase ? `<div class="ref-frase">🗣️ começa com: “${escapa(r.primeiraFrase)}”</div>` : ""}
+    ${r.estilo ? `<div class="ref-frase">👁️ ${escapa(r.estilo)}</div>` : ""}
+    ${r.grade ? `<img class="ref-grade" alt="cenas do vídeo" loading="lazy" src="/api/inspiracao/cenas?nome=${encodeURIComponent(r.grade)}">` : ""}
+    ${sug ? `<div class="ref-sugs"><small class="ref-sug-tit">Sugestões — nada muda sem você clicar em Aplicar:</small>${sug}</div>` : ""}</div>`;
 }
 function renderRefs() {
   const refs = lerRefs();
@@ -4319,24 +4326,47 @@ function renderRefs() {
           <option value="estilo"${r.uso !== "usar" ? " selected" : ""}>aprender o estilo</option>
           <option value="usar"${r.uso === "usar" ? " selected" : ""}>cortar este vídeo também</option>
         </select>
-        <button type="button" class="secundario ref-medir"${refMedindo[i] ? " disabled" : ""}>📏 Medir</button>
+        <button type="button" class="secundario ref-medir"${refAssistindo[r.url] ? " disabled" : ""} title="assistir de novo (ignora o que já foi visto)">👀 Assistir de novo</button>
         <button type="button" class="link perigo-link ref-tirar" title="tirar este link">✕</button>
       </div>
       ${htmlMedido(r, i)}
     </div>`).join("") || `<p class="dica" style="margin:0">Nenhum link ainda.</p>`;
+  refs.forEach((r) => { if (linkValido(r.url) && !r.medido && !r.erroMedir && !refAssistindo[r.url]) assistirRef(r.url, false); });
 }
-async function medirRef(i) {
-  const l = lerRefs(), r = l[i];
-  if (!r || !/^https?:\/\//i.test(r.url || "")) return toast("Cole o link do vídeo primeiro.");
-  refMedindo[i] = true; renderRefs();
-  const x = await post("/api/inspiracao/analisar", { url: r.url }).catch(() => ({ erro: "sem resposta do app" }));
-  delete refMedindo[i];
-  const l2 = lerRefs();
-  if (!l2[i]) return renderRefs();
-  if (x.erro) { l2[i].erroMedir = x.erro; delete l2[i].medido; }
-  else { delete l2[i].erroMedir; l2[i].medido = x.resumo; l2[i].titulo = x.titulo || ""; l2[i].sugestoes = x.sugestoes || []; }
-  gravarRefs(l2); renderRefs();
-  if (!x.erro) toast("Pronto! Veja o que o app mediu e aplique o que quiser.");
+/** começa (ou retoma) o "assistir" de um link e acompanha até terminar */
+async function assistirRef(url, novo) {
+  if (!linkValido(url) || refAssistindo[url]) return;
+  refAssistindo[url] = "começando…";
+  renderRefs();
+  const x = await post("/api/inspiracao/assistir", { url, novo }).catch(() => ({ erro: "sem resposta do app" }));
+  acompanharRef(url, x);
+}
+async function acompanharRef(url, x) {
+  if (x && x.status === "assistindo") {
+    refAssistindo[url] = x.fase || "assistindo…";
+    const el = [...document.querySelectorAll("#refs-lista .ref-linha")].find((l) => l.querySelector(".ref-url").value.trim() === url);
+    const box = el && el.querySelector(".ref-medido.carregando");
+    if (box) box.innerHTML = `👀 <b>assistindo…</b> ${escapa(refAssistindo[url])} <small>(sozinho, em segundo plano — pode continuar mexendo)</small>`;
+    else renderRefs();
+    clearTimeout(refTimers[url]);
+    refTimers[url] = setTimeout(async () => {
+      const e = await getJson("/api/inspiracao/estado?url=" + encodeURIComponent(url)).catch(() => ({ status: "assistindo", fase: "sem resposta do app…" }));
+      acompanharRef(url, e);
+    }, 2000);
+    return;
+  }
+  delete refAssistindo[url];
+  const l = lerRefs();
+  l.forEach((r) => {
+    if (r.url !== url) return;
+    if (!x || x.erro || x.status === "erro") { r.erroMedir = (x && (x.erro || "não consegui assistir")) || "sem resposta do app"; delete r.medido; return; }
+    if (x.status !== "pronto") return;
+    delete r.erroMedir;
+    Object.assign(r, { medido: x.resumo, titulo: x.titulo || "", sugestoes: x.sugestoes || [], grade: x.grade || "",
+                       primeiraFrase: x.primeiraFrase || "", estilo: (x.visto || {}).estilo || "" });
+  });
+  gravarRefs(l); renderRefs();
+  if (x && x.status === "pronto") toast("👀 O app assistiu o vídeo de inspiração — veja as sugestões e aplique o que quiser.");
 }
 async function aplicarSugRef(i, j) {
   const l = lerRefs(), x = ((l[i] || {}).sugestoes || [])[j];
@@ -4352,6 +4382,14 @@ async function aplicarSugRef(i, j) {
   if (ap.tirarSilencios) {
     const c = campoF("cortes.tirarSilencios");
     if (c) { c.checked = true; marcarSujo(); toast("Tirar silêncios ligado (passo Cortes)."); }
+  }
+  if (ap.legenda) {
+    const c = campoF("legenda.ativa");
+    if (c) { c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); marcarSujo(); toast("Legenda ligada (passo Legenda)."); }
+  }
+  if (ap.textoTopo) {
+    const c = campoF("textoTopo.ativo");
+    if (c) { c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); marcarSujo(); toast("Texto no topo ligado."); }
   }
   if (ap.descricao) {
     const ta = campoF("edicao.descricao");
@@ -4372,11 +4410,15 @@ $("#refs-lista").addEventListener("input", (e) => {
   l[i] = url === antes.url ? { ...antes, uso: linha.querySelector(".ref-uso").value }
                            : { url, uso: linha.querySelector(".ref-uso").value };   // link novo: medida antiga não vale
   gravarRefs(l);
+  if (url !== antes.url) {          // colou um link: o app começa a assistir sozinho (Etapa G)
+    clearTimeout(refTimers["_digitando"]);
+    refTimers["_digitando"] = setTimeout(() => { if (linkValido(url)) assistirRef(url, false); }, 1200);
+  }
 });
 $("#refs-lista").addEventListener("change", (e) => { if (e.target.classList.contains("ref-uso")) e.target.dispatchEvent(new Event("input", { bubbles: true })); });
 $("#refs-lista").addEventListener("click", (e) => {
   const m = e.target.closest(".ref-medir");
-  if (m) return medirRef(Number(m.closest(".ref-linha").dataset.i));
+  if (m) { const r = lerRefs()[Number(m.closest(".ref-linha").dataset.i)] || {}; return linkValido(r.url) ? assistirRef(r.url, true) : toast("Cole um link do YouTube primeiro."); }
   const ap = e.target.closest("[data-aplicar-ref]");
   if (ap) { const [i, j] = ap.dataset.aplicarRef.split(":").map(Number); return aplicarSugRef(i, j); }
   const b = e.target.closest(".ref-tirar");

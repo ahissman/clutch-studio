@@ -174,6 +174,8 @@ def _erro_legivel(txt):
     bruto = (linhas[-1] if linhas else "o yt-dlp não conseguiu ler o link").replace("ERROR:", "").strip()
     dicas = [("Sign in to confirm", "o site pediu login — atualize o cookies.txt (Ajustes)"),
              ("Private video", "o vídeo é privado"),
+             ("video is unavailable", "esse vídeo não existe ou foi apagado — confira o link"),
+             ("Video unavailable", "esse vídeo não existe ou foi apagado — confira o link"),
              ("members-only", "vídeo só para membros — precisa do cookies.txt de quem é membro"),
              ("Unsupported URL", "esse site não é aceito pelo yt-dlp"),
              ("HTTP Error 403", "o site bloqueou o download — atualize o yt-dlp (Ajustes → Atualizações)")]
