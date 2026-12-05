@@ -274,8 +274,22 @@ def modelo_em_uso(cfg, funcao):
     return "claude-" + modelo_claude(cfg)
 
 
+def permitida(cfg):
+    """Chave "🤖 Usar IA" do canal (selecao.usarIa). Desligada = o app inteiro funciona SEM IA: ranking pelos
+    sinais medidos no PC, títulos de modelos prontos, legenda sem tradução. O Whisper (fala → texto, no PC)
+    continua, porque sem ele não existe legenda."""
+    return bool(((cfg or {}).get("selecao") or {}).get("usarIa", True))
+
+
+def _barrar(cfg):
+    if not permitida(cfg):
+        raise ErroApi("a IA está desligada neste canal (chave 🤖 Usar IA)")
+
+
 def disponivel(cfg, funcao):
     """(ok, motivo) — a UI usa para avisar antes de rodar."""
+    if not permitida(cfg):
+        return False, "IA desligada (chave 🤖 Usar IA)"
     if provedor(cfg, funcao) == "local":
         if not ollama_vivo(cfg):
             return False, "Ollama não está respondendo (o app do Ollama precisa estar aberto)"
@@ -311,6 +325,7 @@ def extrair_json(texto):
 def texto(cfg, sistema, usuario, json_saida=True, timeout=600, temperatura=0.4):
     """Chamada de TEXTO no provedor escolhido. Devolve (conteúdo, info).
     info = {"provedor", "modelo", "uso", "fallback"}."""
+    _barrar(cfg)
     mensagens = [{"role": "system", "content": sistema}, {"role": "user", "content": usuario}]
     if provedor(cfg, "texto") == "local":
         if ollama_vivo(cfg) or ollama_iniciar(cfg):
@@ -336,6 +351,7 @@ def texto(cfg, sistema, usuario, json_saida=True, timeout=600, temperatura=0.4):
 def pesquisar(cfg, sistema, usuario, timeout=420):
     """Overhaul 6: pergunta que precisa da internet. Usa o Claude (sua assinatura) com a ferramenta de busca;
     sem o Claude, cai na IA de texto escolhida (sem internet — responde pelo que já sabe). Devolve (json, info)."""
+    _barrar(cfg)
     if exe_claude():
         try:
             conteudo, uso = _claude_chat(cfg, sistema, usuario, True, timeout, web=True)
@@ -349,6 +365,7 @@ def pesquisar(cfg, sistema, usuario, timeout=420):
 
 def visao(cfg, sistema, usuario, imagens_jpeg, json_saida=True, timeout=600, detalhe="low"):
     """Chamada com IMAGENS (bytes JPEG) no provedor escolhido. Mesmo retorno de `texto`."""
+    _barrar(cfg)
     prov = provedor(cfg, "visao")
     b64 = [base64.b64encode(b).decode("ascii") for b in imagens_jpeg]
     if prov == "local":

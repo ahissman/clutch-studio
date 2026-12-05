@@ -474,8 +474,8 @@
         <h4 class="sub-h">Ajudas</h4>
         <label class="linha-check"><input type="checkbox" name="selecao.focarAcao"> ✂️ Cortar a parte parada (mapa, menu, andando à toa) <span class="sublabel">(trechos de ação sem fala também entram)</span></label>
         <label class="linha-check"><input type="checkbox" name="selecao.fraseCompleta"> 💬 Terminar o corte com a frase inteira <span class="sublabel">(não corta você no meio da fala)</span></label>
-        <label class="linha-check"><input type="checkbox" name="selecao.visaoMomentos"> 👁️ A IA olha a tela e diz o tipo do momento <span class="sublabel">(perseguição, susto, bug, engraçado… · uns 10–30 s por trecho)</span></label>
-        <label class="linha-check"><input type="checkbox" name="selecao.usarIa"> ✍️ A IA ajuda a escolher e escreve os títulos <span class="sublabel">(no seu PC com Ollama, ou Claude)</span></label>
+        <label class="linha-check chave-ia"><input type="checkbox" name="selecao.usarIa"> 🤖 <b>Usar IA</b> — ajuda a escolher, escreve os títulos e traduz a legenda <span class="sublabel">(no seu PC com Ollama, ou Claude) · desligado: TUDO funciona sem IA — o app escolhe pelos sinais medidos no PC, os títulos saem de modelos prontos e a legenda continua (Whisper no seu PC)</span></label>
+        <label class="linha-check" id="linha-visao"><input type="checkbox" name="selecao.visaoMomentos"> 👁️ A IA olha a tela e diz o tipo do momento <span class="sublabel">(perseguição, susto, bug, engraçado… · uns 10–30 s por trecho)</span></label>
         <p class="dica">Quem edita (o app sozinho ou você revisando) fica no passo 1. O app mede no seu PC, de graça: energia da voz,
           risadas, palavras-gatilho, rosto, movimento da tela e cortes de cena.</p>
       </div>

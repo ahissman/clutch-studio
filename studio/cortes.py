@@ -100,7 +100,7 @@ def escolher(cfg, video_title, formatted_transcript, qtd, duracao_total):
     com o systemMessage do agente e o texto do nó.
     Devolve a lista de clips já numerada (`clipIndex` 1-based), cortada em `qtd`."""
     ok, motivo = ia.disponivel(cfg, "texto")
-    if not ok and not ia.exe_claude():
+    if not ia.permitida(cfg) or (not ok and not ia.exe_claude()):
         raise RuntimeError("IA de texto indisponível: " + motivo)
     try:
         conteudo, _info = ia.texto(

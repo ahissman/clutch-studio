@@ -73,6 +73,25 @@ def _jogo(cfg):
         return "", "melhores"
 
 
+# Modelos prontos de título (sem IA) pelo tipo do momento (perfis.TIPOS). {j} = " no <jogo>" ou "".
+MODELOS = {
+    "perseguicao": ["Fugi por MUITO pouco{j} 😱", "Ele não desistia de me seguir{j}", "A perseguição mais tensa{j}"],
+    "explosao": ["Explodiu TUDO{j} 💥", "Não sobrou nada{j}", "Olha o tamanho dessa explosão{j}"],
+    "bug": ["O jogo bugou na minha cara{j} 🤣", "Isso NÃO era pra acontecer{j}", "O bug mais estranho{j}"],
+    "engracado": ["Não aguentei de rir{j} 😂", "Isso foi muito engraçado{j}", "Ninguém esperava isso{j} 😂"],
+    "fail": ["Deu tudo errado{j} 💀", "O maior vacilo da minha vida{j}", "Eu só queria uma coisa…{j}"],
+    "clutch": ["A jogada mais insana{j} 🔥", "Virei sozinho{j}", "Ninguém acreditou nessa jogada{j}"],
+    "outro": ["Olha o que aconteceu{j} 😳", "Isso foi real{j}", "Você não vai acreditar{j}"],
+}
+
+
+def _modelos(c, jogo):
+    lista = MODELOS.get(str(c.get("tipo") or "outro"), MODELOS["outro"])
+    k = sum(map(ord, str(c.get("id") or c.get("title") or ""))) % len(lista)   # varia entre cortes, sem sorteio
+    j = f" no {jogo}" if jogo else ""
+    return [t.format(j=j) for t in lista[k:] + lista[:k]]
+
+
 def textos_padrao(cfg, c):
     """Sem IA: os 3 títulos saem do título, do gancho e do texto do topo; hashtags do canal + jogo."""
     jogo, _ = _jogo(cfg)
@@ -86,9 +105,11 @@ def textos_padrao(cfg, c):
         t = t.strip()[:70]
         if t and t not in opcoes:
             opcoes.append(t)
-    while len(opcoes) < 3:
-        opcoes.append(f"{['Olha o que aconteceu', 'Ninguém esperava isso', 'Isso foi real'][len(opcoes)]}"
-                      f"{(' no ' + jogo) if jogo else ''} 😂")
+    for t in _modelos(c, jogo):            # completa com os modelos prontos do tipo do momento
+        if len(opcoes) >= 3:
+            break
+        if t not in opcoes:
+            opcoes.append(t)
     desc = " ".join(x for x in (hook, str(c.get("description") or "").strip()) if x).strip()
     desc = re.sub(r"\s*#\w+", "", desc).strip()            # hashtags vão nos arquivos próprios
     if "?" not in desc:
@@ -103,7 +124,7 @@ def gerar(cfg, c, duracao=None):
     """{titulos[3], descricao, hashtags{youtube,tiktok,instagram}, fonte}. Nunca lança."""
     base = textos_padrao(cfg, c)
     ok, _ = ia.disponivel(cfg, "texto")
-    if not ok and not ia.exe_claude():
+    if not ia.permitida(cfg) or (not ok and not ia.exe_claude()):
         return base
     jogo, conteudo = _jogo(cfg)
     canal = (cfg or {}).get("canal") or {}

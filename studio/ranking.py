@@ -99,7 +99,7 @@ def ranquear(cfg, pasta, vid, video_title, dados, frases):
     scoreIa/motivo/título/hook/descrição nos candidatos.
     Devolve (n_avaliados, cache_usado). Lança RuntimeError quando não há IA nenhuma."""
     ok, motivo = ia.disponivel(cfg, "texto")
-    if not ok and not ia.exe_claude():
+    if not ia.permitida(cfg) or (not ok and not ia.exe_claude()):
         raise RuntimeError(f"IA indisponível ({motivo}) — ranking ficou só com o score local")
     # o modelo entra no hash do cache: trocar nuvem<->local re-ranqueia de verdade
     modelo = ia.modelo_em_uso(cfg, "texto")

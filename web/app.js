@@ -1430,6 +1430,9 @@ $("#btn-pj-excluir").addEventListener("click", async () => {
 function atualizarCondicionais() {
   const f = F();
   const v = (n) => f.elements[n] ? (f.elements[n].type === "checkbox" ? f.elements[n].checked : f.elements[n].value) : "";
+  // 🤖 Usar IA desligado: a "IA olha a tela" também fica desligada (não dá para usar sem IA)
+  const visao = f.elements["selecao.visaoMomentos"], usar = f.elements["selecao.usarIa"];
+  if (visao && usar) { visao.disabled = !usar.checked; const l = $("#linha-visao"); if (l) l.classList.toggle("desligada", !usar.checked); }
   const cond = {
     channelId: !!String(v("canal.channelId") || "").trim(),
     "cortes-fixo": v("cortes.modo") !== "auto",

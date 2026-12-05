@@ -362,6 +362,9 @@ def traduzir(cfg, words, pasta, vid, indice):
     import hashlib
     import json
     from . import estado, ia
+    if not ia.permitida(cfg):
+        estado.log("legenda em inglês pulada: a IA está desligada (🤖 Usar IA) — legenda no original", "aviso")
+        return None
     lista = [f for f in frases(words) if f["texto"]]
     if not lista:
         return None
