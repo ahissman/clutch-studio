@@ -113,6 +113,9 @@ teste("vícios em português (Clutch)", () => {
   const w = E.palavrasDaSequencia([clip(0, 3)], [{ word: "Éé,", start: 0, end: 0.4 }, { word: "tipo", start: 0.5, end: 0.7 },
     { word: "assim", start: 0.7, end: 0.9 }, { word: "jogada", start: 1, end: 1.5 }, { word: "né?", start: 1.6, end: 1.8 }]);
   assert.deepEqual(E.acharVicios(w), [[0, 1], [1, 3], [4, 5]]);
+  const w2 = E.palavrasDaSequencia([clip(0, 3)], [{ word: "o", start: 0, end: 0.1 }, { word: "que", start: 0.1, end: 0.2 },
+    { word: "é", start: 0.2, end: 0.3 }, { word: "isso?", start: 0.3, end: 0.6 }]);
+  assert.deepEqual(E.acharVicios(w2), [], "o verbo é fica");
 });
 
 console.log("lib.rs (cortes) — 24 fps, mídia de 1000 quadros, mínimo 1 quadro");
@@ -184,6 +187,25 @@ teste("bezier_eases", () => {
   assert.ok(Math.abs(E.valorEm(k, 500) - 50) < 1, "meio simétrico");
   let last = -1;
   for (let i = 0; i <= 100; i++) { const v = E.valorEm(k, i * 10); assert.ok(v >= last - 1e-9); last = v; }
+});
+
+console.log("Clutch — animação e cor acompanham o trecho");
+teste("dividir separa os pontos de animação e copia a cor", () => {
+  const c = { ini: 0, fim: 4, vel: 1, zooms: [], cor: { look: "pb" }, trans: { tipo: "zoom", d: 0.5 },
+              anim: { zoom: [{ t: 1, v: 1, interp: "bezier" }, { t: 3, v: 1.3, interp: "bezier" }] } };
+  const r = E.dividir([c], 2, 0.1);
+  assert.equal(r.clipes[0].anim.zoom.length, 1);
+  perto(r.clipes[1].anim.zoom[0].t, 1);
+  r.clipes[0].cor.look = "cinema";
+  assert.equal(r.clipes[1].cor.look, "pb", "cada parte tem a sua cor");
+  assert.equal(r.clipes[0].trans.tipo, "");
+  assert.equal(r.clipes[1].trans.tipo, "zoom");
+});
+teste("aparar o começo mantém a animação presa à imagem", () => {
+  const c = { ini: 0, fim: 4, vel: 1, zooms: [], anim: { zoom: [{ t: 2, v: 1.3, interp: "linear" }] } };
+  const r = E.aparar([c], 0, "e", 0.5, { inicio: 0, fim: 10, minDur: 0.1 });
+  perto(r.clipes[0].anim.zoom[0].t, 1.5);
+  perto(c.anim.zoom[0].t, 2, "o original não muda");
 });
 
 console.log(`\n${ok} passaram, ${falhou} falharam`);

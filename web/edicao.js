@@ -127,9 +127,9 @@
     return out;
   }
 
-  /* DEFAULT_FILLERS do FilmCraft (inglês) + vícios de fala do português */
+  /* DEFAULT_FILLERS do FilmCraft (inglês) + vícios de fala do português. "é" sozinho NÃO entra: é o verbo ("o que é isso"). */
   const VICIOS_PADRAO = ["um", "uh", "umm", "uhm", "erm", "er", "ah", "hmm", "mm", "mhm",
-                         "é", "éé", "ééé", "eh", "ehh", "hã", "ãh", "ãã", "hum", "humm", "ahn", "ham", "tipo assim", "né"];
+                         "éé", "ééé", "eh", "ehh", "hã", "ãh", "ãã", "hum", "humm", "ahn", "ham", "tipo assim", "né"];
 
   function acharVicios(ws, lista) {     // find_fillers: frases mais longas ganham ("tipo assim" antes de "tipo")
     const norm = ws.map((w) => normalizarPalavra(w.text));
@@ -168,6 +168,12 @@
     return out;
   }
 
+  const fundo = (x) => (x && typeof x === "object" ? JSON.parse(JSON.stringify(x)) : x);
+  const copia = (cs) => cs.map((c) => ({ ...c, zooms: (c.zooms || []).map((z) => ({ ...z })), anim: fundo(c.anim), cor: fundo(c.cor), trans: fundo(c.trans) }));
+  /** pontos de animação (Clutch: anim.zoom) antes/depois de `local` — usado ao dividir/tirar um pedaço. */
+  const animAntes = (c, local) => (c.anim ? { ...fundo(c.anim), zoom: ((c.anim.zoom) || []).filter((k) => k.t < local).map((k) => ({ ...k })) } : c.anim);
+  const animDepois = (c, local) => (c.anim ? { ...fundo(c.anim), zoom: ((c.anim.zoom) || []).filter((k) => k.t >= local).map((k) => ({ ...k, t: r6(k.t - local) })) } : c.anim);
+
   /** extract: tira o pedaço [ini, fim) do vídeo final e junta o que sobra (trilha magnética). */
   function extrair(clipes, ini, fim) {
     const out = [];
@@ -176,8 +182,8 @@
       const d = durC(c), a = pos, b = r6(pos + d);
       pos = b;
       if (fim <= a + 1e-9 || ini >= b - 1e-9) { out.push(c); return; }
-      if (ini > a + 1e-9) out.push({ ...c, fim: r6(c.ini + (ini - a) * c.vel), fadeOut: false });
-      if (fim < b - 1e-9) out.push({ ...c, ini: r6(c.ini + (fim - a) * c.vel), fadeIn: false,
+      if (ini > a + 1e-9) out.push({ ...copia([c])[0], fim: r6(c.ini + (ini - a) * c.vel), fadeOut: false, anim: animAntes(c, ini - a) });
+      if (fim < b - 1e-9) out.push({ ...copia([c])[0], ini: r6(c.ini + (fim - a) * c.vel), fadeIn: false, anim: animDepois(c, fim - a),
                                      zooms: (c.zooms || []).filter((z) => a + z.t >= fim).map((z) => ({ ...z, t: r6(a + z.t - fim) })) });
     });
     return out.filter((c) => c.fim - c.ini > 1e-6);
@@ -196,7 +202,7 @@
   }
 
   /* ───────── ferramentas de corte (lib.rs) — `lim` = {inicio, fim, minDur} do vídeo original ───────── */
-  const copia = (cs) => cs.map((c) => ({ ...c, zooms: (c.zooms || []).map((z) => ({ ...z })) }));
+  /* (copia/animAntes/animDepois ficam lá em cima, antes de extrair) */
 
   /** clamp_trim + trim em modo Ripple (a trilha é magnética): borda "e" (começo) ou "d" (fim). */
   function limitarAparo(clipes, i, borda, delta, lim) {
@@ -211,7 +217,10 @@
   }
   function aparar(clipes, i, borda, delta, lim) {
     const d = limitarAparo(clipes, i, borda, delta, lim), cs = copia(clipes), c = cs[i];
-    if (borda === "e") c.ini = r6(c.ini + d * c.vel); else c.fim = r6(c.fim + d * c.vel);
+    if (borda === "e") {
+      c.ini = r6(c.ini + d * c.vel);
+      if (c.anim && c.anim.zoom) c.anim.zoom = c.anim.zoom.map((k) => ({ ...k, t: r6(k.t - d) }));   // a animação fica presa à imagem
+    } else c.fim = r6(c.fim + d * c.vel);
     return { clipes: cs, delta: d };
   }
 
@@ -281,11 +290,9 @@
         const local = r6(t - pos), src = r6(c.ini + local * c.vel);
         const cs = copia(clipes);
         const a = { ...cs[i], fim: src, fadeOut: false, zooms: (c.zooms || []).filter((z) => z.t < local) };
-        const b = { ...cs[i], ini: src, fadeIn: false, zooms: (c.zooms || []).filter((z) => z.t >= local).map((z) => ({ ...z, t: r6(z.t - local) })) };
-        if (cs[i].animacoes) {
-          a.animacoes = cs[i].animacoes.filter((k) => k.t < local);
-          b.animacoes = cs[i].animacoes.filter((k) => k.t >= local).map((k) => ({ ...k, t: r6(k.t - local) }));
-        }
+        const b = { ...copia([c])[0], ini: src, fadeIn: false, zooms: (c.zooms || []).filter((z) => z.t >= local).map((z) => ({ ...z, t: r6(z.t - local) })) };
+        if (c.anim) { a.anim = animAntes(c, local); b.anim = animDepois(c, local); }
+        if (c.trans) { a.trans = { tipo: "", d: c.trans.d || 0.5 }; b.trans = fundo(c.trans); }
         cs.splice(i, 1, a, b);
         return { clipes: cs, i: i + 1 };
       }
