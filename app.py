@@ -44,6 +44,7 @@ from studio import (NOME, VERSAO, aprendizado, atualizacoes, compilado, config, 
 from studio import erros  # noqa: E402
 from studio import previa  # noqa: E402  (Etapa 7 do redesenho)
 from studio import editor  # noqa: E402  (Etapa 9 do redesenho: editor manual)
+from studio import baixar  # noqa: E402  (Etapa 0b: baixar link para o editor)
 from studio import icone  # noqa: E402  (ícone + atalho fixável na barra de tarefas)
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 mimetypes.add_type("image/x-icon", ".ico")
@@ -832,6 +833,9 @@ class Handler(BaseHTTPRequestHandler):
             if rota == "/manifest.webmanifest":
                 return self._arquivo_estatico("manifest.webmanifest")
 
+            if rota == "/api/baixar/estado":
+                st = baixar.estado((urllib.parse.parse_qs(url.query).get("id") or [""])[0])
+                return self._json(st or {"erro": "download não encontrado"}, 200 if st else 404)
             if rota == "/api/estado":
                 cfg = config.carregar()
                 retomavel = None
@@ -1303,6 +1307,18 @@ class Handler(BaseHTTPRequestHandler):
             if rota == "/api/musica/abrir-pasta":
                 _abrir_no_sistema(musica.pasta_da_fonte(config.carregar()))
                 return self._json({"ok": True})
+            if rota == "/api/baixar/iniciar":
+                corpo = self._ler_corpo()
+                cfg = config.carregar()
+                if not cfg.get("_id"):
+                    return self._json({"erro": "crie um canal primeiro"}, 400)
+                try:
+                    jid = baixar.iniciar(cfg, corpo.get("url"), corpo.get("inicio"), corpo.get("fim"))
+                except (ValueError, RuntimeError) as e:
+                    return self._json({"erro": str(e)}, 400)
+                return self._json({"ok": True, "id": jid})
+            if rota == "/api/baixar/cancelar":
+                return self._json({"ok": baixar.cancelar(self._ler_corpo().get("id"))})
             if rota == "/api/editor/abrir":
                 corpo = self._ler_corpo()
                 cfg = config.carregar()

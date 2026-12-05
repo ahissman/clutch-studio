@@ -3,6 +3,12 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Etapa 0b — Baixar o link sozinho quando você escolhe "✏️ Eu edito" (2026-12-05)
+- Novo `studio/baixar.py` + rotas `POST /api/baixar/iniciar`, `GET /api/baixar/estado`, `POST /api/baixar/cancelar`.
+- Com um **link** (YouTube, Twitch, Kick… o que o yt-dlp aceitar) e "Eu edito no editor", o botão **✏️ Abrir no editor** abre a janela **⬇️ Baixar para editar**: vídeo inteiro ou **só um pedaço** (de mm:ss até mm:ss), barra com %, MB e tempo que falta, **Cancelar** (apaga os pedaços `.part`). Terminou → o editor abre sozinho.
+- Até **1080p**, preferindo H.264 (abre em qualquer player e pula rápido). Salva em `<pasta de trabalho>/Baixados/<site>_<id>[_inicio-fim].mp4`: o mesmo link não baixa duas vezes.
+- Erros em português simples (login/cookies, vídeo privado, só membros, site não aceito, bloqueio 403).
+
 ## Etapa 0a — Ícone do Clutch + atalho que dá para fixar na barra de tarefas (2026-12-05)
 - Novo `studio/icone.py`: desenha o logo (o mesmo do favicon) com Python puro e grava `web/icones/clutch.ico` (16–256 px) + PNGs 32/192/512.
 - Atalho **Clutch Studio** na Área de trabalho e no Menu Iniciar agora aponta direto para o `pythonw.exe` + `app.py` (o Windows não deixa fixar `.bat`) e usa o logo. O app troca o atalho antigo sozinho no primeiro boot (marca `.atalho_v1`) e há o botão **📌 fixar na barra de tarefas** no rodapé da tela inicial (rota `POST /api/atalho`).

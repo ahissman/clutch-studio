@@ -1476,3 +1476,21 @@ body.editor-aberto { overflow: hidden; }
 .ed-cursor { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #ff4d4d; pointer-events: none; z-index: 6; }
 .ed-cursor::before { content: ""; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top-color: #ff4d4d; }
 @media (max-width: 900px) { .ed-meio { grid-template-columns: 1fr; } .ed-lado { max-height: 34vh; } }
+
+/* Etapa 0b — baixar link para o editor */
+.modal-caixa.baixar { width: min(560px, 100%); gap: 14px; }
+.bx-escolha { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bx-card { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--borda, #2A3140); border-radius: 12px; cursor: pointer; }
+.bx-card span { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.bx-card:has(input:checked) { border-color: var(--acento, #C8F031); background: rgba(200, 240, 49, .06); }
+.bx-card input { position: absolute; opacity: 0; pointer-events: none; }
+.bx-pedaco { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+.bx-pedaco input { width: 96px; }
+#bx-comecar { margin-top: 14px; width: 100%; }
+#bx-progresso { display: grid; gap: 8px; }
+#bx-progresso[hidden] { display: none; }
+.bx-fase { font-weight: 600; }
+.bx-barra { height: 12px; border-radius: 99px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+#bx-barra-cheia { height: 100%; width: 0; background: var(--acento, #C8F031); border-radius: 99px; transition: width .4s ease; }
+.bx-numeros { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) { .bx-escolha { grid-template-columns: 1fr; } }

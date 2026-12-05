@@ -1364,6 +1364,35 @@
 </div>
 
 <!-- ═════════════════════ ajustar candidato (início/fim + textos) ═══════════════ -->
+<div id="modal-baixar" class="modal" hidden>
+  <div class="modal-caixa baixar">
+    <div class="modal-topo">
+      <h3>⬇️ Baixar para editar</h3>
+      <button type="button" class="voltar" id="bx-fechar" title="fechar">✕</button>
+    </div>
+    <p class="dica" id="bx-link"></p>
+    <div id="bx-opcoes">
+      <div class="bx-escolha" role="radiogroup" aria-label="o que baixar">
+        <label class="bx-card"><input type="radio" name="bx-quanto" value="tudo" checked> <b>O vídeo inteiro</b><span>até 1080p — bom para vídeos de até ~1 hora</span></label>
+        <label class="bx-card"><input type="radio" name="bx-quanto" value="pedaco"> <b>Só um pedaço</b><span>para lives longas: baixa só de um minuto até outro</span></label>
+      </div>
+      <div id="bx-pedaco" class="bx-pedaco" hidden>
+        <label>De <input id="bx-ini" placeholder="ex.: 12:30" inputmode="numeric"></label>
+        <label>até <input id="bx-fim" placeholder="ex.: 18:00" inputmode="numeric"></label>
+        <span class="sublabel">use minutos:segundos (ou 1:02:03 para horas)</span>
+      </div>
+      <button type="button" id="bx-comecar" class="primario">⬇️ Baixar e abrir no editor</button>
+    </div>
+    <div id="bx-progresso" hidden>
+      <div class="bx-fase" id="bx-fase">lendo o link…</div>
+      <div class="bx-barra"><div id="bx-barra-cheia"></div></div>
+      <div class="bx-numeros" id="bx-numeros"></div>
+      <button type="button" id="bx-cancelar" class="secundario">Cancelar</button>
+    </div>
+    <p class="dica">O vídeo fica salvo em <b>Baixados</b>, na pasta de trabalho. Se você baixar o mesmo link de novo, o app reaproveita o arquivo.</p>
+  </div>
+</div>
+
 <div id="modal-compilado" class="modal" hidden>
   <div class="modal-caixa compilado">
     <div class="modal-topo">

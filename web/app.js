@@ -685,8 +685,14 @@ function opcoesCorte() {
 
 $("#btn-cortar-agora").addEventListener("click", async () => {
   if (window.quemEditor) {                  // Etapa 9: "Eu edito no editor"
+    if (fonteAtual === "link") {           // Etapa 0b: link → o app baixa sozinho e abre o editor
+      const url = $("#entrada-url").value.trim();
+      if (!url) return toast("Cole o link do vídeo no passo 1.");
+      if (configSuja) await salvarConfig();
+      return abrirBaixar(url);
+    }
     const arq = fonteAtual === "arquivo" ? (qtdVideos === "varios" ? multiArquivos[0] : $("#entrada-arquivo").value.trim()) : "";
-    if (!arq) return toast("Para editar à mão, escolha um arquivo do PC no passo 1 (📁 Arquivo do meu PC).");
+    if (!arq) return toast("Para editar à mão, escolha um arquivo do PC ou cole um link no passo 1.");
     if (configSuja) await salvarConfig();
     return window.abrirEditor({ arquivo: arq });
   }
@@ -1563,6 +1569,58 @@ try {
   canalJanela.onmessage = (e) => { if (e.data === "nova-janela") window.close(); };
   canalJanela.postMessage("nova-janela");
 } catch (_) { /* navegador sem BroadcastChannel: segue normal */ }
+
+/* ═════════════ Etapa 0b: baixar link para o editor ═════════════ */
+let bxJob = null, bxTimer = null;
+function abrirBaixar(url) {
+  $("#bx-link").textContent = "🔗 " + url;
+  $("#modal-baixar").dataset.url = url;
+  $("#bx-opcoes").hidden = false; $("#bx-progresso").hidden = true;
+  $("#modal-baixar").hidden = false;
+  $("#bx-comecar").focus();
+}
+function fmtEta(s) {
+  if (s == null) return "";
+  return s >= 60 ? `faltam ~${Math.round(s / 60)} min` : `faltam ~${Math.max(1, Math.round(s))} s`;
+}
+document.querySelectorAll('input[name="bx-quanto"]').forEach((r) => r.addEventListener("change", () => {
+  $("#bx-pedaco").hidden = !document.querySelector('input[name="bx-quanto"][value="pedaco"]').checked;
+}));
+$("#bx-comecar").addEventListener("click", async () => {
+  const pedaco = document.querySelector('input[name="bx-quanto"][value="pedaco"]').checked;
+  const corpo = { url: $("#modal-baixar").dataset.url, inicio: pedaco ? $("#bx-ini").value : "", fim: pedaco ? $("#bx-fim").value : "" };
+  const r = await post("/api/baixar/iniciar", corpo).catch(() => ({ erro: "o app não respondeu" }));
+  if (r.erro) return toast(r.erro);
+  bxJob = r.id;
+  $("#bx-opcoes").hidden = true; $("#bx-progresso").hidden = false;
+  $("#bx-barra-cheia").style.width = "0%"; $("#bx-fase").textContent = "lendo o link…"; $("#bx-numeros").textContent = "";
+  clearInterval(bxTimer);
+  bxTimer = setInterval(acompanharBaixar, 800);
+});
+async function acompanharBaixar() {
+  if (!bxJob) return;
+  let st;
+  try { st = await (await fetch("/api/baixar/estado?id=" + bxJob)).json(); } catch (_) { return; }
+  if (st.erro && !st.status) return;
+  $("#bx-fase").textContent = (st.titulo ? "“" + st.titulo.slice(0, 60) + "” — " : "") + st.fase;
+  $("#bx-barra-cheia").style.width = (st.pct || 0) + "%";
+  $("#bx-numeros").textContent = st.totalMB ? `${Math.round(st.pct)}% · ${st.baixadoMB} de ${st.totalMB} MB ${fmtEta(st.eta) ? "· " + fmtEta(st.eta) : ""}` : "";
+  if (st.status === "rodando") return;
+  clearInterval(bxTimer); bxJob = null;
+  if (st.status === "pronto") {
+    $("#modal-baixar").hidden = true;
+    toast(st.fase === "já estava baixado" ? "Esse vídeo já estava baixado — abrindo no editor." : "Download pronto — abrindo no editor.");
+    return window.abrirEditor({ arquivo: st.arquivo });
+  }
+  $("#bx-opcoes").hidden = false; $("#bx-progresso").hidden = true;
+  if (st.status === "erro") toast("⚠️ " + st.erro, 9000);
+  else toast("Download cancelado.");
+}
+$("#bx-cancelar").addEventListener("click", () => { if (bxJob) post("/api/baixar/cancelar", { id: bxJob }); });
+$("#bx-fechar").addEventListener("click", () => {
+  if (bxJob) post("/api/baixar/cancelar", { id: bxJob });
+  $("#modal-baixar").hidden = true;
+});
 
 window.abrirPasta = (pasta) => post("/api/abrir-pasta", { pasta });
 window.abrirArquivo = (pasta, nome) => post("/api/abrir-arquivo", { pasta, nome }).then((r) => { if (r.erro) toast(r.erro); });
@@ -4221,7 +4279,7 @@ $("#quem-edita").addEventListener("click", (e) => {
   if (!b || b.disabled) return;
   if (b.dataset.quem === "editor") {        // Etapa 9: não muda a config do canal — só este vídeo vai para o editor
     window.quemEditor = true; renderEdicao();
-    return toast("Ao clicar em ✏️ Abrir no editor (último passo), o vídeo abre no editor. Precisa ser um arquivo do PC.");
+    return toast("Ao clicar em ✏️ Abrir no editor (último passo), o vídeo abre no editor. Se for um link, o app baixa sozinho antes.");
   }
   window.quemEditor = false;
   campoF("selecao.modo").value = b.dataset.quem;
