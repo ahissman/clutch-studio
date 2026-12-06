@@ -3,6 +3,10 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Etapa I2 - Atalhos se consertam quando a pasta do app muda (2026-12-06)
+- `studio/icone.py`: a marca `.atalho_v1` agora guarda `raiz=<pasta do app>`. Se a pasta for renomeada ou movida, o app refaz os atalhos da Area de trabalho e do Menu Iniciar (e o fixado na barra de tarefas, se existir) na proxima abertura.
+- Preparacao para renomear `Documents\Programas\GameClipOS` para `ClutchStudio`.
+
 ## Etapa I — Fim do nome antigo: pasta de trabalho vira `C:\Users\Public\ClutchStudio` (2026-12-06)
 - Ao abrir, o app **renomeia sozinho** a pasta antiga para `ClutchStudio` (mesmo disco: instantâneo, nada é copiado) e conserta os caminhos: canais, hub, venv-cortes (`pyvenv.cfg`, `activate` e os `.exe` do Scripts, como o yt-dlp). Uma vez só. Se algum arquivo estiver em uso, não mexe em nada e tenta de novo na próxima abertura. O app de teste (`--no-browser`) nunca renomeia.
 - Nome sem espaço de propósito: o ffmpeg recebe esses caminhos dentro de filtros (legenda).

@@ -135,6 +135,9 @@ def criar_atalhos():
         "$w=New-Object -ComObject WScript.Shell;"
         "$destinos=@([Environment]::GetFolderPath('Desktop'),"
         "[IO.Path]::Combine([Environment]::GetFolderPath('Programs')));"
+        # o atalho FIXADO na barra de tarefas é uma cópia nesta pasta: só atualiza se ele existir
+        "$fix=[IO.Path]::Combine($env:APPDATA,'Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar');"
+        "if(Test-Path ([IO.Path]::Combine($fix,'Clutch Studio.lnk'))){$destinos+=$fix};"
         "foreach($d in $destinos){$s=$w.CreateShortcut([IO.Path]::Combine($d,'Clutch Studio.lnk'));"
         "$s.TargetPath=$env:CS_ALVO;$s.Arguments='\"'+$env:CS_APP+'\"';$s.WorkingDirectory=$env:CS_RAIZ;"
         "$s.IconLocation=$env:CS_ICONE+',0';$s.Description='Clutch Studio - cortes de games';$s.Save();"
@@ -153,14 +156,20 @@ MARCA_ATALHO = os.path.join(RAIZ, ".atalho_v1")
 
 
 def atualizar_atalhos_uma_vez():
-    """No primeiro boot desta versão troca o atalho antigo (.bat, ícone genérico) pelo novo,
-    fixável e com o logo. Roda 1x (marca em .atalho_v1); erro vira só aviso no log."""
-    if os.name != "nt" or os.path.exists(MARCA_ATALHO):
+    """Cria/atualiza os atalhos (fixáveis, com o logo) no 1º boot E sempre que a pasta do app mudar de lugar
+    ou de nome (a marca .atalho_v1 guarda "raiz=<pasta do app>"; se não bate, refaz). Erro vira só aviso."""
+    if os.name != "nt":
         return
+    try:
+        with open(MARCA_ATALHO, encoding="utf-8") as f:
+            if f.readline().strip() == "raiz=" + RAIZ:
+                return
+    except OSError:
+        pass
     try:
         criados = criar_atalhos()
         with open(MARCA_ATALHO, "w", encoding="utf-8") as f:
-            f.write("\n".join(criados))
+            f.write("\n".join(["raiz=" + RAIZ] + criados))
         print("atalhos do Clutch Studio atualizados:", ", ".join(criados))
     except Exception as e:  # noqa: BLE001 — nunca derruba o boot por causa do atalho
         print("aviso: não consegui atualizar o atalho:", e)
