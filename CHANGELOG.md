@@ -3,6 +3,9 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Correção - janela do app abre em qualquer PC (2026-12-06)
+- `app.py` `_abrir_janela`: no Windows, procurava o navegador com `cmd /c start msedge`, que nunca falha dentro do Python; num PC sem `msedge` registrado o Windows mostrava "cannot find 'msedge'" e o plano B não rodava. Agora procura o `.exe` do Edge, Chrome ou Brave nas pastas de instalação e, se não achar nenhum, abre no navegador padrão.
+
 ## Licença AGPL-3.0 (2026-12-06)
 - `LICENSE`: o projeto passa a ser AGPL-3.0 (texto oficial). Necessário para compartilhar com outras pessoas, porque há código copiado do reelsaw e do NeonClipping (AGPL). Os avisos de autor nos trechos copiados continuam no topo de cada um.
 

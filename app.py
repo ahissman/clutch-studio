@@ -1534,13 +1534,22 @@ def _abrir_no_sistema(alvo):
 def _abrir_janela(porta):
     url = f"http://127.0.0.1:{porta}"
     if os.name == "nt":
-        for navegador in ("msedge", "chrome"):
-            try:
-                subprocess.Popen(["cmd", "/c", "start", "", navegador, f"--app={url}"],
-                                 creationflags=proc.FLAGS_SEM_JANELA)
-                return
-            except OSError:
-                continue
+        # Procura o .exe de verdade (o "start msedge" do cmd não falha no Python: o Windows
+        # é que mostra "cannot find 'msedge'" e o plano B nunca rodava).
+        import shutil
+        bases = [os.environ.get(v) for v in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA")]
+        relativos = [r"Microsoft\Edge\Application\msedge.exe",
+                     r"Google\Chrome\Application\chrome.exe",
+                     r"BraveSoftware\Brave-Browser\Application\brave.exe"]
+        caminhos = [os.path.join(b, r) for r in relativos for b in bases if b]
+        caminhos += [shutil.which(n) for n in ("msedge", "chrome", "brave")]
+        for caminho in caminhos:
+            if caminho and os.path.exists(caminho):
+                try:
+                    subprocess.Popen([caminho, f"--app={url}"], creationflags=proc.FLAGS_SEM_JANELA)
+                    return
+                except OSError:
+                    continue
     else:
         import shutil
         nomes = ["google-chrome", "chromium", "chromium-browser", "microsoft-edge", "brave-browser"]
