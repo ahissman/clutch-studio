@@ -53,6 +53,7 @@ studio/                 lógica (stdlib, roda no Python do app)
   animacao.py           pontos de animação (keyframes) + transições (FilmCraft) → expressões/xfade do ffmpeg
   baixar.py             baixar link para o editor (yt-dlp, até 1080p, pedaço, cancelar)
   icone.py              logo .ico em Python puro + atalhos fixáveis na barra de tarefas
+  instalacao.py         instalação guiada da tela inicial (FFmpeg, motor, Whisper, IA, YouTube) · winget/uv
 motor/                  scripts pesados (venv-cortes): analyze_audio/video, movimento, write_layout/crop,
                         radio, batida, faixas_audio, transcribe_local, detect_face
 web/                    index.html + app.js + editor.js (editor manual) + edicao.js (núcleo do editor, FilmCraft)

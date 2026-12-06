@@ -107,6 +107,7 @@ function mostrarHome() {
   mostrarTela($("#tela-home"));
   renderCanais();
   renderBanner();
+  carregarInstalacao();
 }
 
 async function entrarCanal(id, aba) {
@@ -2209,6 +2210,117 @@ document.addEventListener("aba", (e) => {
   if (e.detail === "programa") { carregarSistema(); carregarArmazenamento(); }
 });
 
+/* ═════════════════ instalação guiada (tela inicial, PC novo) ═════════════════
+   Mostra o que falta instalar, um botão por item (o app instala sozinho) e o comando para copiar.
+   Quando os 3 obrigatórios ficam prontos: "✅ Tudo instalado — pode começar" (fechado, dá para abrir). */
+let instDados = null, instAberta = null, instTimer = null, instEraPronto = null;
+
+async function carregarInstalacao() {
+  try { instDados = await getJson("/api/instalacao/estado"); } catch (e) { return; }
+  if (instEraPronto === false && instDados.pronto) toast("✅ Tudo instalado — já pode cortar seus vídeos!", 7000);
+  instEraPronto = instDados.pronto;
+  renderInstalacao();
+  clearTimeout(instTimer);
+  if (instDados.job && instDados.job.status === "instalando") instTimer = setTimeout(carregarInstalacao, 2000);
+}
+
+function instBotao(acao, rotulo) {
+  const rodando = instDados.job && instDados.job.status === "instalando";
+  return `<button class="mini primario" data-inst="${escapa(acao)}" ${rodando ? "disabled" : ""}>${escapa(rotulo || "⬇️ Instalar")}</button>`;
+}
+function instComandos(lista) {
+  return (lista || []).map((c) => `<div class="inst-cmd"><code>${escapa(c)}</code>
+    <button class="mini" data-copiar-cmd="${escapa(c)}" title="copiar para colar no PowerShell">📋 copiar</button></div>`).join("");
+}
+
+function renderInstalacao() {
+  const el = $("#instalacao");
+  const d = instDados;
+  if (!el || !d) return;
+  el.hidden = false;
+  if (instAberta === null) instAberta = !d.pronto;
+  const job = d.job || {};
+  const rodando = job.status === "instalando";
+  const falta = d.total - d.feitos;
+  const topo = d.pronto
+    ? `<div class="inst-topo ok"><strong>✅ Tudo instalado — pode começar</strong>
+         <button class="link" data-inst-abrir>${instAberta ? "fechar" : "ver detalhes"}</button></div>`
+    : `<div class="inst-topo"><strong>🧰 Instalação — falta ${falta} de ${d.total}</strong>
+         <span class="apagado">Faça uma vez só. Depois esta caixa fica verde.</span></div>`;
+  let corpo = "";
+  if (instAberta || !d.pronto) {
+    const linhas = d.passos.map((p, i) => {
+      const marca = p.obrigatorio ? (p.ok ? "✅" : "⬜") : "➕";
+      let extra = "";
+      if (p.id === "ia") {
+        extra = `<div class="inst-opcoes">${p.opcoes.map((o) => `
+          <div class="inst-opcao ${o.ok ? "ok" : ""}">
+            <div><strong>${escapa(o.nome)}</strong> ${o.ok ? '<span class="badge ok">pronta</span>' : ""}
+              <div class="apagado">${escapa(o.explica)}</div>
+              ${!o.ok && o.detalhe ? `<div class="inst-falta">${escapa(o.detalhe)}</div>` : ""}
+              ${o.ajuda && !o.ok ? `<div class="apagado">${escapa(o.ajuda)}</div>` : ""}
+              ${!o.ok ? instComandos(o.comandos) : ""}</div>
+            ${o.acao ? instBotao(o.acao, o.acao === "ollama-ligar" ? "▶️ Ligar" : o.acao === "ollama-modelos" ? "⬇️ Baixar modelos" : "⬇️ Instalar") : ""}
+          </div>`).join("")}</div>`;
+      } else if (p.id === "youtube") {
+        extra = `<div class="inst-opcoes">${p.itens.map((o) => `
+          <div class="inst-opcao ${o.ok ? "ok" : ""}">
+            <div><strong>${o.ok ? "✅" : "⬜"} ${escapa(o.nome)}</strong>
+              ${o.ajuda && !o.ok ? `<div class="apagado">${escapa(o.ajuda)}</div>` : ""}
+              ${!o.ok ? instComandos(o.comandos) : ""}</div>
+            ${o.acao ? instBotao(o.acao) : ""}
+          </div>`).join("")}</div>`;
+      } else if (!p.ok || p.acao) {
+        extra = instComandos(p.comandos);
+      }
+      const botao = p.acao && p.id !== "ia" ? instBotao(p.acao, p.rotuloAcao || (p.ok ? null : "⬇️ Instalar")) : "";
+      return `<div class="inst-passo ${p.ok ? "ok" : ""} ${p.obrigatorio ? "" : "opcional"}">
+        <div class="inst-num">${p.obrigatorio ? i + 1 : marca}</div>
+        <div class="inst-txt">
+          <div class="inst-tit">${p.obrigatorio ? marca + " " : ""}${escapa(p.titulo)}
+            ${p.tamanho && !p.ok ? `<span class="apagado">· ${escapa(p.tamanho)}</span>` : ""}</div>
+          <div class="apagado">${escapa(p.explica)}</div>
+          ${p.detalhe && p.id !== "ia" ? `<div class="${p.ok ? "inst-okt" : "inst-falta"}">${escapa(p.detalhe)}</div>` : ""}
+          ${extra}
+        </div>
+        ${botao}
+      </div>`;
+    }).join("");
+    const status = job.status && job.status !== "parado" ? `
+      <div class="inst-status ${escapa(job.status)}">
+        ${rodando ? '<span class="pulso"></span>' : job.status === "erro" ? "⚠️" : "✅"}
+        <span>${escapa(job.detalhe || "")}</span>
+        ${rodando && job.pct != null ? `<div class="inst-barra"><i style="width:${Number(job.pct)}%"></i></div>` : ""}
+      </div>` : "";
+    const tudo = !d.pronto ? `<div class="inst-acoes">
+        ${instBotao("tudo", "⬇️ Instalar tudo que falta")}
+        <button class="mini" data-inst-conferir>🔄 Conferir de novo</button>
+        ${!d.winget ? '<span class="inst-falta">O instalador do Windows (winget) não foi achado: use os comandos 📋 no PowerShell.</span>' : ""}
+      </div>` : `<div class="inst-acoes"><button class="mini" data-inst-conferir>🔄 Conferir de novo</button></div>`;
+    corpo = status + `<div class="inst-lista">${linhas}</div>` + tudo;
+  }
+  el.className = "inst" + (d.pronto ? " pronta" : "");
+  el.innerHTML = topo + corpo;
+}
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-inst]");
+  if (b) {
+    b.disabled = true;
+    const r = await post("/api/instalacao/instalar", { id: b.dataset.inst });
+    if (r.erro) toast("⚠️ " + r.erro, 7000);
+    carregarInstalacao();
+    return;
+  }
+  if (e.target.closest("[data-inst-abrir]")) { instAberta = !instAberta; renderInstalacao(); return; }
+  if (e.target.closest("[data-inst-conferir]")) { toast("conferindo…", 1500); carregarInstalacao(); return; }
+  const c = e.target.closest("[data-copiar-cmd]");
+  if (c) {
+    try { await navigator.clipboard.writeText(c.dataset.copiarCmd); toast("comando copiado ✅ — cole no PowerShell e aperte Enter"); }
+    catch (err) { toast("não consegui copiar — selecione o texto e use Ctrl+C"); }
+  }
+});
+
 /* ═══════════════════════════════ base ═════════════════════════════════════ */
 async function getJson(url) {
   const r = await fetch(url);
@@ -2276,7 +2388,7 @@ async function carregarEstado() {
 }
 
 carregarEstado()
-  .then(() => { carregarIaStatus(); carregarAtualizacoes(); carregarPerfis(); carregarSistema(); })
+  .then(() => { carregarIaStatus(); carregarAtualizacoes(); carregarPerfis(); carregarSistema(); carregarInstalacao(); })
   .catch((e) => toast("Não consegui falar com o app: " + e.message));
 conectarSSE();
 setInterval(async () => {  // deps, retomável, programados e lista de canais não vêm no SSE

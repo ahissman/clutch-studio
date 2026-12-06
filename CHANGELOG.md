@@ -3,6 +3,15 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Etapa H — Instalação guiada na tela inicial (2026-12-06)
+- Nova caixa **🧰 Instalação** acima de "Seus canais": mostra os 3 passos obrigatórios (**Programas básicos** = FFmpeg, **Motor de vídeo** = Python 3.12 + OpenCV + yt-dlp, **Legenda** = Whisper no PC) e 2 opcionais (**IA**: Sem IA / Ollama / Claude; **YouTube**: deno + cookies.txt).
+- Cada item tem **⬇️ Instalar** (o app instala sozinho, um por vez, em segundo plano, com barra de progresso) e o **comando para copiar** no PowerShell. Botão **⬇️ Instalar tudo que falta** e **🔄 Conferir de novo**.
+- Quando os 3 obrigatórios ficam prontos: caixa verde **✅ Tudo instalado — pode começar** (fechada; "ver detalhes" abre) + aviso na tela.
+- Ollama: instala pelo winget, liga o serviço e baixa os modelos do canal (gemma4:12b, qwen3-vl:8b) mostrando os GB. Claude: só o comando (precisa da assinatura da própria pessoa).
+- `studio/instalacao.py` (novo, stdlib) + rotas `GET /api/instalacao/estado` e `POST /api/instalacao/instalar`.
+- **Correção**: o padrão do Whisper era "cuda" (só placa NVIDIA) — num PC sem NVIDIA a legenda falhava. Agora usa o processador sozinho (`transcricao._env_local`). As bibliotecas da NVIDIA (~700 MB) só são baixadas se tiver NVIDIA.
+- `Instalar Clutch Studio.bat`: a mensagem final aponta para a caixa de instalação (tirada a menção antiga à chave OpenAI/manual).
+
 ## Etapa G — O app "assiste" os vídeos de inspiração sozinho (2026-12-05)
 - Colou o link em **✨ Vídeos de inspiração** → em 1 s o app começa a **assistir em segundo plano** ("👀 assistindo… baixando / medindo / ouvindo…"). Não precisa mais clicar em Medir; o botão virou **👀 Assistir de novo**.
 - `studio/inspiracao.py`: além de duração, ritmo e pausas, agora mede **o gancho** (1º corte e 1ª fala), **a fala** (palavras/min e a 1ª frase — Whisper **no PC**, só nos 3 primeiros minutos), tira **8 fotos das cenas** numa grade (fica guardada, o vídeo não) e, **só se a 🤖 IA estiver ligada e o Ollama aberto**, a IA de visão diz se tem legenda, texto no topo, zoom, emojis, câmera.

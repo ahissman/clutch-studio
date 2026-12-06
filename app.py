@@ -46,6 +46,7 @@ from studio import previa  # noqa: E402  (Etapa 7 do redesenho)
 from studio import editor  # noqa: E402  (Etapa 9 do redesenho: editor manual)
 from studio import baixar  # noqa: E402  (Etapa 0b: baixar link para o editor)
 from studio import icone  # noqa: E402  (ícone + atalho fixável na barra de tarefas)
+from studio import instalacao  # noqa: E402  (instalação guiada na tela inicial)
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 mimetypes.add_type("image/x-icon", ".ico")
 
@@ -914,6 +915,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(atualizacoes.verificar(config.carregar(), forcar=forcar))
             if rota == "/api/ia/status":
                 return self._json(_ia_status(config.carregar()))
+            if rota == "/api/instalacao/estado":          # instalação guiada (tela inicial)
+                return self._json(instalacao.estado(config.carregar()))
             if rota == "/api/sistema/checar":            # Overhaul 8: checagem do sistema
                 return self._json(sistema.checar(config.carregar()))
             if rota == "/api/armazenamento":              # Overhaul 8
@@ -1253,6 +1256,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": True})
             if rota == "/api/testar-chaves":
                 return self._json({"resultados": _testar_chaves(config.carregar())})
+            if rota == "/api/instalacao/instalar":
+                try:
+                    instalacao.instalar(config.carregar(), self._ler_corpo().get("id"))
+                except RuntimeError as e:
+                    return self._json({"erro": str(e)})
+                return self._json({"ok": True})
             if rota == "/api/deps/instalar":
                 corpo = self._ler_corpo()
                 if not instalar_deps.iniciar(com_whisper=bool(corpo.get("whisper")),

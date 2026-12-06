@@ -97,12 +97,10 @@ if defined AVISOS (
   echo Instalacao concluida COM AVISOS - resolva os itens acima e rode
   echo este instalador de novo se algo nao funcionar.
 ) else (
-  echo Instalacao concluida. O OpenCV, o yt-dlp e o Whisper local sao
-  echo instalados pelo proprio app: botao "Instalar dependencias" no painel
-  echo do canal (cria o venv-cortes em C:\Users\Public\GameClipStudio).
+  echo Instalacao concluida. O app vai abrir agora: na tela inicial, a caixa
+  echo "Instalacao" mostra o que falta ^(motor de video, legenda, IA opcional^)
+  echo e instala com um clique. Quando ficar verde, esta tudo pronto.
 )
-echo Depois: cole o cookies.txt do YouTube em C:\Users\Public\GameClipStudio
-echo (manual do produto, secao 6) (a chave OpenAI e opcional: tudo roda local por padrao).
 echo.
 call "%~dp0Clutch Studio.bat"
 pause

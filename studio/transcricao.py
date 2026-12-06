@@ -38,7 +38,12 @@ def _env_local(cfg, pasta):
     env["CORTES_BASE"] = pasta
     env["CORTES_MODELOS"] = os.path.join(cfg["avancado"]["pastaBase"], "modelos-whisper")
     env["CORTES_WHISPER_MODELO"] = str(cfg["transcricao"].get("modeloLocal") or "small")
-    env["CORTES_WHISPER_DEVICE"] = str(cfg["transcricao"].get("device") or "auto")
+    dev = str(cfg["transcricao"].get("device") or "auto")
+    if dev == "cuda":   # o padrão é "cuda"; num PC sem placa NVIDIA o motor recusaria — usa o processador
+        from . import instalacao
+        if not instalacao.tem_nvidia():
+            dev = "auto"
+    env["CORTES_WHISPER_DEVICE"] = dev
     env["PYTHONIOENCODING"] = "utf-8"
     return env
 
