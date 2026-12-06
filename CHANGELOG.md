@@ -3,6 +3,9 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Licença AGPL-3.0 (2026-12-06)
+- `LICENSE`: o projeto passa a ser AGPL-3.0 (texto oficial). Necessário para compartilhar com outras pessoas, porque há código copiado do reelsaw e do NeonClipping (AGPL). Os avisos de autor nos trechos copiados continuam no topo de cada um.
+
 ## Etapa I2 - Atalhos se consertam quando a pasta do app muda (2026-12-06)
 - `studio/icone.py`: a marca `.atalho_v1` agora guarda `raiz=<pasta do app>`. Se a pasta for renomeada ou movida, o app refaz os atalhos da Area de trabalho e do Menu Iniciar (e o fixado na barra de tarefas, se existir) na proxima abertura.
 - Preparacao para renomear `Documents\Programas\GameClipOS` para `ClutchStudio`.
