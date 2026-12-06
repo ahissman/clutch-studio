@@ -54,7 +54,7 @@ PASTA_WEB = os.path.join(RAIZ, "web")
 PORTA_PADRAO = 8480            # Clutch Studio (8479 = app original — nunca usar)
 SERVER_ID = NOME.replace(" ", "")   # Server header — é o que o takeover procura
 # nome anterior deste MESMO app: uma cópia antiga ainda aberta na porta também é assumida
-SERVER_IDS_ASSUMIVEIS = (SERVER_ID, "GameClipOS")
+SERVER_IDS_ASSUMIVEIS = (SERVER_ID,)
 porta_ativa = [PORTA_PADRAO]
 _canal_oauth = [None]
 ARQ_PROGRAMADO = os.path.join(RAIZ, "programado.json")
@@ -1601,6 +1601,12 @@ def main():
         porta = int(sys.argv[sys.argv.index("--porta") + 1])
     if not _assumir_porta(porta):
         return
+    if "--no-browser" not in sys.argv:   # só o app de verdade (o de teste nunca mexe na pasta do usuário)
+        msg = config.migrar_pasta_antiga()   # pasta antiga -> ClutchStudio (uma vez só)
+        if msg:
+            print(msg)
+            from studio import perfis as _perfis
+            _perfis.PASTA = os.path.join(config.TRABALHO_PADRAO, "perfis")
     servidor = None
     for tentativa in range(10):
         try:

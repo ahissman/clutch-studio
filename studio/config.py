@@ -19,13 +19,19 @@ PASTA_CANAIS = os.path.join(RAIZ, "canais")
 ARQ_HUB = os.path.join(RAIZ, "hub.json")
 
 # pasta de trabalho do Clutch Studio — NUNCA a CortesStudio (app original) nem a CortesAuto
+# Sem espaço no nome de propósito (o ffmpeg recebe esses caminhos dentro de filtros).
 if os.name == "nt":
-    TRABALHO_PADRAO = "C:\\Users\\Public\\GameClipStudio"
+    TRABALHO_NOVO = "C:\\Users\\Public\\ClutchStudio"
+    TRABALHO_ANTIGO = "C:\\Users\\Public\\" + "GameClip" + "Studio"    # nome antigo: só para a migração
     # Clutch Studio: não reaproveita nada de outros apps (nem cookies, nem o Python do CortesAuto)
     PASTA_PRODUTO_N8N = ""
 else:
-    TRABALHO_PADRAO = os.path.join(os.path.expanduser("~"), "GameClipStudio")
+    TRABALHO_NOVO = os.path.join(os.path.expanduser("~"), "ClutchStudio")
+    TRABALHO_ANTIGO = os.path.join(os.path.expanduser("~"), "GameClip" + "Studio")
     PASTA_PRODUTO_N8N = ""
+# enquanto a pasta antiga não foi renomeada (o app renomeia ao abrir: migrar_pasta_antiga), continua usando ela
+TRABALHO_PADRAO = (TRABALHO_ANTIGO if os.path.isdir(TRABALHO_ANTIGO) and not os.path.exists(TRABALHO_NOVO)
+                   else TRABALHO_NOVO)
 
 _lock = threading.RLock()
 
@@ -693,3 +699,64 @@ def para_ui(cfg):
     copia["id"] = cfg.get("_id") or ""
     copia["pronto"] = pronto(cfg)
     return copia
+
+
+def migrar_pasta_antiga():
+    """Renomeia a pasta de trabalho antiga para ClutchStudio (mesmo disco = instantaneo, nada e copiado) e
+    conserta os caminhos que apontavam para ela: canais/*.json e hub.json (pastaBase, cookies, motor.python)
+    e o venv-cortes (pyvenv.cfg, activate e os .exe do Scripts, que guardam o caminho do python dentro).
+    So roda no app de verdade, antes de abrir o servidor. Se algum arquivo estiver em uso, o Windows recusa o
+    rename: nada muda e o app continua usando a pasta antiga. Devolve uma frase do que fez (ou "")."""
+    global TRABALHO_PADRAO
+    if not os.path.isdir(TRABALHO_ANTIGO) or os.path.exists(TRABALHO_NOVO):
+        return ""
+    try:
+        os.rename(TRABALHO_ANTIGO, TRABALHO_NOVO)
+    except OSError as e:
+        return f"pasta antiga mantida (algum arquivo em uso: {e})"
+    TRABALHO_PADRAO = TRABALHO_NOVO
+    velho, novo = TRABALHO_ANTIGO, TRABALHO_NOVO
+    barra = (velho.replace("\\", "/"), novo.replace("\\", "/"))
+
+    def trocar_txt(caminho, pares):
+        try:
+            with open(caminho, encoding="utf-8") as f:
+                t = f.read()
+            t2 = t
+            for a, b in pares:
+                t2 = t2.replace(a, b)
+            if t2 != t:
+                with open(caminho, "w", encoding="utf-8") as f:
+                    f.write(t2)
+        except (OSError, UnicodeDecodeError):
+            pass
+
+    # no JSON o caminho aparece com a barra escapada
+    pares_json = [(json.dumps(velho)[1:-1], json.dumps(novo)[1:-1]), barra]
+    arquivos = [ARQ_HUB]
+    if os.path.isdir(PASTA_CANAIS):
+        arquivos += [os.path.join(PASTA_CANAIS, n) for n in os.listdir(PASTA_CANAIS) if n.endswith(".json")]
+    for arq in arquivos:
+        if os.path.isfile(arq):
+            trocar_txt(arq, pares_json)
+    venv = os.path.join(novo, "venv-cortes")
+    trocar_txt(os.path.join(venv, "pyvenv.cfg"), [(velho, novo)])
+    scripts = os.path.join(venv, "Scripts")
+    if os.path.isdir(scripts):
+        for n in os.listdir(scripts):
+            c = os.path.join(scripts, n)
+            low = n.lower()
+            if low.startswith("activate"):
+                trocar_txt(c, [(velho, novo), barra])
+            elif low.endswith(".exe") and low not in ("python.exe", "pythonw.exe"):
+                # lancadores do pip: "#!<venv>\Scripts\python.exe" antes do zip — trocar o tamanho nao estraga
+                try:
+                    with open(c, "rb") as f:
+                        b = f.read()
+                    alvo = b"#!" + velho.encode("utf-8")
+                    if alvo in b:
+                        with open(c, "wb") as f:
+                            f.write(b.replace(alvo, b"#!" + novo.encode("utf-8")))
+                except OSError:
+                    pass
+    return f"pasta de trabalho renomeada para {novo}"

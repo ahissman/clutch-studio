@@ -366,7 +366,7 @@ def _rodar_motor(cfg, pasta, script, args, video_id, detalhe_cb, vf=None):
     if script in ("write_layout.py", "write_crop.py"):
         encoder.env_motor(cfg, env)
         if vf:
-            env["GAMECLIP_VF"] = vf          # Etapa 6: legenda queimada no MESMO render
+            env["CLUTCH_VF"] = vf          # Etapa 6: legenda queimada no MESMO render
     proc.rodar_com_progresso([py, os.path.join(MOTOR, script)] + [str(a) for a in args],
                              os.path.join(pasta, f"progress_{video_id}.txt"), detalhe_cb, env=env,
                              log_arquivo=os.path.join(pasta, "comandos.log"), timeout=4 * 3600)

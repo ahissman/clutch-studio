@@ -23,12 +23,11 @@ import re
 import threading
 import unicodedata
 
+from . import config
+
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PASTA_ANTIGA = os.path.join(RAIZ, "perfis")      # onde os perfis ficavam (dentro do app) — só lida na migração
-if os.name == "nt":
-    PASTA = "C:\\Users\\Public\\GameClipStudio\\perfis"
-else:
-    PASTA = os.path.join(os.path.expanduser("~"), "GameClipStudio", "perfis")
+PASTA = os.path.join(config.TRABALHO_PADRAO, "perfis")   # app.main() atualiza depois de renomear a pasta antiga
 PADRAO_ID = "generico"
 _lock = threading.RLock()
 

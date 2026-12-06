@@ -8,7 +8,7 @@ Configurações → Cortes → "Render":
 
 Fallback automático: `nvenc_ok()` testa a placa 1 vez (cache); se um render com NVENC falhar no meio,
 `marcar_nvenc_ruim()` desliga o NVENC até o app fechar e quem chamou refaz com x264.
-Os motores (venv separado) recebem os argumentos pela variável de ambiente GAMECLIP_VCODEC.
+Os motores (venv separado) recebem os argumentos pela variável de ambiente CLUTCH_VCODEC.
 """
 import subprocess
 import threading
@@ -65,7 +65,7 @@ def usa_nvenc(args):
 
 def env_motor(cfg, env):
     """Passa a escolha para os motores (write_layout / write_crop rodam em outro Python)."""
-    env["GAMECLIP_VCODEC"] = " ".join(args_video(cfg))
+    env["CLUTCH_VCODEC"] = " ".join(args_video(cfg))
     return env
 
 

@@ -181,7 +181,7 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
 4. Etapas 4 e 5 FEITAS (5: `motor/movimento.py` + layouts `centro`/`dividido`/`inteiro`; `pipeline._lay_gameplay`
    grava `trajetorias.movimento` {hop, cx, cy} que o `write_layout.mov_x(f)` lê).
    Etapa 6 FEITA: `studio/encoder.py` (`args_video`, `rodar_ffmpeg` com fallback); os motores recebem
-   `GAMECLIP_VCODEC` (encoder) e `GAMECLIP_VF` (legenda `ass=`) pelo ambiente; quadros em yuv420p no pipe.
+   `CLUTCH_VCODEC` (encoder) e `CLUTCH_VF` (legenda `ass=`) pelo ambiente; quadros em yuv420p no pipe.
    Ordem do corte: legenda → render (com legenda) → final (cópia) → música. Depois: 7
    (legendas), 9 (resto), 10, FINAL.
 - Regra do usuário para a Etapa 4 (2026-12-03): quando a ação (ex.: perseguição) vale o corte, o trecho
@@ -195,7 +195,7 @@ Cada passo grava no `checkpoint.json` da pasta da execução → "Continuar de o
   `C:\Users\Public\CortesStudio\...` (pasta do app original — proibida). A Etapa 1
   precisa trocar isso (ou recriar os canais) antes de rodar o app.
 - O `venv-cortes` mora dentro da pasta de trabalho. O Clutch Studio terá o seu em
-  `C:\Users\Public\GameClipStudio\venv-cortes` → instalação nova (precisa de aprovação).
+  `C:\Users\Public\ClutchStudio\venv-cortes` → instalação nova (precisa de aprovação).
 - O Ollama está instalado, mas `ollama list` não mostrou modelos: `gemma4:12b` e
   `qwen3-vl:8b` precisarão ser baixados (precisa de aprovação).
 - O ffmpeg já tem `h264_nvenc` (bom para a Etapa 6).

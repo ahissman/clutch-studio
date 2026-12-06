@@ -459,8 +459,8 @@ cmd = ["ffmpeg", "-y", "-v", "error",
        "-map", "0:v", "-map", "1:a?",
        "-af", "asetpts=PTS-STARTPTS",
        # Clutch Studio Etapa 6: o app escolhe o encoder (NVENC na RTX ou x264) e passa pelo ambiente
-       *(["-vf", os.environ["GAMECLIP_VF"]] if os.environ.get("GAMECLIP_VF") else []),     # legenda no mesmo render
-       *(os.environ.get("GAMECLIP_VCODEC") or "-c:v libx264 -preset slow -crf 18").split(), "-pix_fmt", "yuv420p",
+       *(["-vf", os.environ["CLUTCH_VF"]] if os.environ.get("CLUTCH_VF") else []),     # legenda no mesmo render
+       *(os.environ.get("CLUTCH_VCODEC") or "-c:v libx264 -preset slow -crf 18").split(), "-pix_fmt", "yuv420p",
        "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-shortest",
        out_path]
 try:

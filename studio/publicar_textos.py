@@ -188,7 +188,7 @@ def escrever(cfg, pasta, c, st, rot=""):
         final = os.path.join(pasta, st["final"])
         destino = st.get("publicar") if st.get("publicar") and os.path.isdir(st["publicar"]) else pasta_destino(cfg, c)
         os.makedirs(destino, exist_ok=True)
-        with open(os.path.join(destino, ".gameclip"), "w", encoding="utf-8") as f:
+        with open(os.path.join(destino, ".clutchstudio"), "w", encoding="utf-8") as f:
             f.write(f"{os.path.basename(pasta)}|{c.get('index')}\n")   # marca: esta pasta é deste Short
         estado.log(f"{rot}: escrevendo títulos, descrição e hashtags (YouTube/TikTok/Instagram)…")
         tx = gerar(cfg, c, st.get("duracao"))

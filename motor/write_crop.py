@@ -151,8 +151,8 @@ cmd = ['ffmpeg', '-y', '-v', 'error',
        '-i', 'pipe:0', '-ss', str(start_seconds), '-t', str(end_seconds - start_seconds), '-i', video_path,
        '-map', '0:v', '-map', '1:a?',
        '-af', 'asetpts=PTS-STARTPTS',
-       *(['-vf', os.environ['GAMECLIP_VF']] if os.environ.get('GAMECLIP_VF') else []),
-       *(os.environ.get('GAMECLIP_VCODEC') or '-c:v libx264 -preset slow -crf 18').split(), '-pix_fmt', 'yuv420p',
+       *(['-vf', os.environ['CLUTCH_VF']] if os.environ.get('CLUTCH_VF') else []),
+       *(os.environ.get('CLUTCH_VCODEC') or '-c:v libx264 -preset slow -crf 18').split(), '-pix_fmt', 'yuv420p',
        '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', '-shortest',
        out_path]
 try:

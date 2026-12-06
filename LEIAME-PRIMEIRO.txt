@@ -27,7 +27,7 @@ ANTES DE GRAVAR (OBS)
 
 3) POSTAR (aba Historico)
     "📂 postar" abre a pasta pronta:
-       Publico\GameClipStudio\<jogo>\AAAA-MM-DD_tema\
+       Publico\ClutchStudio\<jogo>\AAAA-MM-DD_tema\
          youtube_shorts.mp4   (com musica)
          tiktok_reels.mp4     (sem musica: ponha a musica no app)
          titulo.txt           (3 opcoes)

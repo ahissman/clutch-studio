@@ -201,7 +201,7 @@ def _claude_chat(cfg, sistema, usuario, json_saida=True, timeout=600, imagens_jp
     exe = exe_claude()
     if not exe:
         raise ErroApi("o Claude Code (programa 'claude') não está instalado neste PC")
-    pasta = tempfile.mkdtemp(prefix="gameclip_claude_")
+    pasta = tempfile.mkdtemp(prefix="clutch_claude_")
     try:
         arq_sistema = os.path.join(pasta, "sistema.txt")
         if json_saida:

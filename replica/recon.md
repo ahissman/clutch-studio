@@ -59,7 +59,7 @@ F06 Desfazer um erro
     apagar -> aviso com "Desfazer" -> S12
 ```
 
-Número a bater: **2–4 cliques** do vídeo até os cortes prontos (hoje o GameClipOS tem uns 3, mas as opções
+Número a bater: **2–4 cliques** do vídeo até os cortes prontos (hoje o app antigo tem uns 3, mas as opções
 estão espalhadas em uma Configurações muito longa).
 
 ## Componentes repetidos
@@ -92,7 +92,7 @@ Rascunho   plataforma, títulos[], descrição, hashtags · evidência: autoclip
 
 ## Matriz de funções
 
-Ver `features.csv` (coluna `clone` = `yes` quando o GameClipOS JÁ tem). Must: 14, should: 14, could: 9, skip: 7.
+Ver `features.csv` (coluna `clone` = `yes` quando o app antigo JÁ tem). Must: 14, should: 14, could: 9, skip: 7.
 
 ## Fora do escopo (não dá ou não vale copiar)
 

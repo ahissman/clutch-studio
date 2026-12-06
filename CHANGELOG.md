@@ -3,6 +3,12 @@
 Cada etapa tem um commit próprio no git. Para voltar atrás:
 `git log --oneline` (ver a lista) e `git checkout <commit> -- <arquivo>` (voltar um arquivo).
 
+## Etapa I — Fim do nome antigo: pasta de trabalho vira `C:\Users\Public\ClutchStudio` (2026-12-06)
+- Ao abrir, o app **renomeia sozinho** a pasta antiga para `ClutchStudio` (mesmo disco: instantâneo, nada é copiado) e conserta os caminhos: canais, hub, venv-cortes (`pyvenv.cfg`, `activate` e os `.exe` do Scripts, como o yt-dlp). Uma vez só. Se algum arquivo estiver em uso, não mexe em nada e tenta de novo na próxima abertura. O app de teste (`--no-browser`) nunca renomeia.
+- Nome sem espaço de propósito: o ffmpeg recebe esses caminhos dentro de filtros (legenda).
+- Variáveis internas `GAMECLIP_VF`/`GAMECLIP_VCODEC` → `CLUTCH_VF`/`CLUTCH_VCODEC`; marcador `.gameclip` → `.clutchstudio`; pasta temporária do Claude `clutch_claude_*`; o servidor não reconhece mais o nome antigo.
+- Textos da tela, README, LEIAME, docs, prévia e CLAUDE.md com o nome novo. (As entradas antigas deste CHANGELOG ficam como estavam: são histórico.)
+
 ## Etapa H — Instalação guiada na tela inicial (2026-12-06)
 - Nova caixa **🧰 Instalação** acima de "Seus canais": mostra os 3 passos obrigatórios (**Programas básicos** = FFmpeg, **Motor de vídeo** = Python 3.12 + OpenCV + yt-dlp, **Legenda** = Whisper no PC) e 2 opcionais (**IA**: Sem IA / Ollama / Claude; **YouTube**: deno + cookies.txt).
 - Cada item tem **⬇️ Instalar** (o app instala sozinho, um por vez, em segundo plano, com barra de progresso) e o **comando para copiar** no PowerShell. Botão **⬇️ Instalar tudo que falta** e **🔄 Conferir de novo**.

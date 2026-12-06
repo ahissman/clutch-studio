@@ -14,9 +14,9 @@
   se o app um dia for distribuído, vendido ou oferecido online a outras pessoas, o código todo teria de ser aberto
   sob AGPL — avisar o usuário antes disso. Mapa em `replica/recon.md`.
 - **Mantenha a arquitetura**: `app.py` (servidor stdlib) + `studio/` + `motor/` + `web/`. O motor pesado roda no
-  venv separado (`C:\Users\Public\GameClipStudio\venv-cortes`: numpy, cv2, faster-whisper; sem librosa/scipy).
+  venv separado (`C:\Users\Public\ClutchStudio\venv-cortes`: numpy, cv2, faster-whisper; sem librosa/scipy).
 - **Identidade**: nome **"Clutch Studio"** (sem "ClipOS" nem nomes de pessoas nos textos), porta **8480**, pasta de
-  trabalho `C:\Users\Public\GameClipStudio` (o nome da pasta ficou para não mover os dados do usuário).
+  trabalho `C:\Users\Public\ClutchStudio`.
 - **Nunca** mexa na pasta do app de origem (`..\ClipOS_Kenzo`) nem em `C:\Users\Public\CortesStudio`.
 - **Não instale nada** sem mostrar o comando e o usuário aprovar.
 - **Backup antes de cada mudança** (git commit). Uma etapa por vez: implementar → testar → mostrar → esperar OK.

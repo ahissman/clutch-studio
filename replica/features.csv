@@ -33,7 +33,7 @@ Bip ou silêncio em palavrão + desfocar facecam na hora,edição,should,NeonCli
 Palavras a evitar com etiqueta Conferir antes de postar,revisão,should,NeonClipping,yes,lista por canal; checa título/gancho/legenda · Meu canal › Palavras a evitar + studio/checagem.py
 Nota em 4 partes (gancho engajamento valor compartilhar) + selo Pronto pra postar,revisão,should,NeonClipping,yes,junta com a nota com o porquê · studio/checagem.py
 Checagem do sistema no topo com botão de consertar,ux,should,NeonClipping,yes,Overhaul 8 · FFmpeg / NVENC / Ollama / venv / disco
-Armazenamento: espaço usado e limpar temporários,operação,should,NeonClipping,yes,Overhaul 8 · pasta GameClipStudio cresce rápido com vídeos de 59 min
+Armazenamento: espaço usado e limpar temporários,operação,should,NeonClipping,yes,Overhaul 8 · pasta ClutchStudio cresce rápido com vídeos de 59 min
 Erros em linguagem simples (privado / sem internet / disco cheio),ux,should,NeonClipping,yes,Overhaul 8 · trocar mensagem técnica por frase curta com o que fazer
 Zoom de ênfase nas palavras-chave,render,could,ClipForge reelsaw,yes,"studio/zoom.py (técnica do ClipForge, MIT) — nos gatilhos/risadas/picos, mantém 60 fps"
 Exportar legenda .srt,legenda,could,NeonClipping reelsaw,yes,Prontos › 💬 .srt (studio/extras.py)

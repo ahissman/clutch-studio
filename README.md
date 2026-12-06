@@ -10,7 +10,7 @@ Tudo roda no seu PC: Whisper local, Ollama (`gemma4:12b` texto, `qwen3-vl:8b` vi
 |---|---|
 | nome | **Clutch Studio** |
 | porta | **8480** |
-| pasta de trabalho | **`C:\Users\Public\GameClipStudio`** (o nome da pasta ficou para os dados não mudarem de lugar) |
+| pasta de trabalho | **`C:\Users\Public\ClutchStudio`**  |
 | atalho | **`Clutch Studio.bat`** |
 
 ## Como abrir
@@ -23,7 +23,7 @@ python app.py --no-browser --porta 8480
 ```
 
 Instalação numa máquina nova: **`Instalar Clutch Studio.bat`** (uv + Python 3.12, ffmpeg, deno), depois, dentro do
-app, **"Instalar dependências"** (cria `C:\Users\Public\GameClipStudio\venv-cortes` com OpenCV, numpy, yt-dlp e,
+app, **"Instalar dependências"** (cria `C:\Users\Public\ClutchStudio\venv-cortes` com OpenCV, numpy, yt-dlp e,
 opcional, faster-whisper).
 
 ## O fluxo
@@ -74,7 +74,7 @@ pré-marca os momentos, escreve o título e põe uma faixa no começo; nos "Top 
 (#5 … #1) e o melhor fecha. **Ordem** padrão: por nota, o melhor no final. **Transição**: corte seco, flash ou
 escurecer (0,18 s, sem tirar as trocas da batida). **Formato**: Short até 60 s ou vídeo longo 16:9 até 15 min.
 
-## Arquivos de trabalho (em `C:\Users\Public\GameClipStudio`)
+## Arquivos de trabalho (em `C:\Users\Public\ClutchStudio`)
 
 - `AAAA-MM-DD_HHMMSS_<id>\`: um projeto por vídeo (candidatos, checkpoint, Shorts finais, logs).
 - `<jogo>\AAAA-MM-DD_tema\`: pasta pronta para postar (hardlinks dos vídeos + textos).

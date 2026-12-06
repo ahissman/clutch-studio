@@ -1,4 +1,4 @@
-# Plano: GameClipOS → Clutch Studio
+# Plano: app antigo → Clutch Studio
 
 Base: `replica/recon.md` e `replica/features.csv` (ideias dos 4 apps, nenhum código copiado).
 Prévia visual para aprovar: `previa/index.html`.

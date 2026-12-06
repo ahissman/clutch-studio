@@ -391,7 +391,7 @@ function renderPassos() {
       <div class="passo-acao">${p.acao}</div>`;
     lista.appendChild(el);
   });
-  $("#cookies-pasta").textContent = ((configAtual || {}).avancado || {}).pastaBase || "C:\\Users\\Public\\GameClipStudio";
+  $("#cookies-pasta").textContent = ((configAtual || {}).avancado || {}).pastaBase || "C:\\Users\\Public\\ClutchStudio";
   renderInstalacaoDeps();
 }
 $("#passos-toggle").addEventListener("click", () => {
